@@ -5,6 +5,7 @@ import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { drafts } from "./message-drafts";
 import { BUILT_IN_ACTIONS } from "./preview/actions";
+import { ADD_WORDS, useReadyActions } from "./ready-action";
 import { runInChat } from "./run-action";
 import { useChat } from "./store";
 import { resetChat, scriptedChat, type Scripted } from "./test-kit";
@@ -32,6 +33,17 @@ describe("running an AI action in the chat", () => {
     // About that and nothing else: it does not take up the page in front.
     expect(thread.follow).toBe(false);
     expect(thread.context.map((c) => c.origin)).toEqual(["added"]);
+  });
+
+  it("lets one that makes something wait for the person's words, unless they have said them", async () => {
+    const make = BUILT_IN_ACTIONS.find((a) => a.slug === "make-smart-page")!;
+    expect(await runInChat("make-smart-page", [PDF])).toBe(true);
+    expect(useShell.getState().chatOpen).toBe(true);
+    expect(chat.requests).toEqual([]);
+    expect(useReadyActions.getState()[useChat.getState().active!]).toEqual({ title: make.title, words: make.instruction, ask: ADD_WORDS, from: [] });
+    expect(await runInChat("make-smart-page", [PDF], "A countdown", { said: true })).toBe(true);
+    expect(chat.requests.map((r) => r.text)).toEqual([`${make.instruction}\n\nThe passage I mean:\n\n> A countdown`]);
+    expect(useReadyActions.getState()[useChat.getState().active!]).toBeUndefined();
   });
 
   it("says when there is no such action, and starts nothing", async () => {

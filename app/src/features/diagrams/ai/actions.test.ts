@@ -10,6 +10,7 @@ import { useShell } from "../../../lib/store";
 import type { DeckInfo } from "../../../lib/vault/types";
 import { drafts } from "../../chat/message-drafts";
 import { BUILT_IN_ACTIONS } from "../../chat/preview/actions";
+import { useReadyActions } from "../../chat/ready-action";
 import { useChat } from "../../chat/store";
 import { resetChat, scriptedChat, type Scripted } from "../../chat/test-kit";
 import { followSlide, slideChip, threadOfDeck } from "../../slides/ai-thread";
@@ -20,6 +21,9 @@ const FLOW = { path: "library/Login-flow.drawio", title: "Login flow" };
 const DIAGRAM_CHIP = { kind: "diagram", label: "Login flow", ref: ["library/Login-flow.drawio"] };
 const action = (slug: string) => BUILT_IN_ACTIONS.find((a) => a.slug === slug)!;
 let chat: Scripted;
+/** The chat that was opened, and the action that waits in it. */
+const opened = () => useChat.getState().threads[useChat.getState().active!]!;
+const waiting = () => useReadyActions.getState()[opened().id];
 
 beforeEach(() => {
   localStorage.clear();
@@ -31,25 +35,31 @@ beforeEach(() => {
 });
 
 describe("Check, Explain and Tidy", () => {
-  it.each([
-    ["check-diagram", checkWithAi],
-    ["explain-diagram", explainWithAi],
-    ["tidy-diagram", tidyWithAi],
-  ] as const)("%s starts a chat about the diagram and asks what the action says", async (slug, run) => {
-    expect(await run(FLOW)).toBe(true);
+  it("asks at once for what only answers", async () => {
+    expect(await explainWithAi(FLOW)).toBe(true);
     expect(chat.requests).toHaveLength(1);
-    expect(chat.requests[0]).toMatchObject({ text: action(slug).instruction, context: [DIAGRAM_CHIP] });
+    expect(chat.requests[0]).toMatchObject({ text: action("explain-diagram").instruction, context: [DIAGRAM_CHIP] });
     expect(useShell.getState().chatOpen).toBe(true);
     // About that diagram and nothing else: it does not take up the page in front.
-    const thread = useChat.getState().threads[useChat.getState().active!]!;
-    expect(thread.follow).toBe(false);
-    expect(thread.context.map((c) => c.origin)).toEqual(["added"]);
+    expect(opened().follow).toBe(false);
+    expect(opened().context.map((c) => c.origin)).toEqual(["added"]);
+  });
+
+  it.each([
+    ["check-diagram", checkWithAi],
+    ["tidy-diagram", tidyWithAi],
+  ] as const)("%s, which may change the diagram, opens a chat about it and waits", async (slug, run) => {
+    expect(await run(FLOW)).toBe(true);
+    expect(useShell.getState().chatOpen).toBe(true);
+    expect(chat.requests).toEqual([]);
+    expect(waiting()).toMatchObject({ title: action(slug).title, words: action(slug).instruction });
+    expect(opened().context).toMatchObject([DIAGRAM_CHIP]);
   });
 
   it("leaves the action's words in the box when there is no provider to ask", async () => {
     resetChat(scriptedChat([]));
-    expect(await checkWithAi(FLOW)).toBe(true);
-    expect(drafts.get(useChat.getState().active!)).toBe(action("check-diagram").instruction);
+    expect(await explainWithAi(FLOW)).toBe(true);
+    expect(drafts.get(opened().id)).toBe(action("explain-diagram").instruction);
   });
 });
 
@@ -72,23 +82,25 @@ describe("Draw with AI", () => {
 });
 
 describe("Draw with AI from Insert → Diagram…", () => {
-  it("asks for a diagram of the deck, which it names", async () => {
+  it("waits with a diagram of the deck, which it names", async () => {
     useDecks.setState({ list: [{ path: "library/talk.deck", title: "Tool use" } as DeckInfo] });
     expect(await drawForSlide("library/talk.deck")).toBe(true);
-    expect(chat.requests[0]).toMatchObject({ text: action("draw-diagram").instruction, context: [{ kind: "deck", label: "Tool use", ref: ["library/talk.deck"] }] });
+    expect(chat.requests).toEqual([]);
+    expect(waiting()).toMatchObject({ words: action("draw-diagram").instruction, ask: expect.stringContaining("What should the diagram show?") });
+    expect(opened().context).toMatchObject([{ kind: "deck", label: "Tool use", ref: ["library/talk.deck"] }]);
   });
 
   it("names the deck by its file when the list does not have it yet", async () => {
     await drawForSlide("projects/pitch/pitch-talk.deck");
-    expect(chat.requests[0]!.context).toEqual([{ kind: "deck", label: "pitch-talk", ref: ["projects/pitch/pitch-talk.deck"] }]);
+    expect(opened().context).toMatchObject([{ kind: "deck", label: "pitch-talk", ref: ["projects/pitch/pitch-talk.deck"] }]);
   });
 
-  it("asks about the slide the assistant tab says the person is looking at", async () => {
+  it("is about the slide the assistant tab says the person is looking at", async () => {
     const deck = "library/talk.deck";
     const chip = slideChip({ deckPath: deck, slideId: "s2", slideNumber: 2, slideTitle: "The loop", elementIds: ["e7"] });
     followSlide(threadOfDeck(deck), chip, null);
     await drawForSlide(deck);
-    expect(chat.requests[0]!.context).toEqual([{ kind: "slide", label: "Slide 2: The loop · 1 selected", ref: [deck, "s2", "e7"] }]);
+    expect(opened().context).toMatchObject([{ kind: "slide", label: "Slide 2: The loop · 1 selected", ref: [deck, "s2", "e7"] }]);
   });
 
   it("opens a chat ready for what to draw when no deck is known", async () => {

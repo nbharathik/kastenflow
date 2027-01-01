@@ -13,6 +13,7 @@ import { useWorkspace } from "../../workspace/store";
 import { openProviders } from "../actions";
 import { useSpots } from "../asked/asked";
 import { usePanelPrefs } from "../panel-prefs";
+import { useReadyActions } from "../ready-action";
 import type { Thread } from "../thread";
 import { FoundHere, useFoundHere } from "./FoundHere";
 import { useChatLinks } from "./links";
@@ -113,6 +114,14 @@ function starts(thread: Pick<Thread, "context">): Start[] {
 export function Welcome({ thread, onPick }: { thread: Pick<Thread, "id" | "context">; onPick: (text: string, send?: boolean) => void }) {
   const dock = useChatLinks().variant === "dock";
   const atCursor = useSpots((s) => thread.id in s);
+  const action = useReadyActions((s) => s[thread.id]);
+  if (action)
+    return (
+      <div className="kasten-chat-empty">
+        <h2>{action.title}</h2>
+        <p>Say below what you want. Nothing runs before you send it.</p>
+      </div>
+    );
   return (
     <div className="kasten-chat-empty">
       {!dock && (

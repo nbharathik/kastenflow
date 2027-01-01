@@ -7,6 +7,7 @@ import { useShell } from "../../../lib/store";
 import { useWorkspace } from "../../workspace/store";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { reloadPanelPrefs, usePanelPrefs } from "../panel-prefs";
+import { dropReady, makeReady } from "../ready-action";
 import { useChat } from "../store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "../test-kit";
 import { Conversation } from "./Conversation";
@@ -33,6 +34,14 @@ describe("the starts", () => {
     expect(names()).toContain("Check the story");
     rerender(<Welcome thread={{ id: "t", context: [] }} onPick={() => {}} />);
     expect(names()).toContain("Look back on the week");
+  });
+
+  it("give way to the action that waits for the person's words", () => {
+    makeReady("t", { title: "Make a smart page", words: "Make it.", ask: "What should it show?", from: [] });
+    render(<Welcome thread={{ id: "t", context: [] }} onPick={() => {}} />);
+    expect(screen.getByRole("heading", { name: "Make a smart page" })).toBeTruthy();
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    dropReady("t");
   });
 
   it("are sent at once, without what is in the box; one to finish goes in the box", async () => {

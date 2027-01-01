@@ -68,5 +68,5 @@ export async function drawForSlide(deck: string | undefined): Promise<boolean> {
   }
   const title = useDecks.getState().list.find((d) => d.path === deck)?.title ?? deck.slice(deck.lastIndexOf("/") + 1).replace(/\.deck$/, "");
   const attached: Chip = currentSlideChip(deck) ?? { kind: "deck", label: title, ref: [deck] };
-  return runInChat("draw-diagram", [attached]);
+  return runInChat("draw-diagram", [attached], "", { ask: "What should the diagram show? Or press Enter for what this slide says" });
 }

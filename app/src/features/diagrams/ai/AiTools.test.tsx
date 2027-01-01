@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useShell } from "../../../lib/store";
 import { drafts } from "../../chat/message-drafts";
 import { BUILT_IN_ACTIONS } from "../../chat/preview/actions";
+import { useReadyActions } from "../../chat/ready-action";
 import { useChat } from "../../chat/store";
 import { resetChat, scriptedChat, type Scripted } from "../../chat/test-kit";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -120,12 +121,15 @@ describe("the header's AI tools", () => {
     expect(chat.requests).toEqual([]);
   });
 
-  it("ask the chat to check the diagram when Check diagram is pressed", async () => {
+  it("open a chat ready to check the diagram when Check diagram is pressed", async () => {
     await setup(MISSING);
     render(<DiagramEditor path={path} />);
     fireEvent.click(await screen.findByRole("button", { name: "Check diagram" }));
-    await waitFor(() => expect(chat.requests).toHaveLength(1));
-    expect(chat.requests[0]).toMatchObject({ text: BUILT_IN_ACTIONS.find((a) => a.slug === "check-diagram")!.instruction, context: [{ kind: "diagram", label: "Flow", ref: [path] }] });
+    await waitFor(() => expect(useShell.getState().chatOpen).toBe(true));
+    const thread = useChat.getState().threads[useChat.getState().active!]!;
+    expect(useReadyActions.getState()[thread.id]?.words).toBe(BUILT_IN_ACTIONS.find((a) => a.slug === "check-diagram")!.instruction);
+    expect(thread.context).toMatchObject([{ kind: "diagram", label: "Flow", ref: [path] }]);
+    expect(chat.requests).toEqual([]);
   });
 
   it("list the editor's six layouts under Tidy, and ask the editor for the one chosen", async () => {

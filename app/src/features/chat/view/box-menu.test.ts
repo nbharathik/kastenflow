@@ -42,9 +42,8 @@ describe("what / lists", () => {
     expect(rows(thingsToDo("", actions, [], false))).toEqual([["What can be done", "Outline"], ["Chat", "New chat"]]);
   });
 
-  it("ends an action's words with a space, so an @ typed next adds a page", () => {
-    const text = thingsToDo("outline", actions, [], false)[0]!.items[0]!.choice.text + "@tr";
-    expect(triggerAt(text, text.length)).toMatchObject({ kind: "add", query: "tr" });
+  it("gives an action as it is, to wait over the box, and puts no words of its own in the box", () => {
+    expect(thingsToDo("outline", actions, [], false)[0]!.items[0]!.choice).toEqual({ action: actions[0] });
   });
 
   it("puts a skill's page on the chat and says to use it", () => {

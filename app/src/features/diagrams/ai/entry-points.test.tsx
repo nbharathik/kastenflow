@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useShell } from "../../../lib/store";
 import { drafts } from "../../chat/message-drafts";
 import { BUILT_IN_ACTIONS } from "../../chat/preview/actions";
+import { useReadyActions } from "../../chat/ready-action";
 import { useChat } from "../../chat/store";
 import { resetChat, scriptedChat, type Scripted } from "../../chat/test-kit";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -53,7 +54,7 @@ describe("Draw with AI in the Diagrams view", () => {
 });
 
 describe("Draw with AI in Insert → Diagram…", () => {
-  it("closes the picker with no diagram, and asks the chat to draw one of the deck", async () => {
+  it("closes the picker with no diagram, and opens the chat ready to draw one of the deck", async () => {
     render(<DiagramHost />);
     const asked = pickDiagramPicture(useWorkspace.getState().client!, "library/talk.deck");
     const dialog = await screen.findByRole("dialog", { name: "Choose a diagram" });
@@ -63,9 +64,11 @@ describe("Draw with AI in Insert → Diagram…", () => {
     expect(await asked).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Choose a diagram" })).toBeNull();
     expect(useDiagramHost.getState().pickFor).toBeNull();
-    await waitFor(() => expect(chat.requests).toHaveLength(1));
-    expect(chat.requests[0]).toMatchObject({ text: BUILT_IN_ACTIONS.find((a) => a.slug === "draw-diagram")!.instruction, context: [{ kind: "deck", label: "talk", ref: ["library/talk.deck"] }] });
-    expect(useShell.getState().chatOpen).toBe(true);
+    await waitFor(() => expect(useShell.getState().chatOpen).toBe(true));
+    const thread = useChat.getState().threads[useChat.getState().active!]!;
+    expect(useReadyActions.getState()[thread.id]?.words).toBe(BUILT_IN_ACTIONS.find((a) => a.slug === "draw-diagram")!.instruction);
+    expect(thread.context).toMatchObject([{ kind: "deck", label: "talk", ref: ["library/talk.deck"] }]);
+    expect(chat.requests).toEqual([]);
   });
 
   it("is ready for what to draw when the picker was not opened from a deck", async () => {
