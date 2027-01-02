@@ -64,7 +64,7 @@ export const DiagramCard = memo(function DiagramCard({ info, project }: TileProp
       draggable
       onDragStart={(event) => dragNotes(event, [info.path])}
       onPointerEnter={tipIfCut}
-      className="ui-tile group relative rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
+      className="ui-tile ui-lifts relative rounded-xl bg-canvas"
     >
       <div role="gridcell" className="rounded-t-xl border-b border-line bg-panel/70 p-3">
         {/* The name of the card starts with the diagram's own. */}

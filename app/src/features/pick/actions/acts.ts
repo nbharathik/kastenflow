@@ -3,11 +3,14 @@
 
 import type { NoteMeta, PropDef } from "../../../lib/vault/types";
 import { counted, sharedProject, trashAll } from "../../library/bulk";
-import { addToBoardChanges, insideChanges, moveChanges, removeTagChanges, setPropertyChanges, tagChanges } from "../../tags/views/table/bulk-changes";
+import { addToBoardChanges, insideChanges, removeTagChanges, setPropertyChanges, tagChanges } from "../../tags/views/table/bulk-changes";
+import { makeRoom } from "../../workspace/as-project";
 import { titleOf } from "../../workspace/names";
+import { backToPage } from "../../workspace/placing";
+import { placeChanges } from "../../workspace/project-actions";
 import { useWorkspace } from "../../workspace/store";
 import { MAX_STACK } from "../../workspace/store-layout";
-import { movable } from "../../workspace/tree";
+import { goesInside, isWithin, noteAt, treeOf } from "../../workspace/tree";
 import { duplicateRows } from "../page-by-page";
 import type { Bulk } from "./use-bulk";
 
@@ -40,21 +43,31 @@ export function actsOn(rows: readonly NoteMeta[], noun: string, { change, each }
       const planned = removeTagChanges(rows, tag);
       return change(planned, { verb: "Untagging", reason: `Remove #${tag} from ${what}`, did: (these) => `Took #${tag} off ${these}`, undone: `Put the tag #${tag} back`, more: tail(planned.skipped > 0 && `${planned.skipped} didn't have it`) });
     },
+    /** Into a project, or with null to the top of Pages, in no other page. */
     move(project: string | null, where: string) {
-      const planned = moveChanges(rows, allNotes(), project);
-      const fixed = rows.filter((n) => !movable(n)).length;
-      const there = rows.filter((n) => movable(n) && (project ? n.project === project : !n.project && n.path.startsWith("library/"))).length;
-      return change(planned, {
+      const notes = allNotes();
+      const { going, changes } = placeChanges(notes, paths, project);
+      const stay = rows.filter((n) => !going.some((d) => isWithin(notes, n.path, d.note)));
+      const page = project === null ? undefined : treeOf(notes).projectNote.get(project);
+      const fixed = stay.filter((n) => !(goesInside(n) || n.kind === "highlight") || (page && isWithin(notes, page.path, n))).length;
+      const there = stay.length - fixed;
+      return change({ changes, skipped: stay.length }, {
         verb: "Moving",
         reason: `Move ${what} to ${where}`,
         did: (these) => `Moved ${these} to ${where}`,
         undone: "Moved back",
-        more: tail(there > 0 && `${there} ${there === 1 ? "was" : "were"} there already`, fixed > 0 && `${fixed} ${fixed === 1 ? "journal day or project" : "journal days or projects"} can't move`),
+        more: tail(there > 0 && `${there} ${there === 1 ? "was" : "were"} there already`, fixed > 0 && `${fixed} can't go there`),
       });
     },
-    inside(target: NoteMeta) {
-      const planned = insideChanges(allNotes(), paths, target);
-      return change(planned, { verb: "Moving", reason: `Put ${what} in ${titleOf(target)}`, did: (these) => `Put ${these} in “${titleOf(target)}”`, undone: "Moved back", more: tail(planned.skipped > 0 && `${planned.skipped} can't go there`) });
+    /** Inside a page, which is a project from then on and takes what it holds along; not for nothing. */
+    async inside(target: NoteMeta) {
+      let planned = insideChanges(allNotes(), paths, target);
+      const room = planned.changes.length > 0 ? await makeRoom(target.path) : null;
+      const moved = new Map(room?.moves);
+      const now = (path: string) => moved.get(path) ?? path;
+      const into = noteAt(allNotes(), now(target.path));
+      if (moved.size > 0 && into) planned = insideChanges(allNotes(), paths.map(now), into);
+      return change(planned, { verb: "Moving", reason: `Put ${what} in ${titleOf(target)}`, did: (these) => `Put ${these} in “${titleOf(target)}”`, undone: "Moved back", also: () => backToPage(room), more: tail(planned.skipped > 0 && `${planned.skipped} can't go there`) });
     },
     board(path: string, title: string) {
       return change(

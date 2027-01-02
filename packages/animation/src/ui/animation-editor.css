@@ -35,6 +35,7 @@
 .kae-right {
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 /* The painted words lie under the field's own, letter on letter: both have the same type, line height and room around. */
@@ -148,6 +149,7 @@
   max-height: 84px;
   margin: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   color: var(--kae-danger);
 }
 .kae-fault button {

@@ -57,8 +57,8 @@ it("puts the actions that do not fit into More, where they still work", () => {
 it("shows every button there is room for, in the order given, and says none of them twice", () => {
   const panel = { open: false, onToggle: vi.fn() };
   const star = { id: "star", label: "Star", icon: "star", onSelect: vi.fn() } as const;
-  render(<PaneBar crumbs={[{ id: "b", label: "Notes" }]} actions={[star, { ...star, id: "ai", label: "AI panel" }]} panel={panel} more={[{ label: "Export", onSelect: vi.fn() }]} />);
-  expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Star", "AI panel", "Outline and details", "More"]);
+  render(<PaneBar crumbs={[{ id: "b", label: "Notes" }]} actions={[star, { ...star, id: "lock", label: "Lock" }]} panel={panel} more={[{ label: "Export", onSelect: vi.fn() }]} />);
+  expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Star", "Lock", "Outline and details", "More"]);
   fireEvent.click(screen.getByRole("button", { name: "More" }));
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual(["Export"]);
 });

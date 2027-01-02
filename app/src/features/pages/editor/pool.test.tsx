@@ -183,3 +183,42 @@ describe("a used editor and a new one", () => {
     giveBack(used);
   });
 });
+
+describe("the place of a page that is opened", () => {
+  /** An engine that does not hold what is seen while something changes above it does not know the style of that name (Safari's). */
+  function withoutHolding(): () => void {
+    let owner: object = document.body.style;
+    while (!Object.hasOwn(owner, "overflowAnchor")) owner = Object.getPrototypeOf(owner) as object;
+    const known = Object.getOwnPropertyDescriptor(owner, "overflowAnchor")!;
+    Reflect.deleteProperty(owner, "overflowAnchor");
+    return () => void Object.defineProperty(owner, "overflowAnchor", known);
+  }
+
+  it("is its top, though its first paragraph, which was the empty line of the editor, stands further down", async () => {
+    const putBack = withoutHolding();
+    await editorReady();
+    const editor = takeEditor()!;
+    document.body.append(editor.host);
+    const view = openIn(editor.crepe);
+    const empty = view.dom.firstElementChild!;
+    // Every block is a line of 20 pixels, and the pointer is over the empty one.
+    const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const at = [...view.dom.children].indexOf(this);
+      return new DOMRect(0, 10 + Math.max(0, at) * 20, 100, at < 0 ? 400 : 20);
+    });
+    const over = Object.assign(document, { elementFromPoint: () => empty });
+    try {
+      openNote(editor.crepe, "## One\n\n- Two\n\nThree\n", { key: undefined });
+      expect(view.dom.children[2]).toBe(empty);
+      expect(editor.host.scrollTop).toBe(0);
+      // While it is open, the library holds what is seen as before.
+      expect(view.dom.style.overflowAnchor).toBeUndefined();
+    } finally {
+      putBack();
+      box.mockRestore();
+      Reflect.deleteProperty(over, "elementFromPoint");
+      editor.host.remove();
+      giveBack(editor);
+    }
+  });
+});

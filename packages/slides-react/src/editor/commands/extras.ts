@@ -1,6 +1,5 @@
 // Commands for the Design ideas panel and its blocks, the undo history panel, and the icon picker.
 
-import { insertBlock } from "../ideas/apply.ts";
 import { BLOCKS } from "../ideas/blocks.ts";
 import type { Command } from "./types.ts";
 
@@ -29,9 +28,9 @@ export const extraCommands: Command[] = [
     (block): Command => ({
       id: `insert.block.${block.kind}`,
       // "Steps" alone is the panel that brings a slide in bit by bit.
-      label: block.kind === "steps" ? "Numbered steps" : block.label,
+      label: `${block.kind === "steps" ? "Numbered steps" : block.label}…`,
       icon: "layout-dashboard",
-      run: ({ session }) => void insertBlock(session, block.kind),
+      run: ({ ui }) => ui.openMake({ kind: "block", block: block.kind }),
     }),
   ),
 ];

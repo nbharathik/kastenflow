@@ -37,6 +37,13 @@ const ENDINGS: Record<string, string> = { md: "page", canvas: "board", deck: "de
 /** The words of a tool's name; a server's name before it ("mcp__kasten__") is left out. */
 const wordsOf = (name: string): string[] => name.replace(/^.*__/, "").toLowerCase().split(/[_\-\s]+/).filter(Boolean);
 
+/** The tool a call is for and what it was given: `use_tool` stands in for the one it names. */
+export function meant({ call }: Pick<ToolPart, "call">): { name: string; input: unknown } {
+  const given = call.input as { tool?: unknown; arguments?: unknown } | null | undefined;
+  const inner = /(^|__)use_tool$/.test(call.name) && typeof given?.tool === "string" ? given.tool.trim() : "";
+  return inner ? { name: inner, input: given?.arguments } : { name: call.name, input: call.input };
+}
+
 /** What a tool does, by its name. */
 export function whatItDoes(name: string): Did {
   const words = wordsOf(name);
@@ -50,7 +57,7 @@ function nounOf(part: ToolPart, path?: string): string {
   const ending = path ? ENDINGS[path.slice(path.lastIndexOf(".") + 1)] : undefined;
   if (ending) return ending;
   if (path) return "file";
-  for (const word of wordsOf(part.call.name)) for (const [is, noun] of NOUNS) if (is.test(word)) return noun;
+  for (const word of wordsOf(meant(part).name)) for (const [is, noun] of NOUNS) if (is.test(word)) return noun;
   return "page";
 }
 
@@ -65,8 +72,13 @@ export const summaryOf = ({ call, result }: ToolPart): string => result?.summary
 /** Whether a finished step waits for the person to review it. */
 export const waitsForReview = (part: ToolPart): boolean => Boolean(part.result) && (REVIEW.test(summaryOf(part)) || PROPOSED.test(summaryOf(part)));
 
-/** One line for a run of steps: what was read and done, by how many pages rather than calls, then what needs a look. */
-export function runWords(parts: readonly ToolPart[]): string {
+/** Whether a step did not work and there is nothing of it to review: the chat went on from it. */
+export const wentWrong = (part: ToolPart): boolean => part.result?.ok === false && !waitsForReview(part);
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** One line for a run of steps: what was read and done, by how many pages rather than calls, and apart from it what needs a look. */
+export function runWords(parts: readonly ToolPart[]): { done: string; looks: string } {
   const things: Record<Did, Map<string, string>> = { searched: new Map(), read: new Map(), made: new Map(), changed: new Map(), moved: new Map(), removed: new Map(), other: new Map() };
   let failed = 0;
   let waiting = 0;
@@ -78,7 +90,7 @@ export function runWords(parts: readonly ToolPart[]): string {
     if (!result.ok) return void failed++;
     if (waitsForReview(part)) return void waiting++;
     if (result.staged) return void staged++;
-    const did = whatItDoes(part.call.name);
+    const did = whatItDoes(meant(part).name);
     // Without a path, or in a search that names all it found, a call counts as one.
     if (did === "searched" || result.paths.length === 0) things[did].set(`#${at}`, nounOf(part));
     else for (const path of result.paths) things[did].set(path, nounOf(part, path));
@@ -103,15 +115,13 @@ export function runWords(parts: readonly ToolPart[]): string {
   add("moved", "moved");
   add("removed", "removed");
   if (things.other.size > 0) said.push(said.length > 0 ? counted(things.other.size, "other step") : counted(things.other.size, "step"));
-  const done = said.join(", ");
   const looks = [
     staged ? `${counted(staged, "change")} to review` : "",
     waiting ? (waiting === 1 ? "1 waits for you" : `${waiting} wait for you`) : "",
-    failed ? `${failed} failed` : "",
+    failed ? `${failed} did not work` : "",
     open ? `${open} did not finish` : "",
   ];
-  const line = [done, ...looks].filter(Boolean).join(" · ");
-  return line.charAt(0).toUpperCase() + line.slice(1);
+  return { done: capital(said.join(", ")), looks: looks.filter(Boolean).join(" · ") };
 }
 
 const DOING: Record<Did, string> = { searched: "Searching", read: "Reading", made: "Making", changed: "Changing", moved: "Moving", removed: "Removing", other: "" };
@@ -129,9 +139,10 @@ function aboutOf(input: unknown, nameOf: (path: string) => string): string {
 
 /** The step under way: "Reading “Hotel ideas”". */
 export function stepWords(part: ToolPart, nameOf: (path: string) => string): string {
-  const did = whatItDoes(part.call.name);
-  const about = aboutOf(part.call.input, nameOf);
-  if (did === "other") return describeCall(part.call.name, part.call.input);
+  const { name, input } = meant(part);
+  const did = whatItDoes(name);
+  const about = aboutOf(input, nameOf);
+  if (did === "other") return describeCall(name, input);
   if (did === "searched") return about ? `Searching for “${about}”` : "Searching your notes";
   return about ? `${DOING[did]} “${about}”` : `${DOING[did]} a ${nounOf(part)}`;
 }

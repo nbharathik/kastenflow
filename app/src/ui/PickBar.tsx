@@ -6,7 +6,8 @@
 // Put it at the end of what scrolls, after the list: it sticks to the foot of
 // the view, and at the very end it stands after the last row instead of over
 // it. `place="over"` floats it over a whole pane (the list then keeps room:
-// `room` on RowList), and "inline" is the small one in a sidebar.
+// `room` on RowList), "under" hangs it below a view that stands in a page, and
+// "inline" is the small one in a sidebar.
 
 import "./bars.css";
 
@@ -40,7 +41,7 @@ interface PickBarProps {
   clearLabel?: string;
   /** Something is running: nothing else can be started. */
   busy?: boolean;
-  place?: "foot" | "over" | "inline";
+  place?: "foot" | "over" | "under" | "inline";
   /** The bar's element, for the panels its actions open. */
   bar?: RefObject<HTMLDivElement | null>;
   /** `PickAction`s, and `PickDivider`s between groups of them. */

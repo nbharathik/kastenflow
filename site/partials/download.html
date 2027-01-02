@@ -1,6 +1,29 @@
-<ul class="systems" data-reveal>
-            <li data-os="windows"><svg class="i" aria-hidden="true"><use href="#i-monitor" /></svg><b>Windows</b><span>10 and 11, .exe or .msi</span></li>
-            <li data-os="mac"><svg class="i" aria-hidden="true"><use href="#i-monitor" /></svg><b>macOS</b><span>12 or later, Apple silicon and Intel</span></li>
-            <li data-os="linux"><svg class="i" aria-hidden="true"><use href="#i-monitor" /></svg><b>Linux</b><span>.deb and .rpm</span></li>
+<section class="section" id="download" aria-labelledby="download-title" data-release="__REPO__">
+        <div class="wrap">
+          <header class="section-head center">
+            <h2 id="download-title">Download <span class="hl">KastenFlow</span></h2>
+            <p class="lead"><span data-version>The latest version</span> for your computer.</p>
+          </header>
+          <ul class="systems">
+            <li data-os="windows">
+              <h3>Windows</h3>
+              <p>Windows 10 and 11</p>
+              <a class="cta cta-solid" href="https://github.com/__REPO__/releases/latest" data-file="_x64-setup.exe"><svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download .exe</a>
+              <a class="other" href="https://github.com/__REPO__/releases/latest" data-file="_x64_en-US.msi">or .msi</a>
+            </li>
+            <li data-os="mac">
+              <h3>macOS</h3>
+              <p>macOS 12 or later</p>
+              <a class="cta cta-solid" href="https://github.com/__REPO__/releases/latest" data-file="_aarch64.dmg"><svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download for Apple silicon</a>
+              <a class="other" href="https://github.com/__REPO__/releases/latest" data-file="_x64.dmg">or for Intel</a>
+            </li>
+            <li data-os="linux">
+              <h3>Linux</h3>
+              <p>Ubuntu, Debian and Fedora</p>
+              <a class="cta cta-solid" href="https://github.com/__REPO__/releases/latest" data-file="_amd64.deb"><svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download .deb</a>
+              <a class="other" href="https://github.com/__REPO__/releases/latest" data-file=".x86_64.rpm">or .rpm</a>
+            </li>
           </ul>
-          <p class="small">The installers are not code-signed yet, so Windows and macOS ask once before KastenFlow first opens. Or <a href="https://github.com/__REPO__/blob/HEAD/CONTRIBUTING.md">build it from source</a>.</p>
+          <p class="small">The installers are not code-signed yet, so Windows and macOS warn at the first start. The <a href="https://github.com/__REPO__/releases/latest">release page</a> says how to go on and lists every checksum. You can also <a href="https://github.com/__REPO__/blob/HEAD/CONTRIBUTING.md">build it from source</a>.</p>
+        </div>
+      </section>

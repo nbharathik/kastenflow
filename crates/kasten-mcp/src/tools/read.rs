@@ -18,6 +18,22 @@ use super::structure::project_folder;
 use super::{as_json, happened, today};
 use crate::params::*;
 
+/// The page that is the app's Home: of those whose properties say `home: true` the one made first, which is how the app decides it too.
+fn home_of(notes: &[NoteMeta]) -> Option<String> {
+    notes
+        .iter()
+        .filter(|n| n.kind == "page" && n.props.get("home") == Some(&Value::Bool(true)))
+        .map(|n| {
+            (
+                n.created.as_deref().unwrap_or_default(),
+                n.path.encode_utf16().count(),
+                &n.path,
+            )
+        })
+        .min()
+        .map(|(_, _, path)| path.clone())
+}
+
 /// A note's metadata as agents see it in lists; with its id and an excerpt when they are asked for.
 fn row(meta: &NoteMeta, excerpts: bool) -> Value {
     let mut out = json!({
@@ -162,8 +178,9 @@ pub(crate) fn read_note(k: &Kasten, args: ReadNoteArgs) -> Result<Value> {
 
 pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
     let project = project_folder(k, args.project)?;
-    let mut notes: Vec<NoteMeta> = k
-        .list()?
+    let all = k.list()?;
+    let home = home_of(&all);
+    let mut notes: Vec<NoteMeta> = all
         .into_iter()
         .filter(|n| n.kind != "template")
         .filter(|n| {
@@ -202,7 +219,13 @@ pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
     let rows: Vec<Value> = notes
         .iter()
         .take(args.limit.unwrap_or(50).clamp(1, 500))
-        .map(|note| row(note, args.excerpts))
+        .map(|note| {
+            let mut out = row(note, args.excerpts);
+            if home.as_deref() == Some(note.path.as_str()) {
+                out["home"] = json!(true);
+            }
+            out
+        })
         .collect();
     Ok(json!({ "total": total, "notes": rows }))
 }

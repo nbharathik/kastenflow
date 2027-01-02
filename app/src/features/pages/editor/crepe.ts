@@ -46,6 +46,7 @@ import { codeView } from "./blocks/code-view";
 import { blockNameLineSchema, blockNameSchema, remarkBlockName } from "./blocks/block-name";
 import { keepBlockNames } from "./blocks/block-name-keep";
 import { typeAfterPicked } from "./blocks/inline-picked";
+import { besideEmbeds } from "./menus/beside-embed";
 import { listOrder } from "./blocks/list-order";
 import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
 import { highlightSchema, remarkHighlight } from "./blocks/highlight";
@@ -300,7 +301,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pastePictures)
     .use(pasteBig)
     .use(pasteLink)
-    .use([keepFocus, linkSpace, typeAfterPicked])
+    .use([keepFocus, linkSpace, besideEmbeds, typeAfterPicked])
     .use(clipboardPlugin)
     .use(carryBlocks)
     .use(fileLinks)

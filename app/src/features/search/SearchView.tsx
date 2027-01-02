@@ -97,20 +97,7 @@ export function SearchView({ query: saved }: { query?: string }) {
     [rows, used],
   );
   const beside = useBeside(frame, spotOf);
-  // The page slides in and out when it was asked for by hand; one that comes with an answer is simply there.
-  const byHand = useRef(false);
-  useLayoutEffect(() => {
-    byHand.current = false;
-  });
-  const { show: showBeside } = beside;
-  const show = useCallback(
-    (row: string | null) => {
-      byHand.current = true;
-      showBeside(row);
-    },
-    [showBeside],
-  );
-  const room = useCallback(() => (byHand.current ? (list.current?.parentElement ?? null) : null), []);
+  const { show } = beside;
 
   const openRow = (id: string, event: OpenEvent) => {
     if (id.startsWith(RECENT)) return setQuery(id.slice(RECENT.length));
@@ -336,7 +323,7 @@ export function SearchView({ query: saved }: { query?: string }) {
               </Suspense>
             )}
           </div>
-          {client && steady && asked && !nothing && <Reader client={client} spot={steady} onOpen={openSpot} onStep={onStep} onClose={closeReader} room={room} />}
+          {client && steady && asked && !nothing && <Reader client={client} spot={steady} onOpen={openSpot} onStep={onStep} onClose={closeReader} />}
         </div>
       </ViewFrame>
       {dialog === "save" && <SaveCollectionDialog saved={savedQuery(query)} onClose={() => setDialog(null)} />}

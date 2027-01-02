@@ -1,12 +1,10 @@
 // How a thread moves and holds up: scrolling and the jump pill, the polite
-// announcement, time while working, folded runs of steps, messages entering,
+// announcement, time while working, folded runs of steps,
 // writing while offline, and a rate limit.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import { readFileSync } from "node:fs";
 
 import { announceIn } from "../../../lib/say";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -17,8 +15,6 @@ import type { Answer, Part } from "../thread";
 import { Conversation } from "./Conversation";
 import { RATE_WAIT_SECONDS } from "./Failure";
 import { clock } from "./use-elapsed";
-
-const flowCss = readFileSync("src/features/chat/flow.css", "utf8");
 
 let chat: Scripted;
 const store = () => useChat.getState();
@@ -216,54 +212,56 @@ describe("a long run of steps", () => {
     render(<Conversation id={id} variant="full" page={null} />);
   }
 
-  it("folds a single step too, but shows one that failed as it is", () => {
+  it("folds a single step too, but shows one that did not work as it is", () => {
     put([call("c0", true, "Step 0")]);
     expect(screen.queryByText("Step 0")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Made 1 page" }));
     expect(screen.getByText("Step 0")).toBeTruthy();
     cleanup();
     put([call("c0", false, "Could not do that")]);
-    expect(screen.getByText("Could not do that")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /failed/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Could not do that" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /did not work/ })).toBeNull();
   });
 
-  it("folds more into one line that opens, keeping a failed step and one waiting for review in sight", () => {
+  const unchecked = (n: number) => ({ ...call(`x${n}`, false, `Could not check “Talk: part ${n}”: There is no slide 9`), call: { id: `x${n}`, name: "lint_deck", input: null } });
+
+  it("says what did not work in one quiet line that opens to each reason", () => {
+    put([1, 2, 3].map(unchecked));
+    const line = screen.getByRole("button", { name: "Could not check “Talk: part 1” and 2 more" });
+    expect(screen.queryByText(/There is no slide/)).toBeNull();
+    fireEvent.click(line);
+    expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([1, 2, 3].map((n) => `Could not check “Talk: part ${n}”: There is no slide 9`));
+    fireEvent.click(line);
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("leaves what it went on from in the fold, and shows it where the answer ends with it", () => {
+    const words = { kind: "text", text: "All three are fine." } as Part;
+    put([call("c1", true, "Made the page"), unchecked(1), unchecked(2), words]);
+    expect(screen.queryByText(/Could not check/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Made 1 page · 2 did not work" }));
+    expect(screen.getByRole("button", { name: "Could not check “Talk: part 1” and 1 more" })).toBeTruthy();
+    cleanup();
+    put([words, call("c1", true, "Made the page"), unchecked(1)]);
+    expect(screen.getByRole("button", { name: /^Could not check “Talk: part 1”: There is no slide 9$/ })).toBeTruthy();
+  });
+
+  it("folds more into one line that opens, keeping one waiting for review in sight", () => {
     const parts = Array.from({ length: 10 }, (_, i) => call(`c${i}`, true, `Done ${i}`));
     parts[3] = call("c3", false, "Could not change that");
     parts[6] = call("c6", true, "Proposal 7 is waiting for review");
+    parts.push({ kind: "text", text: "Done." } as Part);
     put(parts);
-    const fold = screen.getByRole("button", { name: "Made 8 pages · 1 waits for you · 1 failed" });
+    const fold = screen.getByRole("button", { name: "Made 8 pages · 1 waits for you · 1 did not work" });
     expect(fold.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("Done 0")).toBeNull();
-    expect(screen.getByText("Could not change that")).toBeTruthy();
+    expect(screen.queryByText("Could not change that")).toBeNull();
     expect(screen.getByText(/Proposal 7 is/)).toBeTruthy();
     fireEvent.click(fold);
     expect(fold.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getAllByText(/^Done \d$/)).toHaveLength(8);
     fireEvent.click(fold);
     expect(screen.queryByText("Done 0")).toBeNull();
-  });
-});
-
-describe("entering", () => {
-  it("moves in only what arrives after the thread opened, through the motion tokens", async () => {
-    const { box } = await show();
-    await send(box, "One");
-    const log = screen.getByRole("log");
-    expect(log.querySelectorAll(".is-entering").length).toBe(2);
-    expect(flowCss).toContain("animation: kasten-enter var(--motion-fast) var(--ease-standard)");
-    expect(flowCss).toContain(':root[data-motion="off"] .is-entering');
-    // No duration is written out: the tokens carry them, and carry none when motion is off.
-    expect(flowCss).not.toMatch(/(animation|transition)[^;]*\d+m?s\b/);
-  });
-
-  it("does not move the messages of a thread that was already there", () => {
-    const id = store().start({ open: true });
-    useChat.setState((s) => ({
-      threads: { ...s.threads, [id]: { ...s.threads[id]!, messages: [{ id: "q1", role: "user", text: "Old", context: [] }] } },
-    }));
-    render(<Conversation id={id} variant="full" page={null} />);
-    expect(within(screen.getByRole("log")).getByText("Old").closest(".kasten-chat-question")!.classList.contains("is-entering")).toBe(false);
   });
 });
 

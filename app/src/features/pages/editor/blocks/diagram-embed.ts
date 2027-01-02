@@ -1,10 +1,10 @@
 // A diagram shown inside a page: `![[Flow.drawio]]` (or a plain Markdown
 // image of its picture) on a line of its own. The page shows the diagram's
 // picture, centred, as an ordinary image: no editor is needed to see it. The
-// window draws it (LinkProvider.mountDiagram), with a toolbar on hover (Edit,
-// Open in a tab, Copy as image, Export) and a double click to edit; the
-// Markdown stays the link. The title above it is for the header's click and
-// shows on hover.
+// window draws it (LinkProvider.mountDiagram), with a toolbar once it is
+// clicked (Edit, Open in a tab, Copy as image, Export) and a double click to
+// edit; the Markdown stays the link. The title above it is for the header's
+// click and comes with the toolbar.
 
 import "./diagram-embed.css";
 

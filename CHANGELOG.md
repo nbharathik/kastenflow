@@ -4,6 +4,115 @@ Every release of KastenFlow (called Kasten before 1.1.0), newest first.
 Versions follow [Semantic Versioning](https://semver.org); the vault format
 has its own version, described in [docs/vault-format.md](docs/vault-format.md).
 
+## 1.2.7
+
+Pictures show again on Windows, pages and projects are one thing, and the app is calmer:
+nothing jumps, and nothing appears only because the mouse passes by. Your notes stay the
+files they were, and a vault from 1.2.5 or 1.2.6 opens as it is.
+
+### Pictures
+
+- **Pictures show again on Windows:** on slides, in pages, on whiteboards and everywhere
+  else. On Macs and Linux they were missing when the vault was opened through a link.
+- **Pictures and PDFs of slides have the right size on Macs and Linux.** Slides came out
+  too small or cut off there, and small previews lacked their photos.
+- **The picture of a page's cover shows on its card too,** in a project and in Projects,
+  and no card of a gallery stays empty.
+- **Any name works.** A picture with spaces or brackets in its name comes along to slides
+  made from a page, and one written as `![[photo.png]]`, as Obsidian does it, is shown.
+
+### Pages and projects are one thing
+
+- **You only make pages, and a page with pages inside it is a project.** It keeps its
+  words, its look and its place, and has tabs for tasks, a board, a timeline, pages and a
+  journal. **Show project home** in its menu adds the dashboard.
+- **A page that already held sub-pages** has the tabs at once. Its files stay where they
+  are until you use a tab or add something.
+- **One list in the sidebar,** "Pages", in an order of your own. Drop a page or a project
+  on another to put it inside, or on its edge to give it that place. **Move to…** does the
+  same, for many pages at once, and one undo takes it back.
+- **The sidebar stands still** while you open and close pages. It unfolds only by a press
+  on an arrow there.
+- **The whole path at the top,** each part a link. A database, a whiteboard and a diagram
+  name the page they stand in, and a new page the one it will be in.
+- **The headings of a page at its right edge,** as short lines. A press opens the list to
+  go from one to the next.
+- **Details are in the panel beside the page,** and sub-pages stand right under the text.
+- **A page on the web stays as it went out** when pages are put inside it later, and a
+  project can be published as its page alone.
+
+### Home
+
+- **Home fills the window,** in one, two or three columns, and to-dos are read in full.
+- **Recent can be filtered** by kinds, projects and tags at once. **Leave out of Recent**
+  hides a page there.
+- **Home can be a page of your own.** **Edit Home as a page** turns its parts into blocks
+  to move and to mix with tables, boards, galleries and smart blocks. **Ask AI to design
+  Home** leaves it to an AI. **Back to the usual Home** is always there.
+
+### Calmer to use
+
+- **Nothing appears or lights up in passing.** Handles and tools come with a click, a
+  row's ••• and **Open beside** once the mouse rests, and a label only where it says
+  something new. None comes up after a press.
+- **Nothing jumps.** Panels and folds open and close at once, and the text beside them
+  stays sharp and still. A scroll bar never changes the width of the text.
+- **Open beside stands at the left of the name,** everywhere. A page's icon no longer
+  turns into a checkbox.
+- **A page opened beside stays open** until you close it, wherever you press and whatever
+  you change in it.
+- **The tabs are the top of the window** on Windows, with its buttons at their right end.
+- **Find opens only when you ask for it.** A page opened from a to-do or a search goes to
+  the line and lights it for a moment.
+- **History has a way out:** Back, closing the panel, or **Exit history**.
+- **"May belong here" is gone.**
+
+### Tables, databases and timelines
+
+- **Lighter tables everywhere,** with thin lines and no frames, and titles that are read
+  in full beside an open page.
+- **Entries shown** says how many rows or cards a view shows, with **Show more** below.
+- **A better timeline.** Its sideways bar is always in sight and names stay readable. Drag
+  the ground to move, and double-click for a new page on that day. Pages without a date
+  are behind one button.
+
+### Slides
+
+- **Charts, tables, formulas, code and diagrams are made in a window first.** See how they
+  will look, fill them in, and then put them on the slide.
+- **No row of layouts over an empty slide.** A layout comes with the arrow beside **New
+  slide**.
+
+### AI, agents and the terminal
+
+- **Two chats.** The round button opens a mini chat over the page, the button at the top
+  right the main chat beside it. Each has its own conversation, and both can be open.
+- **An AI action waits for your words.** "Ask AI to make one", "Draw with AI" and the
+  others open the chat with their instructions filled in and start when you send it.
+- **Agent settings at the side:** Ask first, Balanced or Auto, for every agent, for one of
+  them or for one project. The mode of a chat is beside its message box, in slides too, and
+  **Allow for this chat** answers a coding agent's question for the whole chat.
+- **Fewer failed steps,** and those that remain are one small grey line that opens.
+- **Terminals go on when their tab closes.** The Terminal page lists what is running, and a
+  split view puts one beside a page. On Windows they start in your folder by its usual
+  name, which also `cmd` and Git Bash can work in.
+
+### Also repaired
+
+- A view looks the same whatever was open before it. The cards of a gallery were cut once
+  a whiteboard had been open.
+- A picture in a page that is shown inside another one has its size and its caption.
+- A page that ends with a picture, a line or a view no longer opens with that block marked.
+- A page on a slide keeps the round corners of its frame, and a long name on a card is
+  read in full once the mouse rests on it.
+- A project's board, timeline and tasks in a page come out of an export with their rows.
+- What is typed beside a board, a table or a picture has a line of its own.
+- A page opens at its top on Macs and Linux, and a diagram opens also when the rest of its
+  file arrives late.
+- **Enter** in a title gives a line to write on also where the page begins with a board, a
+  picture or a table.
+- Names beside small round charts stay whole.
+
 ## 1.2.6
 
 The largest release so far. Your notes stay the Markdown files they were, and a

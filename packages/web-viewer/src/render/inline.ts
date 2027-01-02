@@ -5,7 +5,7 @@ import { siteOf, webAddress, isAbsolute } from "./address";
 import { citationsIn, citeLabel } from "./cite";
 import { sourceOf, type Md } from "./markdown";
 import { pairsOf } from "./pairs";
-import { COLORS, type Color, type Inline, type Picture, type Resolver, type Target } from "./tree";
+import { COLORS, leadsTo, type Color, type Inline, type Picture, type Resolver, type Target } from "./tree";
 import { wikiParts } from "./wikilink";
 
 /** What the reading of one page carries along. */
@@ -65,13 +65,19 @@ export function pictureOf(src: string, ask: Resolver): Picture {
   return isAbsolute(src) || !src.trim() ? { from: "nowhere" } : ask.picture(src);
 }
 
+/** The live view a link names after its `#`, which is no heading then: `view:Board` is Board. */
+const viewIn = (heading: string): string => /^view:\s*(\S.*)$/i.exec(heading)?.[1] ?? "";
+
 /** What a `[[link]]` goes to and reads. */
 export function wikiOf(value: string, ask: Resolver): { target: Target; label: string; heading: string } {
   const { target: name, heading, alias } = wikiParts(value);
-  if (!name) return { target: { to: "heading", heading }, label: alias || heading || value, heading };
+  const view = viewIn(heading);
+  if (!name) return view ? { target: { to: "view", view }, label: alias || view, heading: "" } : { target: { to: "heading", heading }, label: alias || heading || value, heading };
   const target = ask.wiki(name, heading);
   const shown = "title" in target ? target.title : target.to === "tag" ? `#${target.tag}` : name;
-  return { target, label: alias || (heading && target.to !== "tag" ? `${shown} › ${heading}` : shown), heading };
+  const label = alias || (heading && target.to !== "tag" ? `${shown} › ${view || heading}` : shown);
+  if (view && target.to === "note") return { target: { to: "view", view, page: { path: target.path, title: target.title } }, label, heading: "" };
+  return { target, label, heading };
 }
 
 const push = (out: Inline[], node: Inline) => {
@@ -140,7 +146,7 @@ export function inline(nodes: readonly Md[], page: Reading, linked = false, dept
       }
       case "wikiLink": {
         const { target, label } = wikiOf(node.value ?? "", page.ask);
-        return linked ? push(out, { type: "text", text: label }) : void out.push({ type: "mention", target, label, ...(node.embed ? { embed: true } : {}) });
+        return linked ? push(out, { type: "text", text: label }) : void out.push({ type: "mention", target: leadsTo(target), label, ...(node.embed ? { embed: true } : {}) });
       }
       case "footnoteReference": {
         const id = node.identifier ?? "";

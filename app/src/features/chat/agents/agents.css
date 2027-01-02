@@ -24,6 +24,7 @@
     margin: 0;
     max-height: 7.5em;
     overflow: auto;
+    scrollbar-gutter: stable;
     padding: 6px 8px;
     border-radius: var(--radius-lg);
     background: var(--notion-hover);
@@ -36,6 +37,7 @@
 
   & .kasten-chat-approval-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
   }
 

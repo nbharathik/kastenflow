@@ -94,7 +94,7 @@ they go together, or with tools' names for their arguments. Then call them with
 ## Changing things safely
 
 - **Many changes: one `batch`.** For more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB). It is all or nothing: if one change is refused you are told which and nothing is changed; if any would wait for review, the whole batch waits as one proposal; otherwise one undo takes it all back. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `widget`, `set_parent`, `merge_notes`, `split_page`, `reorder_children`, `set_tag_views`, `set_view_order`, `set_note_meta`, `set_task`, `set_project_state`, `add_comment`, `resolve_comment`, `update_tag_schema`, `animation`. Everything else (`trash_note`, `create_project`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
-- **Modes: how much you may do alone.** The user sets this for the whole vault, or for one project, and `server_status` shows it as `mode`. In Review, every change you make waits as a proposal for the user. In Balanced (the usual), ordinary changes are made at once and bigger or riskier ones wait. In Autonomous (for a set time), changes are made at once, even ones that would wait, and the user can go back to before your session. In every mode, deleting for good, locked notes and hidden folders stay off limits. Never try to change the mode or turn plugins or setups on or off: those are the user's choice. Do not look for another way round.
+- **Modes: how much you may do alone.** The user sets this for the vault or for one project, and `server_status` shows it as `mode`. In Review ("Ask first" in the app), every change waits as a proposal. In Balanced (the usual), ordinary changes are made at once and bigger or riskier ones wait. In Autonomous ("Auto", for a set time), all are made at once, and the user can go back to before your session. In every mode, deleting for good, locked notes and hidden folders stay off limits. Never try to change the mode or turn plugins or setups on or off, and do not look for another way round.
 - **Proposals.** A result with `"status": "pending_review"` means the change waits for the user. Say in a line what is waiting, then move on. Do not send the same change again, and do not split a held change into smaller ones to get it through.
 - **Show live views, do not copy them.** Put an embed on a line of its own: `![[tags/projects.yaml#Board]]` for a tag's view (the view's name after the `#`, as `query_tag` lists them), `![[projects/trip/plan.canvas]]` for a whiteboard, `![[projects/trip/flow.drawio]]` for a diagram. Leave an embed line exactly as it is when you edit around it.
 - **Sub-pages and their order.** `set_parent` puts a page inside another page (leave `parent` out to take it out again). `reorder_children` orders a page's sub-pages (those you leave out follow alphabetically; an empty list goes back to alphabetical); never rename pages to order them. A page cannot go inside, or be put in order inside, a locked page.
@@ -156,14 +156,15 @@ Before you write pages, slides or boards, call `skills` with kind `list` (give `
 A page is Markdown, one block after another with a blank line between. Beside headings, lists, quotes, code and tables:
 
 - **Links:** `[[Title]]`, `[[Title#Heading]]`, `[[Title|other words]]`; `[[2026-10-02]]` is a day of the journal. When two notes share a title: `[[path/of/the/note|Title]]`.
-- **Embeds**, each on a line of its own: `![[Title]]` a note, `![[tags/projects.yaml#Board]]` a tag's view, `![[plan.canvas]]` a whiteboard, `![[flow.drawio]]` a diagram, `![[talk.deck]]` slides, `![](../assets/photo.png)` a picture.
+- **Embeds**, each on a line of its own: `![[Title]]` a note, `![[tags/projects.yaml#Board]]` a tag's view, `![[Trip#view:Board]]` a project's, `![[plan.canvas]]` a whiteboard, `![[flow.drawio]]` a diagram, `![[talk.deck]]` slides, `![](../assets/photo.png)` a picture.
 - **To-dos:** `- [ ] Call the bank @2026-10-02 14:30`; `- [ ] Water the plants every monday @2026-10-05` comes back when it is ticked.
 - **Callout:** `> [!tip] A title` with `> ` before each line. Kinds: note, tip, info, warning, danger, success, question, example, quote. `[!tip]-` starts folded.
 - **Toggle:** `<details><summary>Title</summary>`, a blank line, any blocks, a blank line, `</details>`.
 - **Columns:** `<!-- columns 40/60 -->`, blocks, `<!-- column -->`, blocks, `<!-- /columns -->`, each mark on its own line with blank lines around it.
 - **Tables:** `| :--- | :---: | ---: |` puts a column left, in the middle or right; `<br>` breaks a line in a cell. The steps `table_cells`, `table_rows` and `table_columns` change a table without sending it again.
 - **In a line:** `**bold**`, `==marked==`, `~~struck~~`, `$x^2$`, and `$$` lines around a formula of its own; `[@key, p. 4]` cites a reference.
-- **A sub-page** is a page made with `create_note` and `parent`; write its `[[Title]]` where the reader should find it.
+- **A sub-page** is made with `create_note` and `parent`; write its `[[Title]]` where the reader should find it.
+- **Home** is the page with the property `home: true` (`list_notes` marks it). Its parts are embeds by name: `![[#view:Today]]`, also Quick note, Go on with, Needs you, Projects, Pinned, This week, From earlier, At a glance, Favourites, Recent, Next dates, Pages, To-dos, Inbox, Journal, Whiteboards, Decks, Agents today.
 
 Do not write the page's title as a heading: the page shows it already. Go down one heading level at a time.
 
@@ -174,13 +175,13 @@ person fills it in. To add entries yourself, create the pages with the tag and i
 
 ## Building a dashboard page
 
-Read a page with `read_page_blocks` (its blocks, each with an id and a hash), then change it with `edit_page` steps that name blocks by those ids and hashes. All steps are made together or none is. If a block changed since you read it nothing is written, and you are told what it holds now. The answer lists the blocks that changed, with their new ids and hashes, so you need not read the page again.
+Read a page with `read_page_blocks` (its blocks, each with an id and a hash), then change it with `edit_page` steps that name blocks by those ids and hashes. All steps are made together or none is. If a block changed since you read it nothing is written, and you are told what it holds now. The answer lists the changed blocks with their new ids and hashes, so you need not read the page again.
 
 A dashboard shows live views, not copies:
 
-1. Add each view on a line of its own with an `insert` step, or an `embed` step after a block: `![[tags/projects.yaml#Board]]` for a tag's view, `![[projects/trip/plan.canvas]]` for a whiteboard, `![[projects/trip/flow.drawio]]` for a diagram, `![[library/talk.deck]]` for a deck.
+1. Add each view on a line of its own with an `insert` step, or an `embed` step after a block.
 2. Put a short summary first: an `insert` step with two or three sentences and links, then a `callout` step around it (kind `tip` or `note`, with a title).
-3. The answer gives the new blocks' ids. Set neighbouring views side by side with a `wrap_columns` step (`blocks`, and a `ratio` such as 40/60). Two or three columns read best. `unwrap_columns` takes columns apart.
+3. Set neighbouring views side by side with a `wrap_columns` step (`blocks`, and a `ratio` such as 40/60). Two or three columns read best.
 4. Fold what the reader does not need first, such as long tables or notes, into a `toggle` step with a title.
 
 To show pages you choose as a list, table, gallery or board without a tag, `insert` a bullet list of `[[links]]` between the lines `<!-- view gallery -->` and `<!-- /view -->` (or `list`, `table`, `kanban`). Add or take out a page by its link; keep both comments.

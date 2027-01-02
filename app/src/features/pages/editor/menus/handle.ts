@@ -1,14 +1,16 @@
-// Notion's block handle beside the hovered block: "+" adds a block below (or
-// above with Alt) and opens the slash menu there; the grip drags the block
-// (block-drag.ts), and a click on it opens the block menu. It follows the
-// pointer every frame and finds blocks as Notion does (units.ts). It goes while
-// something is typed, and only a pointer that really moves brings it back.
+// Notion's block handle: "+" adds a block below (or above with Alt) and opens
+// the slash menu there; the grip drags the block (block-drag.ts), and a click
+// on it opens the block menu. It stands at the block that was pressed, in its
+// text or beside it, and comes to another one once the mouse rests in the
+// margin there. Passing over the page shows nothing, and it goes while
+// something is typed. It finds blocks as Notion does (units.ts).
 
 import type { Node } from "@milkdown/kit/prose/model";
 import { NodeSelection, Plugin, PluginKey, Selection } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
+import { REST_MS } from "../../../../lib/motion";
 import { iconElement } from "../../../../ui/icon-dom";
 import { firstDividerOf, toggleFold } from "../sections/api";
 import { START } from "../sections/model";
@@ -19,14 +21,28 @@ import type { Popover } from "../ui/popover";
 import { pressBlock, unitAt } from "./block-drag";
 import { openBlockMenu } from "./block-menu";
 import { pickedBlocks, type BlocksAt } from "./block-range";
+import { gutterOf } from "./gutter";
 import { startSlash } from "./slash";
-import type { BlockAt } from "./units";
+import { blockUnit, type BlockAt } from "./units";
+
+type Shown = BlockAt & { el: HTMLElement };
 
 /** Where a block's first line of text may be, in order. */
 const LINES = [":scope > .kasten-toggle-main > .kasten-toggle-title", ":scope > .kasten-callout-main > .kasten-callout-label", "p, h1, h2, h3, h4, h5, h6", ".cm-line"];
 
-/** The first line of a block's text, which the handle lines up with. */
-function firstLine(block: HTMLElement): { top: number; height: number } {
+/** The head of something put into the page; one of Home's parts has that of its section. */
+const HEADS = ".kasten-embed-head, .kasten-home-part :is(header, .kasten-home-capture, .kasten-home-part-none)";
+
+/** What the handle lines up with: the first line of a block's text, or the head of something put into the page, which has texts of its own anywhere. */
+function firstLine(block: HTMLElement, whole: boolean): { top: number; height: number } {
+  const box = block.getBoundingClientRect();
+  for (const el of block.querySelectorAll(HEADS)) {
+    const head = el.getBoundingClientRect();
+    if (head.height === 0) continue;
+    if (head.top - box.top < head.height) return { top: head.top, height: head.height };
+    break;
+  }
+  if (whole) return { top: box.top, height: 26 };
   let line: HTMLElement | null = null;
   if (block.matches("p, h1, h2, h3, h4, h5, h6")) line = block;
   for (const selector of LINES) {
@@ -34,13 +50,13 @@ function firstLine(block: HTMLElement): { top: number; height: number } {
     const found = block.querySelector<HTMLElement>(selector);
     if (found && found.getBoundingClientRect().height > 0) line = found;
   }
-  if (!line) return { top: block.getBoundingClientRect().top, height: 26 };
+  if (!line) return { top: box.top, height: 26 };
   const style = getComputedStyle(line);
   const height = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5 || 26;
   return { top: line.getBoundingClientRect().top + (Number.parseFloat(style.paddingTop) || 0), height };
 }
 
-/** How far into the margin the pointer may go and keep the handle. */
+/** How far into the margin a mouse that rests there brings the handle. */
 const MARGIN = 72;
 const HANDLE = 24;
 /** The widths of "+" (and of the fold button), and of the grip (menus.css). */
@@ -50,8 +66,8 @@ const GRIP = 18;
 const GAP = 3;
 /** A table has handles of its own at its left edge; the block's goes left of them. */
 const TABLE_HANDLES = 20;
-/** The pointer counts as moved, after typing, once it is this far from where it lay. */
-const MOVED = 4;
+/** What belongs to the page though it is drawn elsewhere: its menus. */
+const MENUS = ".kasten-menu, .kasten-popup";
 
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"]);
 
@@ -64,7 +80,7 @@ function roomFrom(view: EditorView, block: HTMLElement): number {
   return view.dom.closest(".kasten-page-main, [data-scroll-root]")?.getBoundingClientRect().left ?? 0;
 }
 
-/** Whether the pointer comes to the line between two columns from the left of it. Right of it is the way to the handle. */
+/** Whether a press or the mouse is on the line between two columns. Right of its middle is the handle's place. */
 function onColumnLine({ target, clientX }: MouseEvent): boolean {
   const gutter = target instanceof Element ? target.closest(".kasten-columns-gutter")?.getBoundingClientRect() : undefined;
   return gutter !== undefined && clientX <= gutter.left + gutter.width / 2 + 2;
@@ -79,11 +95,16 @@ class HandleView {
   private readonly add: HTMLButtonElement;
   private readonly grip: HTMLButtonElement;
   private readonly fold: HTMLButtonElement;
-  private active: (BlockAt & { el: HTMLElement }) | null = null;
-  private pointer: { x: number; y: number } | null = null;
-  /** While typing: where the pointer lies. The browser also reports a move when the page moves under it. */
-  private typing: { at: { x: number; y: number } | null } | null = null;
+  private active: Shown | null = null;
+  /** It came for the mouse in the margin, and goes as that leaves. */
+  private passing = false;
+  /** A press in or beside the text is on: the handle comes as it ends. */
+  private pressed = false;
+  /** Where the mouse was last: the browser also reports a move when the page moves under it. */
+  private mouse = { x: -1, y: -1 };
+  private rest: ReturnType<typeof setTimeout> | undefined;
   private frame = 0;
+  private readonly sizes: ResizeObserver | null;
   private dragging = false;
   private cancelDrag: (() => void) | null = null;
   private menu: Popover | null = null;
@@ -94,17 +115,16 @@ class HandleView {
     this.content.dataset.show = "false";
     this.add = el("button", "kasten-handle-button kasten-handle-add", { type: "button" });
     this.add.append(iconElement("plus", 16, 2));
-    this.add.title = "Click to add below\nAlt-click to add above";
+    // A click adds below, one with Alt above.
     this.add.setAttribute("aria-label", "Add block");
     this.grip = el("button", "kasten-handle-button kasten-handle-grip", { type: "button" });
     this.grip.append(iconElement("grip", 16, 2));
-    this.grip.title = "Drag to move\nClick to open menu";
+    // Dragged, it moves the block; pressed, it opens the block's menu.
     this.grip.setAttribute("aria-label", "Block menu");
     // Beside the "+" of a block above the first divider: folds that first
     // section, which has no divider of its own to carry the button.
     this.fold = el("button", "kasten-handle-button kasten-handle-fold", { type: "button", hidden: true });
     this.fold.append(iconElement("fold", 16, 2));
-    this.fold.title = "Fold this section";
     this.fold.setAttribute("aria-label", "Fold section");
     this.content.append(this.fold, this.add, this.grip);
     this.root.appendChild(this.content);
@@ -116,22 +136,32 @@ class HandleView {
         event.stopPropagation();
       });
     }
-    this.add.addEventListener("click", (event) => this.addBlock(event.altKey));
+    // The handle may have come under the first press of a double click in the margin.
+    this.add.addEventListener("click", (event) => event.detail < 2 && this.addBlock(event.altKey));
     this.fold.addEventListener("click", () => toggleFold(this.view, START));
     this.grip.addEventListener("pointerdown", this.onGripDown);
     this.grip.addEventListener("click", () => this.openMenu());
+    document.addEventListener("pointerdown", this.onDown, true);
+    document.addEventListener("pointerup", this.onUp, true);
     document.addEventListener("mousemove", this.onMove, { passive: true });
     view.dom.addEventListener("keydown", this.onKey);
+    // A picture that loads, a toggle that folds: the handle stays beside its block.
+    this.sizes = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.follow()) : null;
+    this.sizes?.observe(view.dom);
   }
 
   update(view: EditorView, before: { doc: Node }): void {
-    // The page changed under the handle: find the block again where the pointer is.
-    if (this.active && view.state.doc !== before.doc) this.schedule();
+    // What a press is about to show is looked up later anyway.
+    if (this.active && !this.frame && view.state.doc !== before.doc) this.soon(() => this.follow());
   }
 
   destroy(): void {
     this.cancelDrag?.();
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.rest);
+    this.sizes?.disconnect();
+    document.removeEventListener("pointerdown", this.onDown, true);
+    document.removeEventListener("pointerup", this.onUp, true);
     document.removeEventListener("mousemove", this.onMove);
     this.view.dom.removeEventListener("keydown", this.onKey);
     this.menu?.close();
@@ -140,51 +170,99 @@ class HandleView {
 
   private readonly onKey = (event: KeyboardEvent) => {
     // Alt held for "add above" is no typing.
-    if (MODIFIERS.has(event.key)) return;
-    this.typing = { at: this.pointer };
-    this.hide();
+    if (!MODIFIERS.has(event.key)) this.hide();
+  };
+
+  private readonly onDown = (event: PointerEvent) => {
+    const { target } = event;
+    if (!(target instanceof Element) || this.content.contains(target)) return;
+    clearTimeout(this.rest);
+    const here = this.view.dom.contains(target) || gutterOf(this.view, target) !== null;
+    this.pressed = here && event.button === 0 && !onColumnLine(event);
+    // A press elsewhere leaves the page.
+    if (!here && !this.root.contains(target) && !target.closest(MENUS)) this.hide();
+  };
+
+  private readonly onUp = ({ clientX, clientY }: PointerEvent) => {
+    if (!this.pressed) return;
+    this.pressed = false;
+    // Once the caret, or the selection, is where the press put it.
+    this.soon(() => this.stand(this.blockAt(clientX, clientY)));
   };
 
   private readonly onMove = (event: MouseEvent) => {
-    // Still while text is being selected or a block dragged.
-    if (this.dragging || event.buttons !== 0) return;
-    // On the line between two columns the press is the line's: the handle of the block beside it would lie over it.
-    if (onColumnLine(event)) {
-      this.pointer = null;
-      this.hide();
-      return;
-    }
-    this.pointer = { x: event.clientX, y: event.clientY };
-    if (this.typing) {
-      this.typing.at ??= this.pointer;
-      if (Math.hypot(event.clientX - this.typing.at.x, event.clientY - this.typing.at.y) < MOVED) return;
-      this.typing = null;
-    }
-    this.schedule();
+    const { clientX: x, clientY: y, target } = event;
+    const still = x === this.mouse.x && y === this.mouse.y;
+    this.mouse = { x, y };
+    // Still while text is being selected, a block dragged or its menu open.
+    if (still || event.buttons !== 0 || this.dragging || this.menu?.isOpen || !(target instanceof Element) || this.content.contains(target)) return;
+    clearTimeout(this.rest);
+    if (this.passing && !this.beside(this.active, x, y)) this.hide();
+    if (!onColumnLine(event) && (this.root.contains(target) || gutterOf(this.view, target))) this.rest = setTimeout(() => this.arrive(x, y), REST_MS);
   };
 
-  private schedule(): void {
-    if (!this.frame) this.frame = requestAnimationFrame(this.locate);
+  /** The mouse rests: where that is in the margin beside a block, the handle comes to this one. */
+  private arrive(x: number, y: number): void {
+    const found = this.view.dom.isConnected ? unitAt(this.view, y, x) : null;
+    if (!found || found.el === this.active?.el || !this.beside(found, x, y)) return;
+    this.stand(found);
+    this.passing = this.active !== null;
   }
 
-  private readonly locate = () => {
-    this.frame = 0;
-    if (this.dragging) return;
-    const at = this.pointer;
-    if (!at || !this.view.editable || !this.view.dom.isConnected) return this.hide();
-    const box = this.view.dom.getBoundingClientRect();
-    if (at.y < box.top || at.y > box.bottom || at.x < box.left - MARGIN || at.x > box.right + 24) return this.hide();
-    // The innermost block at the pointer's height, so the margin where the
-    // handle lives, even inside a toggle, keeps the block beside it.
-    const found = unitAt(this.view, at.y, at.x);
-    if (!found || found.el.getBoundingClientRect().height === 0) return this.hide();
-    this.show(found);
-  };
+  /** Whether a point is in the margin beside a block. */
+  private beside(block: Shown | null, x: number, y: number): boolean {
+    const box = block?.el.getBoundingClientRect();
+    return box !== undefined && y >= box.top && y <= box.bottom && x < box.left && x >= box.left - MARGIN;
+  }
 
-  private show(active: BlockAt & { el: HTMLElement }): void {
+  /** The innermost block at a point in the text or beside it; below the text, where a new line was begun, the one with the caret. */
+  private blockAt(x: number, y: number): Shown | null {
+    const box = this.view.dom.getBoundingClientRect();
+    return (y >= box.top && y <= box.bottom ? unitAt(this.view, y, x) : null) ?? this.atCaret();
+  }
+
+  private atCaret(): Shown | null {
+    const { selection, doc } = this.view.state;
+    const { $from, from } = selection;
+    const at = blockUnit(doc, pickedBlocks(selection)?.from ?? ($from.depth > 0 ? $from.before() : from));
+    return this.drawn(at);
+  }
+
+  private drawn(at: BlockAt | null): Shown | null {
+    const dom = at && this.view.nodeDOM(at.pos);
+    return at && dom instanceof HTMLElement ? { ...at, el: dom } : null;
+  }
+
+  private soon(act: () => void): void {
+    cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      if (!this.dragging && this.view.dom.isConnected) act();
+    });
+  }
+
+  /** Something changed in the page: the handle goes where its block is by now, or where the caret is when that is another one. */
+  private follow(): void {
+    const { active, view } = this;
+    if (!active || this.dragging) return;
+    if (!view.dom.contains(active.el)) return this.stand(view.hasFocus() ? this.atCaret() : null);
+    const inside = view.posAtDOM(active.el, 0);
+    const pos = [inside - 1, inside].find((at) => at >= 0 && view.nodeDOM(at) === active.el);
+    const node = pos === undefined ? null : view.state.doc.nodeAt(pos);
+    this.stand(node ? { pos: pos!, node, el: active.el } : null);
+  }
+
+  /** Puts the handle beside a block, or takes it away. */
+  private stand(block: Shown | null): void {
+    if (!block || !this.view.editable || block.el.getBoundingClientRect().height === 0) return this.hide();
+    this.passing = false;
+    this.show(block);
+  }
+
+  private show(active: Shown): void {
     const block = active.el.getBoundingClientRect();
     const root = this.root.getBoundingClientRect();
-    const line = firstLine(active.el);
+    const line = firstLine(active.el, active.node.isAtom);
     // The first section's fold button, for blocks above the first divider.
     const first = firstDividerOf(this.view.state);
     const folds = first !== null && active.pos < first;
@@ -208,9 +286,10 @@ class HandleView {
   }
 
   private hide(): void {
-    if (this.content.dataset.show === "false" || this.menu?.isOpen) return;
+    clearTimeout(this.rest);
     this.content.dataset.show = "false";
     this.active = null;
+    this.passing = false;
   }
 
   /** The block under the handle, selected whole, as a press on the grip does in Notion. */
@@ -239,6 +318,7 @@ class HandleView {
     if (event.button !== 0 || !active || this.cancelDrag) return;
     // No focus on the grip and no text selection: the block is what is held.
     event.preventDefault();
+    this.passing = false;
     const range = this.heldRange();
     if (!range) this.selectBlock();
     const { view } = this;
@@ -253,6 +333,8 @@ class HandleView {
         view.dom.dataset.dragging = String(this.dragging);
         if (blocks) this.content.dataset.show = "false";
         view.dispatch(view.state.tr.setMeta(handleKey, blocks));
+        // What was carried is still selected where it lies now, and has the handle beside it.
+        if (!blocks) this.soon(() => this.stand(this.atCaret()));
       },
       onEnd: () => {
         this.dragging = false;
@@ -279,7 +361,7 @@ class HandleView {
       view.dispatch(tr);
       startSlash(view, target.from);
     }
-    this.content.dataset.show = "false";
+    this.hide();
   }
 
   private openMenu(): void {

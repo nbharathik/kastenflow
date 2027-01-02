@@ -38,7 +38,8 @@ const views = {
   boards: at("boards/BoardsHome"),
   slides: at("slides/SlidesHome"),
   tags: at("tags/TagDatabase"),
-  chat: at("chat/ChatDock"),
+  // Either of the two chats.
+  chat: at("chat/MiniChat", "chat/MainChat"),
   panel: at("panel/RightPanel"),
   // The browser preview's vault, so that opening it does not load a view it shares a part with.
   preview: [page("src/features/workspace/preview/connect-preview.ts")],

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { includePartials } from "./build-site.mjs";
@@ -15,7 +15,7 @@ const read = (file) => readFileSync(new URL(`../site/${file}`, import.meta.url),
 const assemble = (file) => includePartials(read(file), read).replaceAll("__REPO__", "owner/kasten").replaceAll("__SITE__", "https://kasten.example");
 const heroHtml = assemble("partials/hero.html");
 
-function fixture(t, options = { tour: false }) {
+function fixture(t) {
   const { window } = new JSDOM(`<!doctype html><body>${heroHtml}</body>`, { url: "https://kasten.example/", pretendToBeVisual: true });
   const saved = { window: globalThis.window, document: globalThis.document, Event: globalThis.Event };
   globalThis.window = window;
@@ -27,15 +27,13 @@ function fixture(t, options = { tour: false }) {
   });
   const loaded = [];
   const root = window.document.querySelector("[data-hero]");
-  const hero = setupHero(root, { ...options, load: async (name) => (loaded.push(name), { default() {} }) });
+  const hero = setupHero(root, { load: async (name) => (loaded.push(name), { default() {} }) });
   const $ = (selector) => root.querySelector(selector);
   const $$ = (selector) => [...root.querySelectorAll(selector)];
   const lines = () => [...$("[data-code]").children].map((line) => line.textContent.trimEnd());
-  const tabs = $$('[role="tab"]').filter((tab) => tab.closest(".tour-tabs"));
-  return { window, root, hero, loaded, tabs, $, $$, lines };
+  const tabs = $$('.tabs [role="tab"]');
+  return { window, hero, loaded, tabs, $, $$, lines };
 }
-
-const $$ = (root, selector) => [...root.querySelectorAll(selector)];
 
 /** Lets mocked timers run, and the promises waiting on them. */
 async function advance(t, ms) {
@@ -121,125 +119,40 @@ test("starting over mid-write stops Claude and restores the page", async (t) => 
 });
 
 test("the tabs show one view at a time, move with the keyboard and start live views once", (t) => {
-  const { window, tabs, $, $$, loaded } = fixture(t);
+  const { window, tabs, $$, loaded } = fixture(t);
   const open = () => tabs.filter((tab) => tab.getAttribute("aria-selected") === "true");
   assert.equal(tabs.length, 7);
   assert.deepEqual(open(), [tabs[0]]);
   assert.deepEqual(loaded, [], "views that are not open have not started");
 
-  tabs[2].click();
-  assert.deepEqual(open(), [tabs[2]]);
-  assert.equal($("[data-app-title]").textContent, "brainstorm");
-  assert.deepEqual($$(".app-panel.is-active").map((panel) => panel.id), ["view-board"]);
-  assert.equal($$(".app-panel[inert]").length, 6, "views that are not shown cannot be reached");
+  tabs[3].click();
+  assert.deepEqual(open(), [tabs[3]]);
+  assert.deepEqual($$(".panel.is-active").map((panel) => panel.id), ["view-board"]);
+  assert.equal($$(".panel[inert]").length, 6, "views that are not shown cannot be reached");
   assert.deepEqual(loaded, ["board"]);
 
-  key(window, tabs[2], "ArrowDown");
-  assert.deepEqual(open(), [tabs[3]]);
-  key(window, tabs[3], "End");
+  key(window, tabs[3], "ArrowRight");
+  assert.deepEqual(open(), [tabs[4]]);
+  key(window, tabs[4], "End");
   assert.deepEqual(open(), [tabs[6]]);
   assert.equal(window.document.activeElement, tabs[6]);
   key(window, tabs[6], "Home");
   assert.deepEqual(open(), [tabs[0]]);
-  tabs[2].click();
+  tabs[3].click();
   assert.deepEqual(loaded, ["board", "ai"], "reopening a view does not start it again");
 });
 
-test("while the window is pinned, scrolling picks the view and choosing a tab scrolls to its place", async (t) => {
-  const was = globalThis.matchMedia;
-  globalThis.matchMedia = (query) => ({ matches: query.includes("min-width"), addEventListener() {} });
-  t.after(() => {
-    globalThis.matchMedia = was;
-  });
-  const { window, root, tabs, $ } = fixture(t);
-  assert.ok(root.hasAttribute("data-scroll"), "a screen wide and tall enough scrolls the tour");
-
-  const track = $("[data-track]");
-  const pin = $(".tour-pin");
-  pin.style.top = "76px";
-  Object.defineProperty(pin, "offsetHeight", { value: 700 });
-  let top = 76; // where the track's top edge is on screen; the window pins at 76
-  track.getBoundingClientRect = () => ({ top, height: 3000 }); // 2300 to travel while pinned
-  const scrolls = [];
-  window.scrollTo = (options) => scrolls.push(options);
-  const frame = () => new Promise((done) => window.requestAnimationFrame(() => done()));
-  const picked = () => tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
-  const scroll = async (edge) => {
-    top = edge;
-    window.dispatchEvent(new window.Event("scroll"));
-    await frame();
-  };
-
-  await scroll(76 - 1150); // halfway through the track
-  assert.equal(picked(), 3);
-  assert.deepEqual($$(root, ".app-panel.is-active").map((panel) => panel.id), ["view-slides"]);
-  await scroll(76 - 2290);
-  assert.equal(picked(), 6);
-  await scroll(500); // not yet pinned
-  assert.equal(picked(), 0);
-
-  top = 300;
-  tabs[6].click();
-  assert.equal(picked(), 6, "the view is shown at once");
-  assert.equal(scrolls.at(-1).behavior, "smooth");
-  assert.ok(Math.abs(scrolls.at(-1).top - (300 - 76 + 2300 * (6 / 6))) < 0.001, "to that view's place along the track");
-
-  await scroll(76 - 1150 * 0.8); // on the way there: not read as choosing views
-  assert.equal(picked(), 6);
-  await new Promise((done) => setTimeout(done, 240)); // once it settles, the page is read again
-  assert.equal(picked(), 2);
-
-  const link = window.document.createElement("a");
-  link.href = "#app";
-  link.dataset.view = "history";
-  window.document.body.append(link);
-  const click = new window.MouseEvent("click", { bubbles: true, cancelable: true });
-  link.dispatchEvent(click);
-  assert.ok(click.defaultPrevented, "the page scrolls to the view itself, not to the top of the banner");
-  assert.equal(tabs[picked()].id, "tab-history");
-});
-
-test("a link elsewhere on the page that names a view opens it", (t) => {
-  const { window, tabs, root } = fixture(t);
-  const link = window.document.createElement("a");
-  link.href = "#app";
-  link.dataset.view = "history";
-  window.document.body.append(link);
-  link.click();
-  assert.equal(tabs.find((tab) => tab.getAttribute("aria-selected") === "true").id, "tab-history");
-  assert.ok(root.querySelector("#view-history").classList.contains("is-active"));
-});
-
-test("the intro ticks a to-do and links a page, once", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const { $, lines } = fixture(t, { tour: true });
-  await advance(t, 7000);
-  assert.ok(lines().includes("- [x] Offline maps"));
-  assert.ok(lines().includes("Book the ferry, see [[Ferry times]]"));
-  assert.equal($("[data-input]").value, "");
-});
-
-test("the first touch ends the intro and leaves nothing half typed", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const { window, $, lines } = fixture(t, { tour: true });
-  await advance(t, 2700);
-  assert.notEqual($("[data-input]").value, "", "the intro is typing");
-  $("#view-pages").dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true }));
-  await advance(t, 7000);
-  assert.equal($("[data-input]").value, "");
-  assert.ok(!lines().some((line) => line.startsWith("Book the ferry")));
-});
-
-test("the hint beside the to-dos goes at the first touch", (t) => {
-  const { window, $ } = fixture(t);
-  assert.ok(!$("[data-coach]").classList.contains("is-gone"));
-  $("#view-pages").dispatchEvent(new window.KeyboardEvent("keydown", { key: "a", bubbles: true }));
-  assert.ok($("[data-coach]").classList.contains("is-gone"));
-});
-
-test("the banner has no pause control and no looping motion to pause", () => {
-  assert.doesNotMatch(heroHtml, /pause|data-hero-motion/i);
-  for (const file of ["css/hero.css", "css/hero-explore.css", "css/floats.css"]) assert.doesNotMatch(read(file), /infinite/, file);
+test("scrolling is the page's own: it picks no view, and no view holds the page", (t) => {
+  const { window, tabs } = fixture(t);
+  tabs[2].click();
+  for (const type of ["scroll", "wheel", "touchmove"]) {
+    const event = new window.Event(type, { bubbles: true, cancelable: true });
+    tabs[2].dispatchEvent(event);
+    window.dispatchEvent(new window.Event(type, { cancelable: true }));
+    assert.ok(!event.defaultPrevented, type);
+  }
+  assert.equal(tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true"), 2);
+  assert.doesNotMatch(read("css/hero.css"), /position:\s*(sticky|fixed)|scroll-snap|infinite/);
 });
 
 // The whole page, as it is built.
@@ -260,27 +173,19 @@ test("every id is unique and every link, tab and label on the page points at som
   assert.equal(page.querySelectorAll("h1").length, 1);
 });
 
-test("each view's tab has a panel that names it back, and its own heading", () => {
-  const tabs = [...page.querySelectorAll(".tour-tabs [role=tab]")];
-  const panels = [...page.querySelectorAll(".app-stage > .app-panel")];
+test("each view's tab has a panel that names it back, a line about it, and something to see", () => {
+  const tabs = [...page.querySelectorAll(".tabs [role=tab]")];
+  const panels = [...page.querySelectorAll(".panels > .panel")];
   assert.equal(tabs.length, 7);
   assert.equal(panels.length, tabs.length);
   for (const tab of tabs) {
     const panel = page.getElementById(tab.getAttribute("aria-controls"));
     assert.equal(panel.getAttribute("role"), "tabpanel");
     assert.equal(panel.getAttribute("aria-labelledby"), tab.id);
-    assert.ok(panel.querySelector(".view-head h2"), tab.id);
+    assert.ok(panel.querySelector(".view-note").textContent.trim(), tab.id);
+    assert.ok(panel.querySelector(".window [data-demo], .window .view-shot"), tab.id);
   }
-  assert.equal(page.querySelectorAll(".app-panel.is-active").length, 1);
-});
-
-test("the facts bar counts what the page lists", () => {
-  const facts = Object.fromEntries([...page.querySelectorAll(".fact")].map((fact) => [fact.querySelector(".fact-num").textContent, fact.textContent]));
-  assert.match(facts["6"], /formats/);
-  assert.equal(page.querySelectorAll(".formats .chip").length, 6, "six formats and tools are named");
-  assert.match(facts["3"], /Windows, macOS and Linux/);
-  assert.equal(page.querySelectorAll(".systems [data-os]").length, 3, "three systems have installers");
-  assert.match(page.querySelector("#faq").textContent, /MIT license/, "the licence the facts name is the one the answers give");
+  assert.equal(page.querySelectorAll(".panel.is-active").length, 1);
 });
 
 test("the styles ask nothing of other hosts: no web fonts, no imports", () => {
@@ -296,4 +201,13 @@ test("every picture the page names is one the build copies", () => {
   const names = [...page.querySelectorAll("img[src^='img/'], source[srcset^='img/']")].map((el) => (el.getAttribute("src") ?? el.getAttribute("srcset")).slice(4));
   assert.ok(names.length > 8);
   for (const name of names) assert.ok(["site/img", "docs/screenshots", "docs/brand"].some((dir) => existsSync(new URL(`../${dir}/${name}`, import.meta.url))), name);
+});
+
+test("the page stays short and shows nothing twice", () => {
+  const pictures = [...page.querySelectorAll("img[src]")].map((el) => el.getAttribute("src"));
+  assert.deepEqual(pictures.filter((src, i) => pictures.indexOf(src) !== i), []);
+  const heads = [...page.querySelectorAll("h1, h2, h3, .points b, summary")].map((el) => el.textContent.trim().toLowerCase());
+  assert.deepEqual(heads.filter((head, i) => heads.indexOf(head) !== i), []);
+  const words = [...page.querySelectorAll("main, footer")].map((el) => el.textContent).join(" ").split(/\s+/).length;
+  assert.ok(words < 1300, `${words} words`);
 });

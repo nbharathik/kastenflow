@@ -12,39 +12,55 @@ export type Sizes = Record<string, [number, number]>;
 const known = new Map<string, [number, number] | null>();
 const waiting = new Map<string, Promise<void>>();
 
-const PICTURE = /!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))/g;
+/** A picture's words and the start of its link: in angle brackets, or up to a space or the bracket that closes it. */
+const PICTURE = /(!\[(?:\\.|\[[^\]]*\]|[^\]\\])*\]\(\s*)(?:<((?:\\.|[^>\\])+)>|((?:\\.|\([^()\s]*\)|[^()\s\\])+))/g;
+/** A picture by its name, `![[photo.png|words]]`. */
+const BY_NAME = /!\[\[([^[\]|#]+\.(?:png|jpe?g|gif|webp|svg|avif))(?:\|([^[\]]*))?\]\]/gi;
 const FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
+
+/** A link as it is meant, without the marks of Markdown: `a\(1\).png` is `a(1).png`. */
+const unmarked = (link: string): string => link.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+
+/** A name as a link has it: a `%` that is part of it is not the start of a code. */
+const asLink = (path: string): string => path.replaceAll("%", "%25");
+
+/** `![[photo.png]]` as any picture: a name alone is one in assets/, and with a folder it starts at the vault's top. */
+function byName(_: string, name: string, words = ""): string {
+  const at = /^(?:\.|\/|assets\/)/.test(name) ? "" : name.includes("/") ? "/" : "assets/";
+  return `![${/^\d+(?:x\d+)?$/.test(words) ? "" : words}](<${at}${asLink(name)}>)`;
+}
 
 /** The slides of the page at `from` with their pictures named as a deck names them, from the vault's top: a page says where one is from its
  * own folder (`../assets/x.png`), and a deck has no such place. */
 export function fromTheTop(plan: TalkSlide[], from: string): TalkSlide[] {
   const named = (block: string): string => {
     if (!block.includes("![") || FENCE.test(block)) return block;
-    return block.replace(PICTURE, (whole, angled?: string, bare?: string) => {
-      const link = angled ?? bare!;
-      const path = link.startsWith("assets/") ? null : resolveLink(from, link);
-      return path === null ? whole : `${whole.slice(0, whole.lastIndexOf(angled === undefined ? link : `<${link}`))}<${path}>`;
+    return block.replace(BY_NAME, byName).replace(PICTURE, (whole, before: string, angled?: string, bare?: string) => {
+      const link = unmarked(angled ?? bare!);
+      const path = resolveLink(link.startsWith("assets/") ? "" : from, link);
+      return path === null || path === link ? whole : `${before}<${asLink(path)}>`;
     });
   };
   return plan.map((one) => (one.shows.some((block) => block.includes("![")) ? { ...one, shows: one.shows.map(named) } : one));
 }
 
-/** The pictures a slide shows, as the page writes their paths. */
-export const picturesOf = (one: Pick<TalkSlide, "shows">): string[] =>
-  one.shows.flatMap((block) => (block.includes("![") ? [...block.matchAll(PICTURE)].map((found) => found[1] ?? found[2]!) : []));
-
-const plain = (path: string): string => {
+/** A link's codes (`%20`) as the letters they stand for. */
+const plain = (link: string): string => {
   try {
-    return decodeURI(path);
+    return decodeURI(link);
   } catch {
-    return path;
+    return link;
   }
 };
+
+/** The pictures a slide shows, by the names the slide gives them. */
+export const picturesOf = (one: Pick<TalkSlide, "shows">): string[] =>
+  one.shows.flatMap((block) => (block.includes("![") ? [...block.matchAll(PICTURE)].map((found) => plain(unmarked(found[2] ?? found[3]!))) : []));
 
 function read(path: string): Promise<void> {
   const under = waiting.get(path);
   if (under) return under;
-  const url = fileUrl(path) ?? fileUrl(plain(path));
+  const url = fileUrl(path);
   if (!url) {
     known.set(path, null);
     return Promise.resolve();

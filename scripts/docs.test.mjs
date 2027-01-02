@@ -63,6 +63,15 @@ test("every picture has words for people who cannot see it", () => {
   assert.deepEqual(bad, []);
 });
 
+test("every picture of the app is shown somewhere", () => {
+  const site = ["site/index.html", ...list("site/partials", ".html")].map((file) => read(resolve(root, file))).join("\n");
+  const words = guides.map(read).join("\n");
+  // The website's build puts the guides' pictures beside its own.
+  const shown = (folder, name) => site.includes(`img/${name}`) || words.includes(`${folder}/${name}`);
+  for (const [folder, called] of [["site/img", "site/img"], ["docs/screenshots", "screenshots"]])
+    for (const name of readdirSync(join(root, folder))) assert.ok(shown(called, name), `${folder}/${name}`);
+});
+
 test("the guide lists every other guide", () => {
   const guide = read(join(root, "docs/guide.md"));
   for (const name of readdirSync(join(root, "docs"))) if (name.endsWith(".md") && name !== "guide.md") assert.ok(guide.includes(`](${name})`), name);

@@ -1,9 +1,7 @@
-// Where the sidebar stands: beside the page, or slid out of sight to its
-// left. The page takes its new width once, at the start, and the sidebar
-// slides over the freed or taken room; it stays drawn while it is hidden, so
-// that nothing is made anew while it moves. Hidden, it comes out over the
-// page when the pointer rests at the window's left edge, and goes back once
-// the pointer has left it.
+// Where the sidebar stands: beside the page, or out of sight. It stays drawn
+// while it is hidden, so that it and the page's new width are there in one
+// picture. Hidden, it comes out over the page when the pointer rests at the
+// window's left edge, and goes back once the pointer has left it.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
@@ -12,7 +10,6 @@ import { holdWhile, useOccludes } from "../../features/browser/occlusion";
 import { SIDEBAR_WIDTH, usePrefs } from "../../features/workspace/prefs";
 import { useWorkspace } from "../../features/workspace/store";
 import { modalOpen, typingIn } from "../../lib/keys";
-import { useShell } from "../../lib/store";
 import { byKeyboard } from "../../ui/last-input";
 import { focusIsLost } from "../../ui/place";
 import { ResizeHandle } from "../../ui/ResizeHandle";
@@ -156,8 +153,6 @@ export function SidebarDock({ open, edge }: { open: boolean; edge: boolean }) {
   useKeysAlong(slide, open || asked, shown);
   // A browser tab's page, which is drawn over everything, steps aside for it.
   useOccludes(over, () => (slide.current ? boxOf(slide.current.getBoundingClientRect()) : null));
-  // A new project's name is typed in it.
-  const naming = useShell((s) => s.namingProject);
 
   return (
     <div ref={dock} className="side-dock" data-state={open ? "open" : over ? "over" : "hidden"} style={{ "--side-w": `${width}px` } as CSSProperties}>
@@ -168,7 +163,7 @@ export function SidebarDock({ open, edge }: { open: boolean; edge: boolean }) {
         inert={!shown}
         aria-hidden={!shown || undefined}
         onPointerEnter={stay}
-        onPointerLeave={over && !naming ? leave : undefined}
+        onPointerLeave={over ? leave : undefined}
         onDragEnter={stay}
         onDrop={over ? leave : undefined}
         // A browser tab's own page would swallow the pointer as the edge is dragged across it.

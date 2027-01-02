@@ -66,6 +66,7 @@ pub(super) fn check_views(tag: &str, views: &[Value]) -> Result<()> {
             )));
         }
         crate::tags::sub_items::check_view(view).map_err(bad)?;
+        crate::tags::entries::check_view(view).map_err(bad)?;
         crate::tags::view_order::check_view(view).map_err(bad)?;
         let lower = name.to_lowercase();
         if names.contains(&lower) {

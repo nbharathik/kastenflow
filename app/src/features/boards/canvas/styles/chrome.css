@@ -1,8 +1,8 @@
 /* The board's chrome: a slim strip of tools on the left and one small control
    for the view in the lower left. Its name, Present and "more" are in the row
    above it; only a board inside a page has a "More" of its own, at its top
-   right. Each rests faint and comes up when the pointer or the keyboard is on
-   it. Focus mode hides all of it. The surfaces are in bars.css. */
+   right. They look the same wherever the pointer is. Focus mode hides all of
+   it. The surfaces are in bars.css. */
 
 /* The board is a size container, so a short or narrow one (a board inside a
    page) can drop what it has no room for. */
@@ -10,24 +10,10 @@
   container: board / size;
 }
 
-/* ---- Resting and waking ----------------------------------------------- */
-
 .kasten-chrome {
   position: absolute;
   z-index: 10;
-  opacity: 0.9;
   transition: opacity var(--motion-slow) var(--ease-standard);
-}
-
-.kasten-chrome:hover,
-.kasten-chrome:focus-within,
-.kasten-chrome:has(.kasten-pop, [aria-expanded="true"]),
-.kasten-tools[data-solid] {
-  opacity: 1;
-}
-
-.kasten-view {
-  opacity: 0.9;
 }
 
 /* ---- The strip of tools ---------------------------------------------- */

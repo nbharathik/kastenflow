@@ -1,4 +1,4 @@
-// The sub-pages at the foot of a page, put in order there: a row is dragged,
+// The sub-pages under a page's text, put in order there: a row is dragged,
 // or moved with Alt+Up and Alt+Down as in the sidebar.
 
 import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
@@ -57,7 +57,6 @@ export function SubPageLinks({ pages, children }: { pages: readonly NoteMeta[]; 
   return (
     <div
       ref={list}
-      className="kasten-footer-order"
       onDrop={drop}
       onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setLanding(null);

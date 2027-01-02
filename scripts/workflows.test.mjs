@@ -52,6 +52,11 @@ test("a full Rust run names every failure and gives Windows longer to finish", (
   assert.ok(Number(windows) > Number(others), "Windows gets more minutes than Linux and macOS");
 });
 
+test("the Rust tests keep their temporary files on the quick disk of a Windows runner", () => {
+  const rust = workflow("ci").split(/^  rust:/m)[1]?.split(/^  \w+:/m)[0];
+  for (const name of ["TEMP", "TMP"]) assert.ok(rust.includes(`echo "${name}=$RUNNER_TEMP\\\\tests" >> "$GITHUB_ENV"`), name);
+});
+
 const job = (text, name) => text.split(new RegExp(`^  ${name}:`, "m"))[1]?.split(/^  \w+:/m)[0];
 
 test("docs-only changes start no CI run", () => {

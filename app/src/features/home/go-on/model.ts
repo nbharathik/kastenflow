@@ -3,6 +3,7 @@
 
 import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta, SourceInfo } from "../../../lib/vault/types";
 import { lineIcon } from "../../../ui/glyph";
+import { isHomePath } from "../../workspace/home-page";
 import { iconOf, titleOf } from "../../workspace/names";
 import { noteAt } from "../../workspace/tree";
 import type { Worked } from "../../workspace/worked";
@@ -45,7 +46,7 @@ export interface GoOnSources {
 
 export const kindOf = (path: string): GoOnKind => (path.endsWith(".deck") ? "deck" : path.endsWith(".canvas") ? "board" : path.endsWith(".pdf") ? "pdf" : path.endsWith(".drawio") ? "diagram" : "page");
 
-/** The card of one thing; null when the vault has it no longer. */
+/** The card of one thing; null when the vault has it no longer, and for Home itself. */
 export function cardOf(one: Pick<Worked, "path" | "place" | "pinned"> & { at: number | null }, from: GoOnSources): GoOnCard | null {
   const { path, at } = one;
   const base = { path, at, pinned: one.pinned === true, where: null };
@@ -68,7 +69,7 @@ export function cardOf(one: Pick<Worked, "path" | "place" | "pinned"> & { at: nu
     return { ...base, kind, title, icon: lineIcon("book"), where: spot ? `Page ${spot.page}${spot.pages ? ` of ${spot.pages}` : ""}` : null, modified: at ?? 0 };
   }
   const note = noteAt(from.notes, path);
-  if (!note || note.kind === "template" || note.kind === "chat") return null;
+  if (!note || note.kind === "template" || note.kind === "chat" || isHomePath(from.notes, path)) return null;
   const heading = one.place?.heading ?? null;
   return { ...base, kind, title: titleOf(note), icon: iconOf(note), where: heading, modified: note.modified };
 }

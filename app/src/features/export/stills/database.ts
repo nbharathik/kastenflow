@@ -24,20 +24,23 @@ const BLOCKS: Record<TagViewKind, (rows: DatabaseRows) => Block[]> = {
 
 const KINDS: Record<TagViewKind, string> = { table: "table", kanban: "board", list: "list", gallery: "gallery", calendar: "calendar", timeline: "timeline", chart: "chart" };
 
-/** A view's blocks, for a page that shows its rows in a way of its own as well (`smart.ts`). */
-export const viewBlocks = (rows: DatabaseRows): Block[] => BLOCKS[rows.view.type](rows);
+/** What stands for a view: its rows, and for a chart its picture too. `of` says whose they are, one and several: "note tagged #task". */
+export function viewStill(rows: DatabaseRows, title: string, [one, many]: readonly [one: string, many: string], theme: StillContext["theme"]): Still {
+  const { view, shown, tagged } = rows;
+  const picture = view.type === "chart" ? chartPicture(rows, chartData(rows), theme) : null;
+  const kind = KINDS[view.type];
+  return {
+    ...(picture ? { picture } : {}),
+    title,
+    description: shown.length === 0 ? `A ${kind} of the ${many}: there are none${tagged.length > 0 ? " that pass its filters" : " yet"}.` : `A ${kind} of the ${counted(shown.length, one, many)}${shown.length < tagged.length ? " that pass its filters" : ""}.`,
+    blocks: BLOCKS[view.type](rows),
+  };
+}
 
 export async function stillOf(thing: Thing, ctx: StillContext): Promise<Still> {
   const tag = thing.target?.to === "tag" ? thing.target.tag : thing.label;
   const rows = await readRows(ctx, tag, thing.part);
   if (!rows) return missing("database", `#${tag}`);
   const name = `#${rows.tag}`;
-  const count = rows.shown.length;
-  const picture = rows.view.type === "chart" ? chartPicture(rows, chartData(rows), ctx.theme) : null;
-  return {
-    ...(picture ? { picture } : {}),
-    title: rows.views > 1 ? `${name} › ${rows.view.name}` : name,
-    description: count === 0 ? `A ${KINDS[rows.view.type]} of the notes tagged ${name}: there are none${rows.tagged.length > 0 ? " that pass its filters" : " yet"}.` : `A ${KINDS[rows.view.type]} of the ${counted(count, "note")} tagged ${name}${count < rows.tagged.length ? " that pass its filters" : ""}.`,
-    blocks: viewBlocks(rows),
-  };
+  return viewStill(rows, rows.views > 1 ? `${name} › ${rows.view.name}` : name, [`note tagged ${name}`, `notes tagged ${name}`], ctx.theme);
 }

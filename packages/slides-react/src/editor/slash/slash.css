@@ -6,6 +6,7 @@
 .ks-slash-list {
   max-height: min(292px, var(--ks-pop-most, 292px));
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 .ks-slash-head {

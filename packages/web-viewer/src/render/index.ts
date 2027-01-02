@@ -7,5 +7,5 @@ export { escapeHtml, pageToHtml, type HtmlOptions } from "./html";
 export { plainText } from "./inline";
 export { pageLanguage } from "./language";
 export { NOWHERE, plainPage, readPage } from "./page";
-export type { Block, Callout, Color, FileKind, Footnote, Inline, Item, Page, Picture, Resolver, Target } from "./tree";
+export { leadsTo, type Block, type Callout, type Color, type FileKind, type Footnote, type Inline, type Item, type Page, type Picture, type Resolver, type Target } from "./tree";
 export { wikiParts } from "./wikilink";

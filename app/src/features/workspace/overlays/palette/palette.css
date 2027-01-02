@@ -12,8 +12,9 @@
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
-  padding: 4px 6px 8px;
+  padding: 4px max(0px, calc(6px - var(--bar))) 8px 6px;
   /* Room for the group's name over a row that is scrolled to. */
   scroll-padding: 28px 0 8px;
   transition: opacity var(--motion-fast) var(--ease-standard);

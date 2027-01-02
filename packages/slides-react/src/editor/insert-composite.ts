@@ -35,8 +35,11 @@ export interface InsertHow extends PlaceHow {
 export function insertPlaced(session: EditorSession, element: Element, size: { w: number; h: number }, how: InsertHow = {}): string | undefined {
   const under = how.at && how.slots && how.slots !== "none" ? slotAt(shownSlide(session), how.at) : undefined;
   if (how.at && !under) return session.elements.insert([{ ...element, ...centredAt(session, size, how.at) } as Element])[0];
-  return putIn(session, placeNew(under ? { ...shownSlide(session), selection: [under.id] } : shownSlide(session), size, how), (box) => element.type === "table" ? tableIn(element, box) : ({ ...element, ...box }) as Element);
+  return putIn(session, placeNew(under ? { ...shownSlide(session), selection: [under.id] } : shownSlide(session), size, how), (box) => boxed(element, box));
 }
+
+/** An element in a box it was not made for: a table's columns and rows share it again. */
+export const boxed = (element: Element, box: Box): Element => (element.type === "table" ? tableIn(element, box) : ({ ...element, ...box } as Element));
 
 /** Puts what `make` makes of the box in the place: in the slot's stead when the place is an empty slot, in one step of undo. Resolves to its id. */
 export function putIn(session: EditorSession, place: Placed, make: (box: Box) => Element): string | undefined {
@@ -76,6 +79,15 @@ function centredAt(session: EditorSession, size: { w: number; h: number }, at: {
   return { x: Math.round(Math.min(Math.max(at.x - width / 2, 0), w - width)), y: Math.round(Math.min(Math.max(at.y - height / 2, 0), h - height)), w: width, h: height };
 }
 
+/** How a composite goes on a slide: the slot it may take, what it does with that, and the corner it belongs in. */
+export function placeHow(kind: CompositeKind): PlaceHow {
+  const spec = compositeSpec(kind);
+  return { slots: kind === "code" ? "code" : spec.small ? "none" : "block", fit: spec.fit ?? "contain", corner: spec.corner };
+}
+
+/** Whether a new chart says itself what it is about: where the slide has a title, it would say that twice. */
+export const chartSaysTitle = (session: EditorSession): boolean => !session.slide.elements.some((element) => element.placeholder === "title");
+
 /**
  * Adds a new composite of a kind, with something in it to look at and change. `source` is the address a page or a video is made from.
  * A link to a video site (YouTube, Vimeo, Loom) is an embed whichever way it came, even from the video dialog, in a 16:9 box, and a
@@ -88,8 +100,6 @@ export function insertComposite(session: EditorSession, kind: CompositeKind, sou
     if (id !== undefined && source?.address && link?.kind === "video") void addEmbedPoster(session, id, source.address);
     return id;
   }
-  const spec = compositeSpec(kind);
-  // Where the slide has a title, a chart says nothing twice.
-  const ownTitle = kind === "chart" && !session.slide.elements.some((element) => element.placeholder === "title");
-  return insertPlaced(session, newComposite(kind, ownTitle ? { ...source, ownTitle } : source), spec.size, { slots: kind === "code" ? "code" : spec.small ? "none" : "block", fit: spec.fit ?? "contain", corner: spec.corner, at });
+  const ownTitle = kind === "chart" && chartSaysTitle(session);
+  return insertPlaced(session, newComposite(kind, ownTitle ? { ...source, ownTitle } : source), compositeSpec(kind).size, { ...placeHow(kind), at });
 }

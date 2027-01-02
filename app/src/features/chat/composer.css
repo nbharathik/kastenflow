@@ -28,9 +28,10 @@
     width: 100%;
     min-height: calc(1.5em + 18px);
     max-height: calc(8 * 1.5em + 18px);
-    padding: 10px 14px 8px;
+    padding: 10px max(0px, calc(14px - var(--bar))) 8px 14px;
     resize: none;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     /* As high as its words: laid out by the browser, never measured here. */
     field-sizing: content;
     border: 0;
@@ -110,8 +111,9 @@
   gap: 6px;
   box-sizing: border-box;
   max-height: 66px;
-  padding: 8px 10px 4px;
+  padding: 8px max(0px, calc(10px - var(--bar))) 4px 10px;
   overflow: hidden auto;
+  scrollbar-gutter: stable;
 }
 
 .kasten-chat-chip {

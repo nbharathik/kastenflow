@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { HOME_DEFAULT, HOME_SECTIONS, homeSections, homeZones, inZone, savedHome } from "./sections";
+import { HOME_DEFAULT, HOME_SECTIONS, homeSections, homeZones, inColumns, inZone, savedHome } from "./sections";
 
 describe("Home's sections", () => {
   it("are each named once, with a place in the main column or the slim one", () => {
@@ -48,6 +48,11 @@ describe("Home's sections", () => {
     expect(inZone(HOME_DEFAULT, "main", homeZones(null), false)).toEqual(["goon", "schedule"]);
     expect(inZone(HOME_DEFAULT, "main", homeZones(null), true)).toEqual(["schedule", "goon"]);
     expect(inZone(HOME_DEFAULT, "side", homeZones(null), false)).toEqual(["needs", "projects", "earlier"]);
+  });
+
+  it("share out the wide column over two where there is room, the first at the left and the second at the right", () => {
+    expect(inColumns(["recent", "schedule", "week"], true)).toEqual([["recent", "week"], ["schedule"]]);
+    expect(inColumns(["recent", "schedule", "week"], false)).toEqual([["recent", "schedule", "week"], []]);
   });
 
   it("can stand in the other column, which is saved in words an earlier version passes over", () => {

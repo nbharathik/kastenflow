@@ -215,5 +215,6 @@ pub(crate) fn template_from(vault: &Vault, rel: &str, name: &str) -> Result<(Str
         }
     }
     prefix.push_str(&format!("---{eol}"));
+    let prefix = crate::props::not_home(&prefix, eol)?;
     Ok((target, join(&prefix, parts.body, eol)))
 }

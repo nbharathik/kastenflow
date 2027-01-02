@@ -1,7 +1,6 @@
 import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { PANEL_WIDTH, chromeOf, useChromeValue } from "../chrome/chrome.ts";
-import { useFromEdge, usePassage } from "../chrome/usePassage.ts";
 import { useUiValue } from "../chrome/useUiValue.ts";
 import { useFocusBack, useFocusToHead } from "../focus/give-back.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -19,8 +18,7 @@ const KEY_STEP_BIG = 64;
 
 /**
  * Where the side panel lives: beside the slide, as wide as the person made it (the edge is a handle: drag it, use the arrow keys, double
- * click for the usual width) and kept in this browser. It comes in from the right edge and goes back to it; the slide beside it is laid out
- * once, for the room it will have, and glides there. Where motion is off it just appears.
+ * click for the usual width) and kept in this browser. It is there or gone in one picture with the slide beside it.
  * The assistant and the deck notes stand in the same place, one at a time; closing whichever is open gives the focus back to what had it before.
  */
 export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element | null {
@@ -31,14 +29,11 @@ export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorU
   useUiValue(ui, sideShown);
   const width = useChromeValue(ui, (state) => state.panelWidth);
   const chrome = chromeOf(ui);
-  const host = useRef<HTMLDivElement>(null);
-  const { going, drawn } = usePassage(host, open ? true : null, useFromEdge(useUiValue(ui, (state) => state.dock !== null)));
   const [dragging, setDragging] = useState(false);
   const latest = useRef(width);
   latest.current = width;
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
-
 
   const grab = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -74,9 +69,9 @@ export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorU
     chrome.setPanelWidth(next);
   };
 
-  if (!drawn) return null;
+  if (!open) return null;
   return (
-    <div ref={host} className={`ks-panel-host${dragging ? " is-dragging" : ""}${going ? " is-going" : ""}`} inert={going} style={{ width }}>
+    <div className={`ks-panel-host${dragging ? " is-dragging" : ""}`} style={{ width }}>
       <div
         className={`ks-panel-edge${dragging ? " is-active" : ""}`}
         role="separator"

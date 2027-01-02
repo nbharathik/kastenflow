@@ -9,7 +9,7 @@ import { useEffect } from "react";
 
 import { NOTE_TYPES, carriesNotes, importDrop } from "../features/import/carries";
 import { carriesPdf, importPdfs, isPdfFile } from "../features/sources/import";
-import { inOwnWindow } from "../features/workspace/own-window";
+import { inOwnWindow } from "../features/workspace/own-page";
 import { useWorkspace } from "../features/workspace/store";
 
 const carriesFiles = (event: DragEvent) => Boolean(event.dataTransfer?.types.includes("Files"));

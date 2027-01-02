@@ -51,7 +51,7 @@
   left: auto;
 }
 
-/* A block that is shown has its mark while the pointer or the caret is on it. The one for the caret goes with the focus. */
+/* A block that is shown has its mark while the caret is in it. The one for the caret goes with the focus. */
 .kasten-page-editor .milkdown .ProseMirror:not(.ProseMirror-focused) > .kasten-talk-mark[data-why="caret"] {
   display: none;
 }

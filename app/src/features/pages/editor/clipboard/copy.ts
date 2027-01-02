@@ -8,14 +8,15 @@ import { DOMSerializer, Fragment, Slice, type DOMOutputSpec, type Node, type Sch
 
 import { withoutBlankLines } from "../content";
 import { isFileTarget, parseWikiTarget } from "../links";
+import { viewInHeading } from "../project-view";
 import { cellText } from "../tables/grid";
 import { COMMENT } from "../talk/model";
 import { withoutTaskSpace } from "../task-space";
 
-/** What a link says to someone who has no brackets to click: its own words, the page, or the file without its folder. */
+/** What a link says to someone who has no brackets to click: its own words, the page, the file without its folder, or the live view. */
 function linkWords(value: string): string {
   const { title, heading, alias } = parseWikiTarget(value);
-  return alias || (isFileTarget(title) ? title.slice(title.lastIndexOf("/") + 1) : title) || heading || value;
+  return alias || (isFileTarget(title) ? title.slice(title.lastIndexOf("/") + 1) : title) || viewInHeading(heading) || heading || value;
 }
 
 function forOthers(root: DocumentFragment | HTMLElement, doc: Document): void {

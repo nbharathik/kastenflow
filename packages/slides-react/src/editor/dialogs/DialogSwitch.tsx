@@ -6,6 +6,7 @@ import { ApplyTemplateDialog } from "../layouts/ApplyTemplateDialog.tsx";
 import { LayoutManager } from "../layouts/LayoutManager.tsx";
 import { SaveLayoutDialog } from "../layouts/SaveLayoutDialog.tsx";
 import { SaveTemplateDialog } from "../layouts/SaveTemplateDialog.tsx";
+import { Make } from "../make/lazy-make.tsx";
 import type { EditorSession } from "../session/session.ts";
 import type { DialogName, EditorUi } from "../ui-state.ts";
 import { BackgroundDialog } from "./BackgroundDialog.tsx";
@@ -33,14 +34,12 @@ import { PageSetupDialog } from "./PageSetupDialog.tsx";
 import { PresentingDialog } from "./PresentingDialog.tsx";
 import { RehearsalsDialog } from "./RehearsalsDialog.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
-import { TableDialog } from "./TableDialog.tsx";
 import { ThemeDialog } from "./ThemeDialog.tsx";
 import { VideoDialog } from "./VideoDialog.tsx";
 import { CodePictureDialog } from "../code-picture/CodePictureDialog.tsx";
 import { DeckHistoryDialog } from "../history/DeckHistoryDialog.tsx";
 import { FontsDialog } from "../fonts/FontsDialog.tsx";
 import { AudioDialog } from "../media/AudioDialog.tsx";
-import { MermaidDialog } from "../media/MermaidDialog.tsx";
 import { SpellingDialog } from "../spelling/SpellingDialog.tsx";
 import { LintDialog } from "../lint/LintDialog.tsx";
 import { PreflightDialog } from "../preflight/PreflightDialog.tsx";
@@ -89,8 +88,8 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <BackgroundDialog {...props} />;
     case "shortcuts":
       return <ShortcutsDialog {...props} />;
-    case "table":
-      return <TableDialog {...props} />;
+    case "make":
+      return <Make.Part {...props} />;
     case "link":
       return <LinkDialog {...props} />;
     case "page":
@@ -109,8 +108,6 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <VideoDialog {...props} />;
     case "audio":
       return <AudioDialog {...props} />;
-    case "mermaid":
-      return <MermaidDialog {...props} />;
     case "fonts":
       return <FontsDialog {...props} />;
     case "spelling":

@@ -101,6 +101,7 @@
   flex: 1;
   min-height: 120px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
 .ks-gal-note {
@@ -149,6 +150,7 @@
 }
 .ks-gal-tile:hover {
   border-color: var(--ks-line-strong);
+  transition: border-color 0s var(--ks-rest);
 }
 .ks-gal-tile.is-selected {
   border-color: var(--ks-accent);
@@ -196,8 +198,9 @@
   flex-direction: column;
   gap: 8px;
   max-height: 52%;
-  padding: 10px 12px 12px;
+  padding: 10px max(0px, calc(12px - var(--bar, 0px))) 12px 12px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   border-top: 1px solid var(--ks-line);
 }

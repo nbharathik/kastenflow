@@ -32,6 +32,7 @@
   padding: 0;
   list-style: none;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 .maths-list li {
   display: flex;
@@ -55,6 +56,7 @@
   list-style: none;
   max-height: 120px;
   overflow: auto;
+  scrollbar-gutter: stable;
   font-size: var(--text-13);
 }
 .maths-bad li {

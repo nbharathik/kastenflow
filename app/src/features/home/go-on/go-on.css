@@ -22,6 +22,7 @@
 
   &:hover {
     border-color: var(--color-line-strong);
+    transition: border-color 0s var(--motion-rest);
   }
 }
 .kasten-goon-look {
@@ -110,8 +111,13 @@
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-standard);
 }
-.kasten-goon-card:is(:hover, :focus-within) .kasten-goon-tools {
+.kasten-goon-card:hover .kasten-goon-tools {
   opacity: 1;
+  transition-delay: var(--motion-rest);
+}
+.kasten-goon-card:focus-within .kasten-goon-tools {
+  opacity: 1;
+  transition-delay: 0s;
 }
 @media (hover: none) {
   .kasten-goon-tools {

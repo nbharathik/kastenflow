@@ -3,9 +3,9 @@
 // already have; none changes a note, and none is run for the collection as a
 // whole unless the person ticked the rows.
 
-import { useShell } from "../../lib/store";
 import type { NoteMeta } from "../../lib/vault/types";
 import { cardsChip } from "../chat/context";
+import { openChat } from "../chat/frame";
 import { useChat } from "../chat/store";
 import { addToBoard, announce, sharedProject, type BulkDeps } from "../library/bulk";
 import { usePeek } from "../peek/store";
@@ -45,7 +45,7 @@ export async function addNotesToBoard(paths: string[], board: { path: string; ti
 export function addToAiContext(notes: readonly NoteMeta[]): void {
   if (notes.length === 0) return;
   const chat = useChat.getState();
-  useShell.getState().toggleChat(true);
+  openChat({ focus: false });
   const id = chat.active && chat.threads[chat.active] ? chat.active : chat.start({ open: true });
   chat.addChip(id, cardsChip(notes));
   useWorkspace.getState().toast(notes.length === 1 ? "Added the note to the chat's context" : `Added ${notes.length} notes to the chat's context`);

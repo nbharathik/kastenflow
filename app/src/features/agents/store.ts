@@ -96,13 +96,13 @@ export const useAgentMode = create<AgentModeState>()((set, get) => ({
   async turnOff() {
     if (!(await known(get))) return false;
     const done = await get().save(turnedOff(policyOf(get().view)));
-    if (done) useWorkspace.getState().toast("Autonomous agents are off.");
+    if (done) useWorkspace.getState().toast("Auto is off.");
     return done;
   },
 }));
 
 /** What the palette says after a mode is picked. */
 export function modeToast(view: AgentPolicyView, now = Date.now()): string {
-  if (view.active === "autonomous") return `Autonomous agents are on ${untilWords(view.until, now)}. Turn them off from the icon in the top bar.`;
+  if (view.active === "autonomous") return `Agents: ${MODE_NAMES.autonomous} ${untilWords(view.until, now)}. The icon in the top bar turns it off.`;
   return `Agents: ${MODE_NAMES[view.active]}`;
 }

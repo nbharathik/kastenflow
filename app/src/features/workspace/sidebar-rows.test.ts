@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { FIRST_ROWS, matchTree, shownRows, sidebarLoose, sidebarRows } from "./sidebar-rows";
-import { projects } from "./tree";
+import { FIRST_ROWS, matchTree, pagesAtTop, rowsOver, shownRows, sidebarRows, studiosAtTop } from "./sidebar-rows";
+import { noteAt, projects } from "./tree";
 
 function note(path: string, extra: Partial<NoteMeta> = {}): NoteMeta {
   const parts = path.split("/");
@@ -65,11 +65,6 @@ describe("what the sidebar lists under a project", () => {
     expect(titles(sidebarRows(notes, study(notes), false, two))).toEqual(["Outline", "Sources", "Draft"]);
   });
 
-  it("pins a loose page too", () => {
-    const notes = vault();
-    expect(titles(sidebarLoose(notes, ["library/Loose two.md"]))).toEqual(["Loose two", "Loose one"]);
-  });
-
   it("gives the same array while nothing changed, so rows do not redraw", () => {
     const notes = vault();
     const pins = ["projects/study/pages/Sources.md"];
@@ -89,6 +84,42 @@ describe("what the sidebar lists under a project", () => {
 
   it("lists a short first stretch of a long project", () => {
     expect(FIRST_ROWS).toBe(15);
+  });
+});
+
+describe("what it lists at the top", () => {
+  const NONE: ReadonlySet<string> = new Set();
+  const plain = { projectOrder: [], pinnedProjects: [] };
+  const more = (): NoteMeta[] => [
+    ...vault(),
+    note("projects/atlas/_project.md", { title: "Atlas", id: "a" }),
+    note("projects/old/_project.md", { title: "Old", id: "x", props: { archived: true } }),
+    note("projects/old/pages/Long ago.md"),
+  ];
+  const listed = ({ kept, rest, archived }: ReturnType<typeof pagesAtTop>) => [titles([...kept]), titles([...rest]), titles([...archived])];
+
+  it("is the projects and the pages that are in no other, and the archived ones apart", () => {
+    expect(listed(pagesAtTop(more(), NONE, plain))).toEqual([["Atlas", "Study"], ["Loose one", "Loose two"], ["Old"]]);
+  });
+
+  it("puts a pinned page first, also before the projects", () => {
+    expect(listed(pagesAtTop(more(), NONE, { ...plain, pinnedProjects: ["library/Loose two.md"] }))).toEqual([["Loose two", "Atlas", "Study"], ["Loose one"], ["Old"]]);
+  });
+
+  it("lists a project that is inside another page there and not at the top, and an archived one at the end all the same", () => {
+    const notes = more().map((n) => (n.id === "a" || n.id === "x" ? { ...n, parent: "d" } : n));
+    expect(listed(pagesAtTop(notes, NONE, plain))).toEqual([["Study"], ["Loose one", "Loose two"], ["Old"]]);
+    expect(titles(sidebarRows(notes, noteAt(notes, "projects/study/pages/Draft.md")!, false, []))).toEqual(["Atlas", "Sub of draft"]);
+    const over = (path: string) => titles(rowsOver(notes, noteAt(notes, path)!));
+    expect(over("projects/atlas/_project.md")).toEqual(["Draft", "Study"]);
+    // Its row is under "Archived", so nothing else is opened for it.
+    expect(over("projects/old/pages/Long ago.md")).toEqual(["Old"]);
+  });
+
+  it("has the Studios in a section of their own", () => {
+    const studios = new Set(["atlas", "old"]);
+    expect(listed(pagesAtTop(more(), studios, plain))).toEqual([["Study"], ["Loose one", "Loose two"], []]);
+    expect(listed(studiosAtTop(more(), studios, plain))).toEqual([["Atlas"], [], ["Old"]]);
   });
 });
 

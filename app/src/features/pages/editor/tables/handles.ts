@@ -1,8 +1,9 @@
-// The handles of a table: a small grey one at the left edge for the row under
-// the pointer and one at the top edge for its column, and a thin "+" bar at the
-// bottom and at the right edge when the pointer is near it. They stand on the
-// border or outside it, never over the words, and only their opacity changes.
-// Typing sends them away until the pointer moves again.
+// The handles of a table: a small grey one at the left edge for the row that
+// was clicked into and one at the top edge for its column, and a thin "+" bar
+// at the bottom with a click into the last row, at the right edge with one
+// into the last column. The pointer passing over a table shows nothing. They
+// stand on the border or outside it, never over the words, and go with the
+// first key or a click elsewhere.
 //
 // A press on a handle picks its row or column, a click opens its menu, and a
 // drag moves it (drag.ts). All of it is in the block menu too (Ctrl+/).
@@ -20,8 +21,6 @@ import { lineSections } from "./handle-menu";
 import { tableAround } from "./ops";
 import type { TableBlockView } from "./view";
 
-/** How close to the edge, inside the table, the pointer brings its "+" bar. */
-const NEAR = 28;
 /** A column seen less than this at the side has no handle. */
 const LEAST = 20;
 
@@ -32,8 +31,8 @@ const show = (button: HTMLElement, on: boolean) => {
 export class TableHandles {
   private readonly grips: Record<Axis, HTMLButtonElement>;
   private readonly bars: Record<Axis, HTMLButtonElement>;
+  /** The cell clicked into, while they are shown. */
   private at: { row: number; col: number } | null = null;
-  private pointer: { x: number; y: number } | null = null;
   private frame = 0;
   private menu: Popover | null = null;
   private cancelDrag: (() => void) | null = null;
@@ -42,71 +41,64 @@ export class TableHandles {
     this.grips = { row: this.grip("row"), column: this.grip("column") };
     this.bars = { row: this.bar("row"), column: this.bar("column") };
     owner.dom.append(this.grips.row, this.grips.column, this.bars.row, this.bars.column);
-    owner.dom.addEventListener("pointerleave", this.onLeave);
-    owner.view.dom.addEventListener("keydown", this.onKey);
   }
 
   destroy(): void {
     this.cancelDrag?.();
     this.menu?.close();
     cancelAnimationFrame(this.frame);
-    this.owner.dom.removeEventListener("pointerleave", this.onLeave);
-    this.owner.view.dom.removeEventListener("keydown", this.onKey);
+    this.listen(false);
     for (const button of [...Object.values(this.grips), ...Object.values(this.bars)]) button.remove();
   }
 
-  follow(event: PointerEvent): void {
-    // Out of the way while cells or words are being selected.
-    if (event.buttons !== 0) return this.owner.contentDOM.contains(event.target as Node) ? this.hide() : undefined;
-    this.pointer = { x: event.clientX, y: event.clientY };
-    this.schedule();
+  /** Shows them for the cell that was clicked into. */
+  showAt(cell: { row: number; col: number }): void {
+    if (this.busy) return;
+    this.at = cell;
+    this.listen(true);
+    this.place();
   }
 
   /** The table changed or was scrolled: what is shown finds its place again. */
   changed(): void {
-    if (this.pointer) this.schedule();
+    if (this.at && !this.frame) this.frame = requestAnimationFrame(this.again);
   }
 
   hide(): void {
-    this.pointer = null;
     if (this.busy) return;
+    this.at = null;
+    this.listen(false);
     for (const button of [...Object.values(this.grips), ...Object.values(this.bars)]) show(button, false);
+  }
+
+  private listen(on: boolean): void {
+    const window = this.owner.dom.ownerDocument.defaultView;
+    for (const event of ["keydown", "pointerdown"]) window?.[on ? "addEventListener" : "removeEventListener"](event, this.onElsewhere, true);
   }
 
   private get busy(): boolean {
     return this.cancelDrag !== null || (this.menu?.isOpen ?? false);
   }
 
-  private readonly onKey = () => this.hide();
-  private readonly onLeave = () => this.hide();
-
-  private schedule(): void {
-    if (!this.frame) this.frame = requestAnimationFrame(this.locate);
-  }
-
-  private readonly locate = () => {
-    this.frame = 0;
-    const { pointer, owner } = this;
-    if (!pointer || this.busy || !owner.dom.isConnected) return;
-    // Over a handle or a bar, the row and the column stay the ones they are for.
-    const found = owner.placeOf(document.elementFromPoint(pointer.x, pointer.y));
-    if (found) this.at = found;
-    this.place();
-    const box = owner.scroller.getBoundingClientRect();
-    show(this.bars.row, pointer.y > box.bottom - NEAR);
-    show(this.bars.column, pointer.x > box.right - NEAR);
+  /** A key, or a press anywhere but on them. One in another cell shows them there as it ends (view.ts). */
+  private readonly onElsewhere = (event: Event) => {
+    const { target } = event;
+    if (event instanceof KeyboardEvent ? ["Control", "Shift", "Alt", "Meta"].includes(event.key) : target instanceof Element && target.closest(".kasten-page-table-grip, .kasten-page-table-add")) return;
+    this.hide();
   };
 
-  /** Puts both handles beside the row and the column they are for. */
+  private readonly again = () => {
+    this.frame = 0;
+    if (!this.busy && this.owner.dom.isConnected) this.place();
+  };
+
+  /** Puts both handles beside the row and the column they are for, and a bar where that is the last. */
   private place(): void {
-    const { owner, at, grips } = this;
+    const { owner, at, grips, bars } = this;
     const cell = at && owner.cellAt(at.row, at.col);
-    if (!cell) {
-      this.at = null;
-      show(grips.row, false);
-      show(grips.column, false);
-      return;
-    }
+    if (!cell) return this.hide();
+    show(bars.row, at.row === owner.current.childCount - 1);
+    show(bars.column, at.col === (owner.current.firstChild?.childCount ?? 1) - 1);
     const root = owner.dom.getBoundingClientRect();
     const box = owner.scroller.getBoundingClientRect();
     const rect = cell.getBoundingClientRect();
@@ -136,7 +128,6 @@ export class TableHandles {
 
   private grip(axis: Axis): HTMLButtonElement {
     const button = this.button(`kasten-page-table-grip is-${axis}`);
-    button.title = "Drag to move\nClick to open menu";
     button.setAttribute("aria-haspopup", "menu");
     button.setAttribute("aria-expanded", "false");
     button.addEventListener("pointerdown", (event) => this.press(axis, event));
@@ -147,7 +138,6 @@ export class TableHandles {
   private bar(axis: Axis): HTMLButtonElement {
     const button = this.button(`kasten-page-table-add is-${axis}`);
     button.append(iconElement("plus", 12, 2));
-    button.title = `Add ${axis}`;
     button.setAttribute("aria-label", `Add ${axis}`);
     // The caret stays where it is until the new row or column takes it.
     button.addEventListener("pointerdown", (event) => event.preventDefault());

@@ -113,6 +113,24 @@ fn a_paused_agent_changes_nothing_and_one_turned_off_is_refused_its_reads() {
 }
 
 #[test]
+fn an_agent_held_to_ask_first_is_listed_while_it_is_away() {
+    let (_t, k, _) = open();
+    let listed = || k.agents_now(NOW.millis, NOW).unwrap().agents;
+    let own = |mode| k.set_agent_own_mode(&Actor::Human, "gemini", mode, NOW);
+    assert!(listed().is_empty());
+    own(Some(AgentMode::Review)).unwrap();
+    let held = listed();
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert_eq!(held[0].client, "gemini");
+    assert_eq!(
+        (held[0].access, held[0].own_mode),
+        (AgentAccess::On, Some(AgentMode::Review))
+    );
+    own(None).unwrap();
+    assert!(listed().is_empty());
+}
+
+#[test]
 fn an_agent_cannot_change_what_it_may_do() {
     let (_t, k, s) = open();
     k.set_agent_access(&Actor::Human, "claude-code", AgentAccess::Paused, NOW)

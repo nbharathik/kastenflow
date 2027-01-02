@@ -12,7 +12,7 @@ import { Said } from "../../../ui/Said";
 
 /** What a click, or a key, is meant for rather than for the slide: controls,
  * links, and the live blocks (a whiteboard, a deck, a database) that take clicks themselves. */
-const LIVE = "a, button, input, textarea, select, summary, iframe, video, audio, [role='button'], [role='dialog'], [role='menu'], .kasten-board-embed, .kasten-deck-embed, .kasten-db-embed, .kasten-present-hud";
+const LIVE = "a, button, input, textarea, select, summary, iframe, video, audio, [role='button'], [role='dialog'], [role='menu'], .kasten-board-embed, .kasten-deck-embed, .kasten-db-embed, .kasten-project-embed, .kasten-present-hud";
 /** Where keys belong to what is being typed or chosen, not to the talk. */
 const TYPING = "input, textarea, select, [contenteditable='true'], [role='dialog'], [role='menu'], [role='listbox']";
 

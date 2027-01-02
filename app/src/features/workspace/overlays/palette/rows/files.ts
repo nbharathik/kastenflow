@@ -11,7 +11,7 @@ import { linkFor } from "../../../links";
 import { iconOf, titleOf } from "../../../names";
 import { isArchived } from "../../../project-order";
 import { useWorkspace } from "../../../store";
-import { movable, treeOf } from "../../../tree";
+import { goesInside, movable, treeOf } from "../../../tree";
 import { whereIfShared } from "../../../where";
 import type { PaletteAction, PaletteRow } from "../types";
 import type { PaletteInput } from "./input";
@@ -44,9 +44,8 @@ function fileActions(path: string, note?: NoteMeta): PaletteAction[] {
           }),
         ]
       : []),
-    ...(note && movable(note)
-      ? [act("move", "Move to…", "move-to", () => useShell.getState().setMoving(path)), act("duplicate", "Duplicate", "copy", () => void ws().duplicate(path))]
-      : []),
+    ...(note && goesInside(note) ? [act("move", "Move to…", "move-to", () => useShell.getState().setMoving(path))] : []),
+    ...(note && movable(note) ? [act("duplicate", "Duplicate", "copy", () => void ws().duplicate(path))] : []),
     act("trash", "Move to Trash", "trash", () => (note ? movePageToTrash(note) : void ws().trash(path))),
   ];
 }

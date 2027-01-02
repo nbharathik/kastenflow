@@ -32,7 +32,8 @@ you leave untouched leaves no file behind.
 
 - **Add a block:** type `/` and a word, such as `/table`, `/callout`, `/image` or `/whiteboard`.
 - **Change a block:** press **Ctrl+/**, or click its handle, for **Turn into**, **Colour**,
-  **Duplicate** and the rest. Drag the handle to move it.
+  **Duplicate** and the rest. Drag the handle to move it. It comes beside the block you click, or
+  where the mouse rests in the margin.
 - **Write maths** as TeX between dollar signs: `$E = mc^2$` in a line, or `$$` on lines of its
   own. A price such as $5 stays text.
 - **Give the page a look:** an empty page offers **Add icon**, **Add cover**, **Add property** and
@@ -60,7 +61,7 @@ Pasted into the title of a new page, its first line becomes the title.
 
 Type `@` and a day as you would say it: `@tomorrow`, `@oct 12`, `@in 3 days`, `@next fri 3pm`.
 The link reads as **Today**, **Tomorrow** or **Yesterday**, else as the weekday and the day.
-Point at it for the full date.
+Rest the mouse on it for the full date.
 
 - **Change it:** click it, or pick it with the arrow keys and press **Enter**. Choose a day in the
   small calendar, or type one ("in 3 weeks"). **Escape** leaves it as it was.
@@ -104,6 +105,16 @@ A click with a key opens it elsewhere this once:
 
 A right-click on a page in the sidebar or a list has the same ways by name.
 
+### Where you are
+
+The names at the top lead to what is open: the project, each page above this one, and the page
+itself. All of them are links.
+
+- **Go back up:** click any name. The last one, the page you are on, takes you to its top.
+- **Go to a page beside it:** the arrow before a name lists the pages next to it.
+- **From a database, a whiteboard or a diagram** back to the page it stands in: that page is in
+  the row too.
+
 ### Beside a list
 
 A **side peek** shows a page beside the list you picked it in. The list goes on working, so you
@@ -112,7 +123,8 @@ can read through many pages without leaving it.
 ![A table of papers on the left and, beside it, one of the papers open in the side peek with its title and text](screenshots/side-peek.webp)
 
 - **Open one:** move to a row with the arrow keys and press **Space** (in a list of to-dos, where
-  Space ticks, press **→**). Or point at a page or a link and press the small button that shows.
+  Space ticks, press **→**). Or rest the mouse on a page or a link: its icon, at the left of the
+  name, becomes a small button that opens it beside.
 - **Go on to another:** press another row, or use **↑** and **↓**. While you are in the page
   itself, **Ctrl+Shift+J** is the next page of the list and **Ctrl+Shift+K** the one before.
 - **Follow a link** in it, and that page shows in the peek too. **Back** goes through the pages
@@ -120,7 +132,8 @@ can read through many pages without leaving it.
 - **Make it wider or narrower:** drag its edge. Double-click the edge for the usual width.
 - **Open it as the full page:** the second button in its bar, or **Ctrl+Enter** while you are
   in the bar.
-- **Close it:** **Esc**, or a press on empty space beside it.
+- **Close it:** the first button in its bar, or **Esc**. A click in the page or beside it leaves
+  it open.
 
 A **center peek** shows the page over the middle of the window instead. Decks and diagrams have
 no peek: they open in full.
@@ -150,6 +163,11 @@ back, with **Undo** in the notice. A page picked in the search (**Ctrl+K**) open
 
 ## Arrange tabs, panes and windows
 
+The row of tabs is the top of the window. Its right end always has the same buttons, and a panel
+at the side opens below it. Drag the free part of the row to move the window, or double-click it to
+make the window as large as the screen. On Windows the buttons to minimize, maximize and close are
+in the row too.
+
 - **Two pages side by side:** press **Ctrl+Alt+→**, or drag a tab to the right edge. Closing a
   pane's last tab closes the pane.
 - **Move a tab:** drag it along the row or to another pane. Its menu has **Move tab left**, **Move
@@ -174,8 +192,16 @@ name and brings them back together. Opening a set never closes what is open.
 
 ## Sub-pages
 
-A page can hold other pages. Click **New sub-page** at its foot, type the title and press
-**Enter**. In the sidebar, the **•••** of a page has **Add a sub-page**.
+A page can hold other pages.
+
+- **In the text:** type `/page`, then the title. The sub-page stands where you typed.
+- **In the page's ••• menu:** **Add → Sub-page**.
+- **In the sidebar:** the **•••** of a page has **Add a sub-page**, and a page dropped on the middle of
+  another goes inside it.
+
+Sub-pages that the text does not name are listed under it. A page with pages inside it is a
+[project](projects.md): tabs with its tasks, a board, a timeline, its pages and a journal stand above
+your text.
 
 ### Order of sub-pages
 
@@ -212,7 +238,7 @@ To change them:
   place turns everything back into plain blocks.
 - Drag the last block out of a column and the column goes.
 
-In a narrow pane the columns stand one under the other. **Present this page** treats a set of
+Where one of the columns would get too narrow to read, they stand one under the other. **Present this page** treats a set of
 columns as one block.
 
 In the file, columns are plain comments, so the page stays readable in any other editor. See [the
@@ -245,7 +271,7 @@ command palette clears every page's own choice.
 
 ## Split a page into sections
 
-`---` on a line of its own starts a new section. Point at the line for two small buttons, which
+`---` on a line of its own starts a new section. Click the line for two small buttons, which
 fold the section and present from there. Folding changes only how the page looks.
 
 - **Present this page**, in the ••• menu under **Present & export**, shows one section at a time,
@@ -253,6 +279,12 @@ fold the section and present from there. Folding changes only how the page looks
 - **Sections layout**, under **View**, draws each section as a card, with a strip to jump to a
   section or move it.
 - **Turn sections into a deck** makes [slides](slides.md) from them.
+
+### From heading to heading
+
+A page with two or more headings has a few short lines at its right edge, one for each heading. The
+brightest one is where you are. Click them for the list of headings, and click a heading to go there.
+In a wide window the list stays open beside the text, on every page, until you close it.
 
 ## The panel beside a page
 
@@ -263,8 +295,9 @@ The button beside the ••• menu, or **Ctrl+.**, opens a panel with what bel
   to that heading. [Find things again](search.md#see-what-belongs-together) says more about links.
 - **History** lists who changed the page and when, for everyone, only you or only the agents. Pick
   an entry to see the page as it was. **Show changes** marks what that version changed, **Name…**
-  gives it a name to find it by, and **Restore** brings it back, with **Undo**. **Back to now**, or
-  **Esc**, returns to your page. **Ctrl+Shift+Y** opens History at once.
+  gives it a name to find it by, and **Restore** brings it back, with **Undo**. **Exit history**,
+  **Esc**, the Back arrow or closing the panel returns to your page as it is now.
+  **Ctrl+Shift+Y** opens History at once.
 - **Comments** has the notes about the page.
 
 ## Comment on a page
@@ -298,10 +331,9 @@ or one of its headings.
   in it. It changes when its page does, and the arrow beside it opens that page.
 
 The link goes to a short name that is written after the block in the file, `^k3x9ab`, as
-Obsidian does it. You do not see it on the page, only a small mark beside the block while
-you point at it. The name stays with the block as you edit, split or move it, and a copy of
-the block does not take it along. When a block is gone, its links still open the page and
-say so.
+Obsidian does it. You do not see it on the page. The name stays with the block as you edit,
+split or move it, and a copy of the block does not take it along. When a block is gone, its
+links still open the page and say so.
 
 ## Move blocks to another page
 
@@ -382,7 +414,7 @@ this computer or the local network.
 
 The ••• menu at the top right has everything that can be done with the page. **Copy link**, **Open
 in** and **Always open in** come first, then font, text size and width, then **Duplicate**, **Move to…**, **Merge into…**,
-**Save as template** and **Lock for agents**. **View** has ways to look at the page, among them its
+**Save as template**, **Use as Home** ([Make Home your own](day.md#make-home-your-own)) and **Lock for agents**. **View** has ways to look at the page, among them its
 **Markdown file**. **Present & export** has **Copy as Markdown**, **Print or save as PDF** and
 **Export…**, which makes a PDF, a Word file, a web page or a Markdown file of the page ([What each export
 keeps](exports.md)). Every action is also in the command palette.

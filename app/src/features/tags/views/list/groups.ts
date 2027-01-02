@@ -15,7 +15,7 @@ export interface PageGroup {
   head: string;
   id: string | null;
   label: string;
-  paths: string[];
+  paths: readonly string[];
 }
 
 /** The one place without a header: where pages of a list without groups are made. */

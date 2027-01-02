@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { ancestors, build, childrenOf, findByTitle, holders, inboxCards, inOtherFolder, isWithin, journalDays, loosePages, noteFolders, openable, projectNotes, projects, templates, treeOf } from "./tree";
+import { ancestors, build, childrenOf, findByTitle, holders, inboxCards, inOtherFolder, holderOf, isWithin, journalDays, loosePages, noteFolders, openable, pagesIn, projects, rowsUnder, templates, topProjects, treeOf } from "./tree";
 
 function note(path: string, extra: Partial<NoteMeta> = {}): NoteMeta {
   const parts = path.split("/");
@@ -70,7 +70,8 @@ describe("tree", () => {
     expect(childrenOf(notes, notes[4]!)).toEqual([]);
     const study = projects(notes)[0]!;
     // Numbers sort by value; pages come before cards; sub-pages stay under their parent.
-    expect(projectNotes(notes, study).map((n) => n.title)).toEqual(["Draft 2", "Draft 10", "card"]);
+    expect(rowsUnder(notes, study).map((n) => n.title)).toEqual(["Draft 2", "Draft 10", "card"]);
+    expect(pagesIn(notes, study).map((n) => n.title)).toEqual(["Draft 2", "Draft 10"]);
     expect(inboxCards(notes).map((n) => n.title)).toEqual(["b", "a"]);
     expect(journalDays(notes).map((n) => n.title)).toEqual(["2026-09-02", "2026-09-01"]);
     // A project's own journal is not the vault's.
@@ -80,6 +81,28 @@ describe("tree", () => {
     expect(journalDays([...notes, theirs], "study")).toEqual([]);
     expect(templates(notes).map((n) => n.path)).toEqual(["templates/paper.md"]);
     expect(openable(notes)).toHaveLength(notes.length - 1);
+  });
+
+  it("has no row for the page that is Home, which stands at the sidebar's head, and its sub-pages in its place", () => {
+    const own = { home: true };
+    const notes = vault().map((n) => (n.path === "library/alpha.md" ? { ...n, props: own } : n));
+    expect(loosePages(notes).map((n) => n.title)).toEqual(["child", "orphan", "zeta"]);
+    // They are its sub-pages all the same.
+    expect(childrenOf(notes, notes[5]!).map((n) => n.title)).toEqual(["child"]);
+    expect(ancestors(notes, notes[7]!).map((n) => n.title)).toEqual(["alpha", "child"]);
+    // One that lies in a project or under another page is found there, as before.
+    const inside = vault().map((n) => (n.path === "projects/study/pages/Draft 2.md" ? { ...n, props: own } : n));
+    expect(rowsUnder(inside, projects(inside)[0]!).map((n) => n.title)).toEqual(["Draft 2", "Draft 10", "card"]);
+  });
+
+  it("is built anew when another page becomes Home", () => {
+    const notes = vault();
+    expect(loosePages(notes).map((n) => n.title)).toContain("zeta");
+    const next = notes.map((n) => (n.path === "library/zeta.md" ? { ...n, props: { home: true } } : n));
+    expect(loosePages(next).map((n) => n.title)).toEqual(["alpha", "orphan"]);
+    expect(treeOf(next)).toEqual(build(next));
+    const back = next.map((n) => (n.path === "library/zeta.md" ? { ...n, props: {} } : n));
+    expect(loosePages(back).map((n) => n.title)).toEqual(["alpha", "orphan", "zeta"]);
   });
 
   it("finds titles, parents and what holds the open page", () => {
@@ -92,6 +115,50 @@ describe("tree", () => {
     expect(isWithin(notes, grandchild.path, notes[4]!)).toBe(false);
     expect([...holders(notes, "projects/study/pages/sub.md")].sort()).toEqual(["projects/study/_project.md", "projects/study/pages/Draft 2.md"]);
     expect(holders(notes, undefined).size).toBe(0);
+  });
+
+  it("holds a page in the page it names, else in the project it lies in, and a project in another page", () => {
+    const notes = [
+      ...vault().map((n) => (n.id === "p" ? { ...n, parent: "a", childrenOrder: ["named", "d10"] } : n)),
+      note("projects/study/pages/A named one.md", { id: "named", parent: "p" }),
+      note("projects/study/cards/put in.md", { parent: "p" }),
+      note("projects/study/journal/2026/2026-09-04.md", { kind: "journal" }),
+      note("projects/gone/pages/left over.md"),
+    ];
+    const at = (title: string) => notes.find((n) => n.title === title)!;
+    const study = at("Note-taking study");
+    // In the order its page keeps, and its cards after its pages.
+    expect(rowsUnder(notes, study).map((n) => n.title)).toEqual(["A named one", "Draft 10", "Draft 2", "card", "put in"]);
+    expect(pagesIn(notes, study).map((n) => n.title)).toEqual(["A named one", "Draft 10", "Draft 2", "put in"]);
+    expect(rowsUnder(notes, at("alpha")).map((n) => n.title)).toEqual(["child", "Note-taking study"]);
+    expect(topProjects(notes)).toEqual([]);
+    expect(projects(notes)).toEqual([study]);
+    for (const title of ["Draft 2", "card", "2026-09-04"]) expect(holderOf(notes, at(title))).toBe(study);
+    expect(ancestors(notes, at("sub")).map((n) => n.title)).toEqual(["alpha", "Note-taking study", "Draft 2"]);
+    expect(isWithin(notes, at("sub").path, at("alpha"))).toBe(true);
+    expect(holderOf(notes, at("alpha"))).toBeUndefined();
+    // A project without its page holds nothing: what lies there stands on its own.
+    expect(loosePages(notes).map((n) => n.title)).toEqual(["alpha", "left over", "orphan", "zeta"]);
+    // A save of one of them swaps it in, as a rebuild would.
+    treeOf(notes);
+    const saved = notes.map((n) => (n.id === "named" || n.id === "p" ? { ...n, excerpt: "new" } : n));
+    expect(treeOf(saved)).toEqual(build(saved));
+  });
+
+  it("gives every page a row where pages hold each other, as files changed by hand can", () => {
+    const notes = [
+      note("library/b.md", { id: "b", parent: "a" }),
+      note("library/a.md", { id: "a", parent: "b" }),
+      note("library/c.md", { id: "c", parent: "b" }),
+      note("projects/trip/_project.md", { id: "t", parent: "x", title: "Trip" }),
+      note("projects/trip/pages/x.md", { id: "x" }),
+    ];
+    const titles = (list: NoteMeta[]) => list.map((n) => n.title);
+    expect([titles(loosePages(notes)), titles(topProjects(notes))]).toEqual([["a"], ["Trip"]]);
+    expect(titles(rowsUnder(notes, notes[1]!))).toEqual(["b"]);
+    expect(titles(rowsUnder(notes, notes[0]!))).toEqual(["c"]);
+    expect(titles(ancestors(notes, notes[2]!))).toEqual(["a", "b"]);
+    expect(titles(rowsUnder(notes, notes[3]!))).toEqual(["x"]);
   });
 
   it("builds once per notes array and keeps unchanged lists", () => {
@@ -121,7 +188,7 @@ describe("tree", () => {
     expect(patched.children.get("a")).not.toBe(first.children.get("a"));
     expect(patched.inbox.map((n) => n.title)).toEqual(["a", "b"]);
     expect(childrenOf(next, next[5]!)[0]!.excerpt).toBe("new");
-    expect(projectNotes(next, projects(next)[0]!)[0]!.excerpt).toBe("new");
+    expect(rowsUnder(next, projects(next)[0]!)[0]!.excerpt).toBe("new");
     // A new title moves rows, so the index is rebuilt.
     const renamed = next.map((n) => (n.path === "library/zeta.md" ? { ...n, title: "aardvark" } : n));
     expect(loosePages(renamed).map((n) => n.title)).toEqual(["aardvark", "alpha", "orphan"]);

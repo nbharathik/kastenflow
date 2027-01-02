@@ -15,8 +15,8 @@ import type { ViewProps } from "./types";
 
 /** `missing` stands in for the button where no page can have a date, for a source that says it in its own words. */
 export function TimelineView({ missing, ...props }: ViewProps & { missing?: ReactNode }) {
-  const { tag, schema, view, notes, onChange, label } = props;
+  const { schema, view } = props;
   const keys = useMemo(() => keysOf(view, schema), [view, schema]);
   if (!keys) return missing ?? <MissingDates {...props} />;
-  return <Timeline tag={tag} schema={schema} view={view} notes={notes} keys={keys} onChange={onChange} label={label} />;
+  return <Timeline {...props} keys={keys} />;
 }

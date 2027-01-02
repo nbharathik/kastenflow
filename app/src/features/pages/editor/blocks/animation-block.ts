@@ -79,8 +79,6 @@ class AnimationBlock implements NodeView {
     this.dom.addEventListener("keydown", (event) => this.keys(event));
     // A slider or something in the picture is dragged by itself; the block is dragged by the rest of it.
     this.dom.addEventListener("pointerdown", (event) => (this.dom.draggable = !this.takes(event.target)), true);
-    // Inside the frame the page hears no moves of the pointer: it is told of the way in, so the block's handle comes.
-    this.dom.addEventListener("mouseenter", ({ clientX, clientY }) => this.dom.dispatchEvent(new MouseEvent("mousemove", { clientX, clientY, bubbles: true })));
     this.render();
   }
 

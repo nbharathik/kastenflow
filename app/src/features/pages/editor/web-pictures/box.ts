@@ -158,7 +158,7 @@ export class WebPictureBox {
     this.dom.setAttribute("aria-label", `${this.name === "Picture from the web" ? this.name : `Picture from the web: ${this.name}`}, ${siteOf(this.address)}`);
     this.dom.setAttribute("aria-busy", String(busy));
     const text = el("span", "kasten-web-picture-text");
-    text.append(el("span", "kasten-web-picture-name", { textContent: this.name, title: this.name }), el("span", "kasten-web-picture-line", { textContent: this.line(), title: this.line() }));
+    text.append(el("span", "kasten-web-picture-name", { textContent: this.name }), el("span", "kasten-web-picture-line", { textContent: this.line() }));
     const actions = el("span", "kasten-web-picture-actions");
     for (const { key, label, run } of this.choices()) {
       const button = el("button", "kasten-web-picture-button", { type: "button", textContent: label });
@@ -178,7 +178,6 @@ export class WebPictureBox {
     const choices = this.choices();
     const busy = webPicturesOf(this.around.view).busy.has(this.address);
     this.dom.classList.toggle("is-shown", image !== null);
-    this.dom.title = `${this.name}, ${this.line()}`;
     const inside = image ? [image] : [withGlyph(el("span", "kasten-web-picture-icon"), "icon:image", 14), el("span", "kasten-web-picture-name", { textContent: this.name }), el("span", "kasten-web-picture-line", { textContent: this.line() })];
     if (choices.length === 0) return inside;
     const button = el("button", "kasten-web-picture-chip", { type: "button" });

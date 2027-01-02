@@ -31,6 +31,7 @@ const linksOf = async (panel: HTMLElement): Promise<Group> => within(await withi
 /** The rows' titles, in order. */
 const titles = (group: Group) => group.queryAllByRole("row").map((row) => row.querySelector(".ui-row-title")!.textContent);
 const rowOf = (group: Group, title: string) => group.getAllByRole("row").find((row) => row.querySelector(".ui-row-title")!.textContent === title)!;
+/** Presses a button. What it changes is drawn a moment later where the list has only just come, so it is waited for. */
 const pick = (group: Group, name: string) => fireEvent.click(group.getByRole("button", { name }));
 
 describe("the panel's links", () => {
@@ -40,9 +41,9 @@ describe("the panel's links", () => {
     expect(titles(links)).toEqual(["Linked", "Trip plan", "Mention", "Other"]);
     expect(rowOf(links, "Trip plan").textContent).toContain("1 thing on it");
     pick(links, "Mentions");
-    expect(titles(links)).toEqual(["Mention", "Other"]);
+    await expect.poll(() => titles(links)).toEqual(["Mention", "Other"]);
     pick(links, "Whiteboards");
-    expect(titles(links)).toEqual(["Trip plan"]);
+    await expect.poll(() => titles(links)).toEqual(["Trip plan"]);
     expect(links.queryByRole("button", { name: "From this page" })).toBeNull();
     fireEvent.click(rowOf(links, "Trip plan"));
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: "projects/trip/boards/plan.canvas" });
@@ -67,6 +68,7 @@ describe("the panel's links", () => {
     const { panel } = await openWithPanel(vault, "library/welcome.md", "details");
     const links = await linksOf(panel);
     pick(links, "To this page");
+    await expect.poll(() => titles(links)).not.toContain("Mention");
     expect(titles(links)).toEqual(expect.arrayContaining(["Linked", "Paper by id", "Paper by title"]));
     expect(rowOf(links, "Paper by id").textContent).toContain("through related");
     fireEvent.click(rowOf(links, "Paper by title"));
@@ -87,7 +89,7 @@ describe("the panel's links", () => {
     const similar = await links.findByRole("button", { name: "Similar" }, { timeout: 5_000 });
     expect(titles(links)).toEqual(["Rye flour"]);
     fireEvent.click(similar);
-    expect(titles(links)).toEqual(["Rye flour", "Baking bread"]);
+    await expect.poll(() => titles(links)).toEqual(["Rye flour", "Baking bread"]);
     expect(rowOf(links, "Rye flour").textContent).toContain("linked");
     expect(rowOf(links, "Baking bread").textContent).toContain("shares sourdough, starter");
     fireEvent.click(rowOf(links, "Baking bread"), { shiftKey: true });
@@ -127,6 +129,7 @@ describe("the panel's links", () => {
     expect(within(rowOf(links, "Linked")).getByRole("img", { name: "Links both ways" })).toBeTruthy();
     for (const side of ["To this page", "From this page"]) {
       pick(links, side);
+      await expect.poll(() => links.getByRole("button", { name: side }).getAttribute("aria-pressed")).toBe("true");
       expect(titles(links)).toEqual(["Linked"]);
     }
   });
@@ -192,7 +195,7 @@ describe("the panel's links", () => {
     const links = await linksOf(panel);
     expect(titles(links)).toHaveLength(12);
     pick(links, "Show all 40");
-    expect(titles(links)).toHaveLength(40);
+    await expect.poll(() => titles(links)).toHaveLength(40);
   });
 
   it("draw the graph only when it is asked for", async () => {

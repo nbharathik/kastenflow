@@ -29,6 +29,17 @@ it("names the page in a level-one heading", () => {
   expect(heading.contains(screen.getByRole("textbox", { name: "Page title" }))).toBe(true);
 });
 
+it("goes on a line to write on with Enter, and to what the page begins with with Down", () => {
+  const onEnterBody = vi.fn();
+  render(<PageHeader meta={{ title: "Packing", icon: "", cover: "" }} onChange={() => {}} onEnterBody={onEnterBody} />);
+  const title = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Page title" });
+  title.focus();
+  title.setSelectionRange(7, 7);
+  fireEvent.keyDown(title, { key: "ArrowDown" });
+  fireEvent.keyDown(title, { key: "Enter" });
+  expect(onEnterBody.mock.calls).toEqual([[false], [true]]);
+});
+
 describe("a new page's title", () => {
   it("takes the focus as the page opens, not each time its tab is shown again", () => {
     const tab = (mode: "visible" | "hidden") => (

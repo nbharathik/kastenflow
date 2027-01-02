@@ -89,7 +89,7 @@ export function CommentMarkers({ session, ui, zoom, hidden = false }: { session:
             className={`ks-btn ks-cm-marker${focused === comment.id ? " is-focused" : ""}${comment.agent ? " is-agent" : ""}`}
             style={{ left: Math.max(0, left), top: Math.max(0, top) }}
             aria-label={label}
-            data-tip={label}
+            title={label}
             data-comment-marker={comment.id}
             onClick={() => {
               focusComment(session, comment.id);

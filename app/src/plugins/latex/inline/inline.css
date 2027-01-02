@@ -72,6 +72,7 @@
   max-height: 160px;
   margin: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 6px 8px;
   border-radius: var(--radius-md);
   background: var(--color-well);

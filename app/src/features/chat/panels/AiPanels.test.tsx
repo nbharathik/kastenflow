@@ -205,7 +205,7 @@ describe("what a panel changes goes through the chat's review", () => {
     expect(store().threads[b]!.changes).toBeUndefined();
   });
 
-  it("offers the chat's own write choices, and says when Review everything holds the changes", async () => {
+  it("offers the chat's own choices for its changes, and says when Ask first for all agents holds them", async () => {
     const vault = new MemoryVault({});
     await vault.setAgentPolicy({ mode: "review", until: null, projects: {} });
     useAgentMode.setState({ view: null, box: "hour", error: null });
@@ -215,10 +215,10 @@ describe("what a panel changes goes through the chat's review", () => {
     render(<AiPanels />);
     act(() => void openAiPanel(PLAN));
     const plan = await panel("Plan");
-    await act(async () => fireEvent.click(await within(plan).findByRole("button", { name: /^Model: .* Review everything$/ })));
-    const panelOfModel = screen.getByRole("dialog", { name: "Provider and model" });
-    expect(within(panelOfModel).getByText(/Review everything is on, so changes wait/)).toBeTruthy();
-    expect(within(within(panelOfModel).getByRole("radiogroup", { name: "Changes" })).getAllByRole("radio").map((i) => i.getAttribute("aria-label"))).toEqual(["Ask first", "Apply directly", "Auto", "Look only"]);
+    await act(async () => fireEvent.click(await within(plan).findByRole("button", { name: "Changes: Ask first" })));
+    const menu = screen.getByRole("dialog", { name: "Changes to your notes" });
+    expect(within(menu).getByText(/Ask first is set for all agents/)).toBeTruthy();
+    expect(within(within(menu).getByRole("radiogroup", { name: "Changes" })).getAllByRole("radio").map((i) => i.getAttribute("aria-label"))).toEqual(["Ask first", "Balanced", "Auto", "Look only"]);
   });
 
   it("takes back a whole answer: the options menu offers to undo what the chat changed", async () => {

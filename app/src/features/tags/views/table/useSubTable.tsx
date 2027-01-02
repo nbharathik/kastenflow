@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 
 import type { NoteMeta, TagView } from "../../../../lib/vault/types";
 import type { MenuItem } from "../../../../shell/menu-types";
+import { canHoldPages } from "../../../workspace/page/new-page-home";
 import { nestNote } from "../../../workspace/placing";
 import { useWorkspace } from "../../../workspace/store";
 import { useLatest, type SubApi } from "./context";
@@ -48,7 +49,7 @@ export function useSubTable(tag: string, view: TagView, notes: readonly NoteMeta
       },
       toggle: (note, want) => latest.current.set(foldKey(note), want),
       addUnder(note) {
-        if (note.kind !== "page") return;
+        if (!canHoldPages(note)) return;
         open(note);
         setUnder(note);
       },
@@ -76,7 +77,7 @@ export function useSubTable(tag: string, view: TagView, notes: readonly NoteMeta
     const row = flat?.rows[index];
     if (!flat || !row) return [];
     return [
-      ...(note.kind === "page" ? [{ label: "Add sub-item", hint: "Ctrl+Shift+↵", onSelect: () => api.addUnder(note) }] : []),
+      ...(canHoldPages(note) ? [{ label: "Add sub-item", hint: "Ctrl+Shift+↵", onSelect: () => api.addUnder(note) }] : []),
       ...(indentUnder(flat.rows, index) ? [{ label: "Indent", hint: "Tab", onSelect: () => api.indent(note) }] : []),
       ...(row.depth > 0 ? [{ label: "Outdent", hint: "Shift+Tab", onSelect: () => api.outdent(note) }] : []),
       ...(row.fold === "closed" ? [{ label: "Expand sub-items", hint: "→", onSelect: () => api.toggle(note, true) }] : []),

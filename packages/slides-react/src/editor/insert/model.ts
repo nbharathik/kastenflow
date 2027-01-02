@@ -34,6 +34,8 @@ export interface InsertEntry {
   keywords: readonly string[];
   /** It needs something of the host (pages, diagrams): where the host has none, it is not listed at all. */
   hostOnly?: true;
+  /** It is a choice inside another item, so only the gallery has it, where things are looked for by name. */
+  searched?: true;
   /** Menu groups, besides its own, that list it too (the gallery lists it once, under its own group). */
   alsoIn?: readonly InsertGroupId[];
 }
@@ -55,10 +57,10 @@ export const INSERT_ENTRIES: readonly InsertEntry[] = [
   { command: "insert.video", group: "media", description: "A video file or a link to one", keywords: ["movie", "clip", "mp4"] },
   { command: "insert.icon", group: "media", description: "A small line icon, found by name, in the colour and size you pick", keywords: ["symbol", "glyph", "pictogram", "lucide", "svg", "arrow", "check"] },
 
-  { command: "insert.table", group: "data", description: "Rows and columns; pick the size on a grid", keywords: ["grid", "rows", "columns", "cells", "spreadsheet"] },
-  { command: "insert.chart", group: "data", description: "Bars of a small table of numbers; change the numbers and the type in the format options", keywords: ["graph", "bar", "column", "plot", "data", "numbers", "statistics"] },
-  { command: "insert.chart.line", group: "data", description: "A line through the numbers of each series", keywords: ["graph", "plot", "trend", "data", "numbers", "chart"] },
-  { command: "insert.chart.pie", group: "data", description: "Slices of a circle, one for each share", keywords: ["graph", "doughnut", "share", "percent", "data", "chart"] },
+  { command: "insert.table", group: "data", description: "Rows and columns in a look you pick, filled in before it is on the slide", keywords: ["grid", "rows", "columns", "cells", "spreadsheet"] },
+  { command: "insert.chart", group: "data", description: "Columns, lines, a pie and more, drawn from your numbers", keywords: ["graph", "bar", "column", "area", "doughnut", "scatter", "combination", "plot", "data", "numbers", "statistics"] },
+  { command: "insert.chart.line", group: "data", description: "A line through the numbers of each series", keywords: ["graph", "plot", "trend", "data", "numbers", "chart"], searched: true },
+  { command: "insert.chart.pie", group: "data", description: "Slices of a circle, one for each share", keywords: ["graph", "doughnut", "share", "percent", "data", "chart"], searched: true },
   { command: "insert.token-probs", group: "data", description: "The next-word odds of a language model, as bars", keywords: ["tokens", "next word", "logits", "llm", "bars", "chart"] },
 
   { command: "insert.page", group: "pages", description: "A page of the vault: embedded, as text, a section, or a link", keywords: ["note", "vault", "embed", "section", "kasten", "kastenflow"], hostOnly: true },

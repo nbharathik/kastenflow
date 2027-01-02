@@ -8,9 +8,11 @@ import { said } from "../lib/said";
 import { canReadAloud } from "../features/aloud/local-voices";
 import { readAloud } from "../features/aloud/registry";
 import { askAboutPage } from "../features/chat/ask-page";
+import { closeAiPanel, openAiPanel, panelKey } from "../features/chat/panels/state";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
 import { hiddenItem } from "../features/hidden-from-ai/switch";
+import { designRow, homeRow } from "../features/home/own-home-menu";
 import { askToExportPage } from "../features/projects/export/request";
 import { hasSkillTag, toggleSkill } from "../features/skills/page";
 import { movePageToTrash } from "../features/projects/trash/request";
@@ -24,14 +26,16 @@ import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
 import { titleOf } from "../features/workspace/names";
 import { openInOwnWindow } from "../features/workspace/own-window";
+import { addPageIn } from "../features/workspace/page/add-page";
 import { addAtTop, hasTop } from "../features/workspace/page/at-top";
+import { canHoldPages } from "../features/workspace/page/new-page-home";
 import { copyAsMarkdown, showInFolder } from "../features/workspace/page/page-file";
 import { setLocked } from "../features/workspace/page/page-lock";
 import { foldKey, foldProperties, hasProperties, isFolded, propertyCount } from "../features/workspace/page/properties-fold";
 import { usePrefs } from "../features/workspace/prefs";
 import { reloadLists } from "../features/workspace/reload";
 import { useWorkspace } from "../features/workspace/store";
-import { movable } from "../features/workspace/tree";
+import { goesInside, movable } from "../features/workspace/tree";
 import { inTauri } from "../lib/api";
 import { useShell } from "../lib/store";
 import type { NoteMeta } from "../lib/vault/types";
@@ -57,6 +61,8 @@ export interface PageMenuState {
   language?: string | null;
   hasMap: boolean;
   sourceOpen: boolean;
+  /** The page's own AI panel is open. */
+  aiOpen?: boolean;
   /** Whether the page can be folded into sections (arrives with the fold feature; today always true). */
   foldable?: boolean;
 }
@@ -76,10 +82,14 @@ export const PALETTE_IDS: Record<string, string> = {
   Cover: "add-cover",
   Property: "add-property",
   Tag: "add-tag",
+  "Sub-page": "add-sub-page",
   Duplicate: "duplicate",
   "Move to…": "move",
   "Merge into…": "merge-page",
   "Save as template": "save-template",
+  "Use as Home": "home-page",
+  "Back to the usual Home": "home-page",
+  "Ask AI to design Home": "home-design",
   "Lock for agents": "lock-page",
   "Unlock for agents": "lock-page",
   "Hide from AI": "hide-from-ai",
@@ -125,6 +135,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Hide project home": "project-home",
   "Show project home": "project-home",
   "Ask AI about this page": "ask-page",
+  "AI panel beside this page": "ai-panel",
   "Read this page aloud": "read-page-aloud",
   "Use as an AI skill": "page-skill",
   "Stop using as a skill": "page-skill",
@@ -193,7 +204,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
 }
 
 function rowsOf(state: PageMenuState): MenuEntry[] {
-  const { note, smart, smartPage = false, talk = false, language, hasMap, sourceOpen, foldable = true } = state;
+  const { note, smart, smartPage = false, talk = false, language, hasMap, sourceOpen, aiOpen = false, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();
   const own = movable(note);
@@ -241,15 +252,16 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
   ];
 
   const pageRows: MenuItem[] = [
+    ...(own ? [{ label: "Duplicate", icon: icon("copy"), onSelect: () => void ws().duplicate(note.path) }] : []),
+    ...(goesInside(note) ? [{ label: "Move to…", icon: icon("move-to"), onSelect: () => shell.setMoving(note.path) }] : []),
     ...(own
       ? [
-          { label: "Duplicate", icon: icon("copy"), onSelect: () => void ws().duplicate(note.path) },
-          { label: "Move to…", icon: icon("move-to"), onSelect: () => shell.setMoving(note.path) },
           // A smart page is its code: another page's text has no place in it, nor it in another page.
           ...(smartPage ? [] : [{ label: "Merge into…", icon: icon("layers"), onSelect: () => void mergePage(note) }]),
           { label: "Save as template", icon: icon("template"), onSelect: () => void saveAsTemplate(note.path, titleOf(note)).then((name) => name && shell.openGallery({ select: name })) },
         ]
       : []),
+    ...homeRow(note),
     { label: note.locked ? "Unlock for agents" : "Lock for agents", icon: icon("agent"), onSelect: () => void setLocked(note, !note.locked) },
     hiddenItem(note.path, titleOf(note)),
   ];
@@ -260,6 +272,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     ...(note.cover ? [] : [{ label: "Cover", icon: icon("image"), onSelect: () => addAtTop(note.path, "cover") }]),
     { label: "Property", icon: icon("list-plus"), onSelect: () => addAtTop(note.path, "property") },
     { label: "Tag", icon: icon("tag"), onSelect: () => addAtTop(note.path, "tag") },
+    ...(canHoldPages(note) ? ["divider" as const, { label: "Sub-page", icon: icon("page-plus"), onSelect: () => addPageIn(note) }] : []),
   ];
 
   const opens: MenuEntry[] = [
@@ -283,7 +296,10 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     { label: "Present & export", icon: icon("present"), submenu: present },
     ...(note.kind === "project" ? [wholeProjectItem(note)] : []),
     "divider",
+    ...designRow(note),
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
+    // A chat of this page's own, for who works on several pages at once.
+    { label: "AI panel beside this page", icon: icon("panel"), checked: aiOpen, onSelect: () => void (aiOpen ? closeAiPanel(panelKey(note)) : openAiPanel(note)) },
     ...(canReadAloud() ? [{ label: "Read this page aloud", icon: icon("aloud"), onSelect: () => readAloud("start") }] : []),
     ...(own ? [skillItem(note)] : []),
     { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },

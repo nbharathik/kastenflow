@@ -164,10 +164,10 @@ describe("the setting and the debounce", () => {
 
   it("Add to chat works in every mode and opens the chat", () => {
     usePanelPrefs.getState().set({ selectedText: "never" });
-    useShell.setState({ chatOpen: false });
+    useShell.setState({ miniOpen: false });
     select("keep this one");
     expect(addSelectionToChat()).toBe(true);
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     const id = store().active!;
     expect(selections(id)[0]).toMatchObject({ origin: "added", selection: { pinned: true, text: "keep this one" } });
   });

@@ -1,11 +1,13 @@
 // The numbers beside the views in the sidebar: what waits in the Inbox and in
-// Review, and the to-dos that are due.
+// Review, the to-dos that are due, and the terminals that run, also those
+// whose tab was closed.
 
 import { useEffect, useMemo } from "react";
 
 import { useTaskRows } from "../../features/dashboard/task-rows";
 import { inQueue } from "../../features/inbox/queue";
 import { usePendingCount } from "../../features/review/store";
+import { TERMINAL_VIEW, useRunningCount } from "../../features/terminal/store";
 import { useWorkspace } from "../../features/workspace/store";
 import { inboxCards } from "../../features/workspace/tree";
 import { dayFrom } from "../../lib/dates";
@@ -44,13 +46,18 @@ export function useViewCounts(): ViewCounts {
   const inbox = useMemo(() => inboxCards(notes).filter((n) => inQueue(n, today)).length, [notes, today]);
   const review = usePendingCount();
   const tasks = useDueCount();
-  return useMemo(() => ({ counts: { inbox, review, tasks }, waiting: new Set([...(inbox > 0 ? ["inbox"] : []), ...(review > 0 ? ["review"] : [])]) }), [inbox, review, tasks]);
+  const running = useRunningCount();
+  return useMemo(
+    () => ({ counts: { inbox, review, tasks, [TERMINAL_VIEW]: running }, waiting: new Set([...(inbox > 0 ? ["inbox"] : []), ...(review > 0 ? ["review"] : [])]) }),
+    [inbox, review, tasks, running],
+  );
 }
 
 const WORDS: Record<string, (n: number) => string> = {
   inbox: (n) => `${n} waiting`,
   review: (n) => `${n} waiting`,
   tasks: (n) => `${n} due`,
+  [TERMINAL_VIEW]: (n) => `${n} running`,
 };
 
 /** What a view's number says, for its tooltip and for screen readers. */

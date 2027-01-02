@@ -40,7 +40,7 @@ const typeInto = (input: HTMLInputElement, value: string) => {
 describe("Chat", () => {
   it("is in the index with its settings, searchable by plain words", () => {
     const ids = ENTRIES.filter((e) => e.card === "Chat").map((e) => e.id);
-    expect(ids).toEqual(["ai.button", "ai.form", "ai.selectedText", "ai.onSwitch", "ai.liveBlocks", "ai.listSize", "ai.maxConcurrent"]);
+    expect(ids).toEqual(["ai.button", "ai.selectedText", "ai.onSwitch", "ai.liveBlocks", "ai.listSize", "ai.maxConcurrent"]);
     const words = (id: string) => `${ENTRIES.find((e) => e.id === id)!.words ?? ""} ${ENTRIES.find((e) => e.id === id)!.help ?? ""}`.toLowerCase();
     expect(words("ai.selectedText")).toContain("selection");
     expect(words("ai.onSwitch")).toContain("tabs");

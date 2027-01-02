@@ -4,7 +4,7 @@
 // the caller asks for the widths of columns: classes say what a thing is and
 // the page's own style sheet draws it.
 
-import type { Block, Footnote, Inline, Page, Picture, Target } from "./tree";
+import { leadsTo, type Block, type Footnote, type Inline, type Page, type Picture, type Target } from "./tree";
 
 export interface HtmlOptions {
   /** The address of a target in the published pages, or null to leave it as plain text. Web addresses are given too. */
@@ -74,7 +74,8 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
     }
   }
 
-  function hrefOf(target: Target): string | null {
+  function hrefOf(to: Target): string | null {
+    const target = leadsTo(to);
     if (target.to === "heading") {
       const id = headings.get(target.heading.trim().toLowerCase());
       return id ? `#${options.ids ?? ""}${id}` : null;

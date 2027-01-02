@@ -32,11 +32,9 @@
   animation: kasten-fade var(--motion-base) var(--ease-standard);
 }
 
-/* The page editor has a bar of the same name, laid over the text: this one is
-   placed by its wrapper, which needs its size. */
-.kasten-toolbar.kasten-selbar {
+/* The panels that open from it are placed by it. */
+.kasten-selbar {
   position: relative;
-  z-index: auto;
 }
 
 /* Only the bar's own buttons, not what is in the panels that open from it. */
@@ -118,16 +116,14 @@
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
   border-radius: 50%;
-  transition: transform var(--motion-fast) var(--ease-standard);
 }
 
 .kasten-board-swatch.is-none {
   background: linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--color-ink) 45%, transparent) 45% 55%, transparent 55%), var(--color-raised);
 }
 
-.kasten-toolbar .kasten-board-swatch:hover,
-.kasten-board-swatch:hover {
-  transform: scale(1.12);
+.kasten-board-swatch:hover:not([aria-pressed="true"]) {
+  box-shadow: 0 0 0 2px var(--color-line-strong);
 }
 
 .kasten-board-swatch[aria-pressed="true"] {

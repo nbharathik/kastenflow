@@ -1,7 +1,7 @@
 // The panels the bar for picked pages opens over itself, one for each thing it
 // asks for. The sidebar's bar opens the same ones.
 
-import { Suspense, useEffect, useState, type RefObject } from "react";
+import { Suspense, useEffect, useMemo, useState, type RefObject } from "react";
 
 import { readableDate } from "../../../lib/dates";
 import type { BoardInfo, NoteMeta, PropDef } from "../../../lib/vault/types";
@@ -19,7 +19,7 @@ import { PutInView } from "../put-in-view";
 import type { PickMenu } from "../use-page-actions";
 import type { Acts } from "./acts";
 import { DatePanel } from "./DatePanel";
-import { OFF, pageOptions, placeOptions, tagOptions, untagOptions } from "./options";
+import { OFF, placeOptions, tagOptions, untagOptions } from "./options";
 
 /** One line under "All": what it is called, its key, and what it does. */
 export interface Everything extends PickerOption {
@@ -66,8 +66,6 @@ export function Panel(props: Props) {
       return <MovePanel {...props} />;
     case "set":
       return <SetProperty properties={settable(properties)} {...same} onSet={(def, value, said) => act(() => acts.set(def, value, said))} />;
-    case "page":
-      return <InsidePanel {...props} />;
     case "board":
       return <BoardPanel {...props} />;
     case "all":
@@ -119,19 +117,14 @@ function TagPanel({ menu, rows, acts, act, tagColors, within, onClose }: Props) 
   );
 }
 
-function MovePanel({ acts, act, within, onClose }: Props) {
-  const places = placeOptions(useWorkspace((s) => s.notes));
-  return <Picker label="Move to" placeholder="Find a project…" options={places} onPick={(key) => act(() => acts.move(key || null, places.find((o) => o.key === key)?.label ?? "Pages"), true)} empty="No project matches" within={within} onClose={onClose} />;
-}
-
-function InsidePanel({ rows, acts, act, within, onClose }: Props) {
+function MovePanel({ rows, acts, act, within, onClose }: Props) {
   const notes = useWorkspace((s) => s.notes);
-  const options = pageOptions(notes, rows.map((r) => r.path));
+  const places = useMemo(() => placeOptions(notes, rows.map((r) => r.path)), [notes, rows]);
   const pick = (path: string) => {
-    const target = noteAt(notes, path);
-    if (target) act(() => acts.inside(target), true);
+    const to = noteAt(notes, path);
+    act(() => (to?.kind === "page" ? acts.inside(to) : acts.move(to?.project ?? null, to ? titleOf(to) : "Pages")), true);
   };
-  return <Picker label="Put inside" placeholder="Find a page…" options={options} onPick={pick} empty="No page matches" within={within} onClose={onClose} />;
+  return <Picker label="Move to" placeholder="Find a page or project…" options={places} onPick={pick} empty="No page matches" within={within} onClose={onClose} />;
 }
 
 function BoardPanel({ acts, act, within, onClose }: Props) {

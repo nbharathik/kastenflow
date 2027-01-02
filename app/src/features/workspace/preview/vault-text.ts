@@ -196,7 +196,8 @@ function withMath(text: string): string {
 
 function plainText(text: string): string {
   return text
-    .replace(/(?<!\\)!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, t: string, a?: string) => (a ?? t).trim())
+    // What stands after the bar of an embed may be its width, which is not what it says.
+    .replace(/(?<!\\)(!?)\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, embed: string, t: string, a?: string) => (a && !(embed && /^\s*\d+(?:x\d+)?\s*$/.test(a)) ? a : t).trim())
     .replace(/(?<!\\)!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]*>/g, "")
     .replace(/\*\*|__|~~|`/g, "")

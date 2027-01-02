@@ -1,8 +1,8 @@
-// What to do with the pages picked in the sidebar: put them in a view or inside
-// a page, move them to a project, tag them, put them on a whiteboard, or move
-// them to the trash. It is the small one of the bars for picked pages, with
-// the same panels and actions (features/pick/actions): one commit for all, and
-// one notice with one Undo.
+// What to do with the pages picked in the sidebar: put them in a view, move them
+// to a page or project, tag them, put them on a whiteboard, or move them to the
+// trash. It is the small one of the bars for picked pages, with the same panels
+// and actions (features/pick/actions): one commit for all, and one notice with
+// one Undo.
 
 import { useEffect, useMemo, useRef } from "react";
 
@@ -20,7 +20,7 @@ import { useListState, type ListKeys } from "../../ui/useListKeys";
 import { pathOfRow } from "./open-row";
 
 /** What the bar is asked for, by its buttons or by a key in the tree. */
-export type PickedMenu = "view" | "page" | "move" | "board" | "tag" | "trash";
+export type PickedMenu = "view" | "move" | "board" | "tag" | "trash";
 
 interface Props {
   keys: ListKeys;
@@ -62,8 +62,7 @@ function Bar({ keys, asking, ask, chosen }: Props & { chosen: NoteMeta[] }) {
     <div className="side-picked">
       <PickBar label="Picked pages" place="inline" bar={bar} count={chosen.length} says={busy ?? counted(paths, "page")} busy={busy !== null} onClear={keys.clear} clearLabel="Done picking">
         {PutInView && <PickAction icon="list-plus" label="Put in a view" {...button("view")} />}
-        <PickAction icon="page-plus" label="Put inside a page" {...button("page")} />
-        <PickAction icon="move-to" label="Move to a project (M)" {...button("move")} />
+        <PickAction icon="move-to" label="Move to a page or project (M)" {...button("move")} />
         <PickAction
           iconOnly
           icon="layers"

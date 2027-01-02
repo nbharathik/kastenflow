@@ -1,18 +1,18 @@
 // A run of tool steps in an answer, as one quiet line: what they came to
 // ("Read 3 pages, changed 1"), or the step it is on. It opens to a row for
-// each. What needs the person's eye stays in sight: a step that failed, did not
-// finish or waits for review, and the newest picture a step made.
+// each, and the steps of one kind that did not work share one. What needs the
+// person's eye stays in sight: a step that did not finish or waits for review,
+// the newest picture a step made, and what did not work where the answer ends with it.
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
-import { useFlip } from "../../../lib/flip";
-import { useFoldGlide } from "../../../lib/fold-glide";
 import { Icon } from "../../../ui/Icon";
 import { useBoards } from "../../boards/store";
 import { useWorkspace } from "../../workspace/store";
 import { nameOf } from "../transcript";
 import { clock, useElapsed } from "./use-elapsed";
-import { runWords, stepWords, type ToolPart } from "./step-words";
+import { FailedSteps } from "./FailedSteps";
+import { meant, runWords, stepWords, wentWrong, type ToolPart } from "./step-words";
 import { needsEye, ToolRow } from "./ToolRow";
 
 /** The step a run is on, while the answer works. */
@@ -28,7 +28,16 @@ function RunWords({ parts, live }: { parts: ToolPart[]; live: boolean }) {
   const notes = useWorkspace((s) => s.notes);
   const boards = useBoards((s) => s.list);
   const now = stepNow(parts, live);
-  if (!now) return <span className="kasten-chat-run-words">{runWords(parts)}</span>;
+  if (!now) {
+    const { done, looks } = runWords(parts);
+    return (
+      <>
+        {done && <span className="kasten-chat-run-words">{done}</span>}
+        {done && looks && " "}
+        {looks && <span className="kasten-chat-run-looks">{done ? `· ${looks}` : looks}</span>}
+      </>
+    );
+  }
   return (
     <span className="kasten-chat-run-words">
       {stepWords(now, (path) => nameOf(path, { notes, boards }))}…
@@ -36,28 +45,45 @@ function RunWords({ parts, live }: { parts: ToolPart[]; live: boolean }) {
   );
 }
 
-/** `since` is when the answer began, given to the run that says the time. */
-export function ToolRun({ parts, live, since }: { parts: ToolPart[]; live: boolean; since?: number }) {
+/** The steps a line each, those of one tool that did not work together where the first of them stood. */
+function lines(parts: ToolPart[]): ToolPart[][] {
+  const out: ToolPart[][] = [];
+  const missed = new Map<string, ToolPart[]>();
+  for (const part of parts) {
+    const tool = meant(part).name;
+    const same = wentWrong(part) ? missed.get(tool) : undefined;
+    if (same) {
+      same.push(part);
+      continue;
+    }
+    const line = [part];
+    if (wentWrong(part)) missed.set(tool, line);
+    out.push(line);
+  }
+  return out;
+}
+
+/** `since` is when the answer began, given to the run that says the time. `ended`: the answer is over and nothing came after these steps. */
+export function ToolRun({ parts, live, since, ended = false }: { parts: ToolPart[]; live: boolean; since?: number; ended?: boolean }) {
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
   // By its place in the run, which only grows: some servers give the same id to more than one call.
-  const rows = (list: ToolPart[]) => list.map((part) => <ToolRow key={parts.indexOf(part)} part={part} live={live} />);
+  const rows = (list: ToolPart[]) =>
+    lines(list).map((line) => {
+      const at = parts.indexOf(line[0]!);
+      return wentWrong(line[0]!) ? <FailedSteps key={at} parts={line} /> : <ToolRow key={at} part={line[0]!} live={live} />;
+    });
   const pictured = parts.findLast((part) => part.pictures?.length);
-  const kept = parts.filter((part) => needsEye(part, live) || part === pictured);
-  // Rows that stay in sight slide up as others fold away or finish.
-  useFlip(box, `${open}|${kept.map((p) => p.call.id).join(",")}`);
-  // And so does the answer under them.
-  useFoldGlide(box, open, { stage: kept.length, flips: true });
-  // One step that is in sight anyway needs no line over it.
-  if (parts.length === 1 && kept.length === 1) return <>{rows(parts)}</>;
+  const kept = parts.filter((part) => needsEye(part, live) || part === pictured || (ended && wentWrong(part)));
+  // What is in sight anyway, and steps that all went wrong, need no line over them.
+  if ((parts.length === 1 && kept.length === 1) || (!live && parts.every(wentWrong))) return <>{rows(parts)}</>;
   return (
-    <div ref={box} className="kasten-chat-run" data-open={open}>
+    <div className="kasten-chat-run" data-open={open}>
       <button type="button" className="kasten-chat-run-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="chevron" className="kasten-chat-run-chevron size-3.5" />
         <RunWords parts={parts} live={live} />
         {stepNow(parts, live) && <Elapsed since={since} />}
       </button>
-      {open ? <div className="kasten-chat-run-rows is-entering">{rows(parts)}</div> : rows(kept)}
+      {open ? <div className="kasten-chat-run-rows">{rows(parts)}</div> : rows(kept)}
     </div>
   );
 }

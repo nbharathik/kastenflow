@@ -84,6 +84,7 @@
     min-width: 0;
     max-height: 420px;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .kasten-chart-pages > header {
     position: sticky;

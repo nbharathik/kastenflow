@@ -68,7 +68,10 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 /** Paints the inside of an SVG on a canvas. `paper` is the colour behind it, or nothing for a clear one. */
 export async function paint(canvas: HTMLCanvasElement, svg: string, size: { width: number; height: number }, paper: string | null): Promise<void> {
   const css = await fontCss(svg);
-  const whole = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${size.width} ${size.height}">${css ? `<style>${css}</style>` : ""}${svg}</svg>`;
+  // WebKit draws a large picture in a page of the program's own a moment after the rest, which the canvas does not wait for.
+  const all = svg.replace(/<img\b(?![^>]*\sdecoding=)/g, '<img decoding="sync"');
+  // At its own size, and made larger by the canvas: WebKit (Macs and Linux) leaves what is placed in a page of the program's own at its size.
+  const whole = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size.width}" height="${size.height}">${css ? `<style>${css}</style>` : ""}${all}</svg>`;
   const image = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(whole)}`);
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);

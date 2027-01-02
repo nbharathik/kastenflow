@@ -115,11 +115,22 @@ export function watchAgents(client: VaultClient): () => void {
   };
 }
 
+/** The one watch that the view and the panel at the side share while both show. */
+let watch: { client: VaultClient; users: number; stop: () => void } | null = null;
+
 /** Keeps `useAgentsNow` fresh while the calling view shows. */
 export function useAgentsWatch(): void {
   const client = useWorkspace((s) => s.client);
   useEffect(() => {
     if (!client) return;
-    return watchAgents(client);
+    if (watch?.client !== client) watch = { client, users: 0, stop: watchAgents(client) };
+    const mine = watch;
+    mine.users += 1;
+    return () => {
+      mine.users -= 1;
+      if (mine.users > 0) return;
+      mine.stop();
+      if (watch === mine) watch = null;
+    };
   }, [client]);
 }

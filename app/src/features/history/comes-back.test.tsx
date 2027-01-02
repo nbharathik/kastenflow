@@ -10,7 +10,7 @@ import { flushPath, pageFor, pageHistory, pageView } from "../workspace/page/ope
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { entriesOf } from "./entries";
-import { lookAt, stopLooking, useLooking } from "./looking";
+import { lookAt, stopLooking, useLooking } from "./look-state";
 
 const PATH = "library/notes.md";
 let vault: MemoryVault;

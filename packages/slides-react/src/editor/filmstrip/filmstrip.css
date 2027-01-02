@@ -30,8 +30,9 @@
 .ks-fs-row.is-backup {
   padding-left: 15px;
 }
-.ks-fs-row:hover .ks-fs-frame {
+.ks-fs-row:not(.is-selected, .is-shown):hover .ks-fs-frame {
   border-color: var(--ks-muted);
+  transition: border-color 0s var(--ks-rest);
 }
 /* Rows that make room for slides in the hand glide to where they go; at the moment they are put down they do not (the list says so). */
 .ks-fs-row,

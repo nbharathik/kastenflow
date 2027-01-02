@@ -111,6 +111,7 @@
   z-index: auto;
   max-height: var(--inside-height, 80vh);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   outline: none;
 }
 
@@ -151,7 +152,8 @@
   min-width: 0;
   flex: 1;
   overflow: auto;
-  padding: 0 8px 40px;
+  scrollbar-gutter: stable;
+  padding: 0 max(0px, calc(8px - var(--bar))) 40px 8px;
 }
 
 .kasten-reader-list-head {

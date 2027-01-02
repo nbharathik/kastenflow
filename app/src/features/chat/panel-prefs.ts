@@ -1,13 +1,13 @@
-// What the person chose for the chat panel in Settings → AI → Chat panel:
-// the AI button and where the chat opens, whether selected text is added by
-// itself, what happens to the chat when they switch pages, and whether answers
-// may hold live blocks. Kept in this browser like the panel's width; stored
+// What the person chose for the chat in Settings → AI → Chat: the AI button,
+// whether selected text is added by itself, what happens to the chat when they
+// switch pages, and whether answers may hold live blocks; and which chat they
+// used last. Kept in this browser like the chat's width; stored
 // values are checked, since anything may be there. (How many chats the list
 // keeps and how many work at once are the backend's: chat_limits.)
 
 import { create } from "zustand";
 
-import type { ChatForm } from "./frame";
+import type { ChatForm } from "./front";
 
 const KEY = "kasten.chat.panel";
 
@@ -24,9 +24,9 @@ export type AssistantLinks = "beside" | "tab" | "here";
 export type LiveBlocks = "automatic" | "fewer" | "off";
 
 export interface PanelPrefs {
-  /** Whether the round AI button stands at the lower right of the window. */
+  /** Whether the round AI button stands at the lower right of the window, and with it the mini chat it opens. */
   button: boolean;
-  /** Where the chat opens: over the page, or at its side. Changing the size of an open chat changes it too. */
+  /** Which of the window's two chats was used last (front.ts). */
   form: ChatForm;
   selectedText: SelectedText;
   onSwitch: OnSwitch;

@@ -9,8 +9,10 @@ use crate::error::{Error, Result};
 use crate::frontmatter::{Front, join, set_key, split, yaml_ok};
 use crate::id::ulid_at;
 use crate::journal_path::journal_path_in;
-use crate::project_names::project_folder_in;
+use crate::moving::below;
+use crate::project_names::{free_folder, project_folder_in};
 use crate::slug::slugify;
+use crate::studio::folder_of_page;
 use crate::template_vars::{day_and_time, fill};
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -90,20 +92,17 @@ pub(crate) fn plan_note(
         (Kind::Journal, _, _) => journal.unwrap_or_default(),
         (Kind::Chat, _, _) => free("chats", &format!("{day}-{}", slugify(&title))),
         (Kind::Project, _, _) => {
-            let mut folder = slugify(&title);
-            let base = folder.clone();
-            let mut n = 2;
-            while vault.root().join("projects").join(&folder).exists() {
-                folder = format!("{base}-{n}");
-                n += 1;
-            }
-            format!("projects/{folder}/_project.md")
+            format!("projects/{}/_project.md", free_folder(vault, &title))
         }
-        (_, Some(parent), _) => free(folder_of(parent), &slugify(&title)),
-        (Kind::Card | Kind::Highlight, None, Some(p)) => {
-            free(&format!("projects/{p}/cards"), &slugify(&title))
+        (kind, Some(parent), _) => {
+            let dir = match folder_of_page(parent) {
+                // Inside a project's page is in the project, where its pages are.
+                Some(project) => below(project, kind.name()),
+                None => folder_of(parent).to_owned(),
+            };
+            free(&dir, &slugify(&title))
         }
-        (_, None, Some(p)) => free(&format!("projects/{p}/pages"), &slugify(&title)),
+        (kind, None, Some(p)) => free(&below(p, kind.name()), &slugify(&title)),
         (Kind::Card | Kind::Highlight, None, None) => free("inbox", &slugify(&title)),
         (_, None, None) => free("library", &slugify(&title)),
     };

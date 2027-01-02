@@ -45,18 +45,23 @@ export function noticeSpot(height: number, left: boolean): { right?: number; bot
   const from = left ? EDGE : wide - EDGE - WIDEST;
   const backup = document.querySelector(BACKUP)?.getBoundingClientRect();
   if (backup?.width && backup.right > from && backup.left < from + WIDEST) return { bottom: high - backup.top + 8 };
-  const boxes = [...document.querySelectorAll<HTMLElement>(COMPOSER)]
-    .map((el) => ({ el, at: el.getBoundingClientRect() }))
-    .filter(({ at }) => at.width > 0 && at.right > from && at.left < from + WIDEST && at.bottom > high - ABOVE_BAR - Math.max(height, 40));
+  const all = [...document.querySelectorAll<HTMLElement>(COMPOSER)].map((el) => ({ el, at: el.getBoundingClientRect() })).filter(({ at }) => at.width > 0 && at.bottom > high - ABOVE_BAR - Math.max(height, 40));
+  /** The chats' boxes that a stack with its left side at `start` would lie on. */
+  const under = (start: number) => all.filter(({ at }) => at.right > start && at.left < start + WIDEST);
+  const boxes = under(from);
   if (boxes.length === 0) {
     const button = left ? null : document.querySelector(AI_BUTTON);
     const bars = [...document.querySelectorAll(PICK_BAR)].map((el) => el.getBoundingClientRect()).filter((at) => at.width > 0 && at.right > from && at.left < from + WIDEST && at.bottom > high - ABOVE_BAR - 40);
     const tops = [...(button?.getBoundingClientRect().width ? [restingTop(button)] : []), ...bars.map((at) => at.top)];
     return tops.length > 0 ? { bottom: Math.round(high - Math.min(...tops)) + 8 } : null;
   }
-  const columns = boxes.map(({ el }) => el.closest(COLUMN)?.getBoundingClientRect().left ?? 0);
-  const beside = Math.min(...columns);
-  if (!left && beside >= NARROWEST + EDGE * 2) return { right: wide - beside + EDGE };
+  // Both chats can stand there, one beside the other: the notices go on until nothing is under them.
+  for (let met = left ? [] : boxes; met.length > 0; ) {
+    const beside = Math.min(...met.map(({ el }) => el.closest(COLUMN)?.getBoundingClientRect().left ?? 0));
+    if (beside < NARROWEST + EDGE * 2) break;
+    met = under(beside - EDGE - WIDEST);
+    if (met.length === 0) return { right: wide - beside + EDGE };
+  }
   return { bottom: high - Math.min(...boxes.map(({ at }) => at.top)) + 8 };
 }
 
@@ -67,6 +72,7 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
   const layout = useWorkspace((s) => s.layout);
   const place = useWorkspace((s) => s.place);
   const chat = useShell((s) => s.chatOpen);
+  const mini = useShell((s) => s.miniOpen);
   const backup = useBackupPopover((s) => s.open);
 
   useEffect(() => {
@@ -88,7 +94,7 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
     // A reminder grows once its code is there.
     if (stack.current) sizes?.observe(stack.current);
     window.addEventListener("resize", measure);
-    // One that opens by growing out of its button stands in its place only at the end.
+    // The mini chat comes in a little smaller than it is: it stands in its place only at the end.
     const ended = (event: Event) => {
       if (event.target instanceof Element && event.target.matches(COLUMN)) measure();
     };
@@ -110,7 +116,7 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
       window.removeEventListener("kasten-corner", measure);
       document.removeEventListener("focusin", onFocus);
     };
-  }, [showing, left, stack, toasts, layout, place, chat, backup]);
+  }, [showing, left, stack, toasts, layout, place, chat, mini, backup]);
 
   return showing && spot ? spot : undefined;
 }

@@ -60,8 +60,8 @@ describe("the message box's size", () => {
   });
 
   it("opens the list a chip holds over the box, so the box does not grow", () => {
+    expect(block(chips, ".kasten-chat-chip-list,\n.kasten-chat-ready")).toMatch(/position:\s*absolute/);
     const list = block(chips, ".kasten-chat-chip-list");
-    expect(list).toMatch(/position:\s*absolute/);
     expect(list).toMatch(/max-height:/);
     expect(list).toMatch(/overflow:\s*auto/);
   });

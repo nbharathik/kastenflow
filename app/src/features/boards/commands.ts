@@ -76,12 +76,6 @@ export const BOARD_COMMANDS: Command[] = [
     run: () => prefs().set({ minimap: !prefs().minimap }),
   },
   {
-    id: "board-toolbar",
-    label: "Whiteboards: always show the toolbar, or let it rest",
-    words: "whiteboard tools strip faint quiet fade left",
-    run: () => prefs().set({ alwaysToolbar: !prefs().alwaysToolbar }),
-  },
-  {
     id: "board-double-click",
     label: "Whiteboards: double-click makes a card or a sticky",
     words: "whiteboard empty space switch",

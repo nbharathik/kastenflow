@@ -153,7 +153,7 @@ and the tab goes on with that copy.
 ### Use a diagram elsewhere
 
 - **In a page:** type `/diagram`, or write `![[Login flow.drawio]]` on a line of its own.
-  Point at the picture for buttons to edit it, open it in a tab or export it.
+  Click the picture for buttons to edit it, open it in a tab or export it.
 - **On a whiteboard:** drag it there from **Diagrams**. A double click edits it.
 - **On a slide:** choose **Diagram** → **Diagram…** in the deck's editor. The slide keeps a
   picture of the diagram, and **Edit diagram** on it changes both.

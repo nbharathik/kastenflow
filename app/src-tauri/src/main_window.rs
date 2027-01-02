@@ -32,13 +32,21 @@ pub fn state_file(vault_from_env: bool) -> &'static str {
     }
 }
 
+/// Whether the page draws the window's top itself, with the buttons to minimize, maximize and close (src/shell/frame).
+pub const OWN_FRAME: bool = cfg!(windows);
+
 /// How long the window waits for the page before it shows anyway.
 const PATIENCE: Duration = Duration::from_secs(3);
 
-/// The height of a window's title bar, about: a little more than any system's.
-const TITLE_BAR: f64 = 40.0;
+/// How long after that a window without a bar waits for the page to draw its buttons, before it gets the system's.
+const BUTTONS: Duration = Duration::from_secs(12);
+
+/// The height of a window's title bar, about: a little more than any system's. None where the page draws its own.
+const TITLE_BAR: f64 = if OWN_FRAME { 0.0 } else { 40.0 };
 
 static SHOWN: AtomicBool = AtomicBool::new(false);
+/// The page has drawn, and with it the window's buttons.
+static DRAWN: AtomicBool = AtomicBool::new(false);
 
 /// The page's own background in each theme (`--color-canvas`).
 pub fn background(dark: bool) -> Color {
@@ -49,7 +57,7 @@ pub fn background(dark: bool) -> Color {
     }
 }
 
-/// How much of the title bar has to be on a screen to get hold of the window.
+/// How much of the title bar, or of the window's own top, has to be on a screen to get hold of the window.
 const GRIP: (i64, i64) = (160, 24);
 
 /// What the plugin keeps of the window, as far as its place goes.
@@ -84,7 +92,8 @@ fn shared(a: Rect, b: Rect) -> (i64, i64) {
 /// `window` as it fits the `screens` there are now, the main one first: never
 /// larger than its screen, and, when too little of its title bar is on any of
 /// them to get hold of it, moved whole onto the nearest. `bar` is the height of
-/// the title bar, which the window's own size leaves out.
+/// the title bar, which the window's own size leaves out; 0 where the window has
+/// none and is held by its top.
 fn fitted(window: Rect, screens: &[Rect], bar: u32) -> Rect {
     let area = |s: &&Rect| {
         let (across, down) = shared(window, **s);
@@ -100,7 +109,7 @@ fn fitted(window: Rect, screens: &[Rect], bar: u32) -> Rect {
     );
     let top = Rect {
         w,
-        h: bar.max(1),
+        h: bar.max(GRIP.1 as u32),
         ..window
     };
     let held = screens.iter().any(|screen| {
@@ -201,13 +210,31 @@ pub fn prepare(app: &AppHandle, settings: Option<&Path>) {
     let vault_from_env = std::env::var_os("KASTEN_VAULT").is_some();
     let was = settings.and_then(|dir| left(&dir.join(state_file(vault_from_env))));
     fit_screens(app, &window, was);
+    // Tauri lays its strip for pulling at the top edge over a window without a bar only when it is told so once more:
+    // with `unstable`, making the window leaves it out (`WebviewKind::WindowContent` in tauri-runtime-wry).
+    if OWN_FRAME {
+        let _ = window.set_decorations(false);
+    }
     let app = app.clone();
     let _ = std::thread::Builder::new()
         .name("kasten-show".into())
         .spawn(move || {
             std::thread::sleep(PATIENCE);
             show_first(&app);
+            if OWN_FRAME {
+                std::thread::sleep(BUTTONS);
+                frame(&app, !DRAWN.load(Ordering::SeqCst));
+            }
         });
+}
+
+/// Gives the window the system's bar for as long as the page has not drawn its own top, so that it can always be moved and closed.
+fn frame(app: &AppHandle, bar: bool) {
+    if let Some(window) = app.get_window(MAIN)
+        && window.is_decorated().is_ok_and(|now| now != bar)
+    {
+        let _ = window.set_decorations(bar);
+    }
 }
 
 /// Shows the window the first time, maximized if it was left so.
@@ -252,6 +279,9 @@ fn bring_forward(window: &Window) {
 #[tauri::command]
 pub fn app_ready(app: AppHandle) {
     crate::startup::mark("window");
+    if OWN_FRAME && !DRAWN.swap(true, Ordering::SeqCst) {
+        frame(&app, false);
+    }
     show_first(&app);
 }
 
@@ -322,6 +352,25 @@ mod tests {
         );
         // Nothing known about the screens changes nothing.
         assert_eq!(fitted(on_desk, &[], 40), on_desk);
+    }
+
+    #[test]
+    fn a_window_without_a_bar_is_held_by_its_own_top() {
+        let rect = |x, y, w, h| Rect { x, y, w, h };
+        let screen = rect(0, 0, 1366, 728);
+        // It may be as tall as the screen, and stays where enough of its top can be seen.
+        for as_left in [screen, rect(200, 700, 900, 600), rect(-700, 0, 900, 600)] {
+            assert_eq!(fitted(as_left, &[screen], 0), as_left);
+        }
+        // A sliver of its top is nothing to hold.
+        assert_eq!(
+            fitted(rect(200, 710, 900, 600), &[screen], 0),
+            rect(200, 128, 900, 600)
+        );
+        assert_eq!(
+            fitted(rect(100, -10, 900, 600), &[screen], 0),
+            rect(100, 0, 900, 600)
+        );
     }
 
     #[test]

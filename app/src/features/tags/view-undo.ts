@@ -30,7 +30,7 @@ export function changeWords(was: TagView, now: TagView): string | null {
   if (was.name !== now.name) return `Renamed the view “${was.name}” to “${now.name}”`;
   const keys = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now[k]));
   if (keys.every((k) => k === "widths")) return null;
-  const said: Record<string, string> = { filter: "filters", filter_mode: "filters", sort: "sort", columns: "columns", group_by: "grouping", calcs: "calculations" };
+  const said: Record<string, string> = { filter: "filters", filter_mode: "filters", sort: "sort", columns: "columns", group_by: "grouping", calcs: "calculations", limit: "number of entries", page_limit: "number of entries" };
   const parts = [...new Set(keys.map((k) => said[k]).filter(Boolean))];
   return `Changed the ${parts.length === 1 ? `${parts[0]} of the view` : "view"} “${now.name}”`;
 }

@@ -37,7 +37,7 @@ function inPeek(entries: readonly MenuEntry[]): MenuEntry[] {
   });
 }
 
-export function PeekBar({ peek, titleAway }: { peek: Peek; titleAway: boolean }) {
+export function PeekBar({ peek }: { peek: Peek }) {
   const bar = useRef<HTMLElement>(null);
   const kind = openKind(peek.path);
   const note = useNote(kind === "page" ? peek.path : undefined);
@@ -59,7 +59,7 @@ export function PeekBar({ peek, titleAway }: { peek: Peek; titleAway: boolean })
         <IconButton icon="peek-side" label="Open in side peek" onClick={() => void movePeek("side")} />
       )}
       <Along />
-      <span className="kasten-peek-title" data-away={titleAway || undefined} aria-hidden={titleAway ? undefined : true}>
+      <span className="kasten-peek-title">
         <Face path={peek.path} />
       </span>
       {parts.aside}
@@ -78,7 +78,11 @@ export function PeekBar({ peek, titleAway }: { peek: Peek; titleAway: boolean })
 
 /** Next and previous in the list beside, with where in it this is. */
 function Along() {
-  const row = usePeek((s) => s.row);
+  const now = usePeek((s) => s.row);
+  // As it slides out it stays as it was.
+  const last = useRef(now);
+  if (now !== null) last.current = now;
+  const row = last.current;
   // The list may be filtered or sorted while the peek is open: its notes are what changes it, and each step reads it anew.
   useWorkspace((s) => s.notes);
   const order = orderOf(row);
