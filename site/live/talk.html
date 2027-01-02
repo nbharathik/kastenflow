@@ -65,7 +65,7 @@
 :root[data-motion="off"]:not([data-motion-reduced]) .ks-show *,
 :root[data-motion="off"]:not([data-motion-reduced]) .ks-show *::before,
 :root[data-motion="off"]:not([data-motion-reduced]) .ks-show *::after {
-  transition: none !important;
+  transition-duration: 0s !important;
   animation: none !important;
 }
 
@@ -584,6 +584,7 @@
   inset: 0;
   z-index: 2147483000;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 /* 960 px on a window that size, and wider as the window grows (a 4K screen would otherwise leave each slide a small card in the middle). */

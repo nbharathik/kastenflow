@@ -49,8 +49,11 @@ const tableOf = (beside) => async (page) => {
   await page.getByRole("tab", { name: "All", exact: true }).click();
   await page.waitForTimeout(600);
   if (!beside) return;
+  // The button takes the place of the page's icon once the mouse rests on the name, and only a press of the mouse there reaches it.
   await page.getByText(beside).first().hover();
-  await page.getByRole("button", { name: `Open ${beside} beside the table` }).click();
+  const { x, y, width, height } = await page.getByRole("button", { name: `Open ${beside} beside` }).boundingBox();
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await page.mouse.move(WIDE.width - 4, WIDE.height - 4);
   await page.waitForTimeout(1200);
 };
 
