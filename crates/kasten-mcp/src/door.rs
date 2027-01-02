@@ -3,7 +3,8 @@
 //! (`Kasten::for_ai`, which leaves hidden things out of the files, the index
 //! and the history), and what it answers is cleaned of the links and names
 //! that visible pages hold of hidden ones. A new tool needs to do nothing for
-//! it; `tests/hidden_from_ai.rs` walks through them all.
+//! it; `tests/hidden_from_ai.rs` walks through them all. Arguments that say
+//! nothing are left out here too (`blanks`).
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -37,6 +38,10 @@ fn only_looks(name: &str) -> bool {
 /// nothing. A tool that only looks gets the words as they are, so no answer
 /// tells one name from another.
 pub(crate) fn asked(kasten: &Kasten, name: &str, args: Value) -> Result<Value, String> {
+    let args = match args {
+        Value::Object(args) => Value::Object(crate::blanks::left_out(name, args)),
+        other => other,
+    };
     // `use_tool` is as the tool it uses.
     let used = (name == "use_tool")
         .then(|| args["tool"].as_str().map(str::trim))

@@ -205,7 +205,7 @@ function AnswerView({ answer, thread }: { answer: Answer; thread: string }) {
     <article className="kasten-chat-answer" aria-label="Answer" aria-busy={streaming}>
       {items.map((item) =>
         "run" in item ? (
-          <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} since={answer.startedAt} />
+          <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} since={answer.startedAt} ended={!streaming && item === last} />
         ) : item.part.kind === "text" ? (
           <AnswerPlaceContext key={item.at} value={place}>
             <AnswerScopeContext value={scope}>

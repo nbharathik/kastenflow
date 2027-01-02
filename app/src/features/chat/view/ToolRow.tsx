@@ -1,7 +1,7 @@
 // One line per tool call in an answer: what the chat did, such as "Created
 // card “Hotel ideas”", with links to the notes and boards it touched. A
-// spinner while it works; red when the core refused; a link to Review when
-// the change waits there.
+// spinner while it works; a link to Review when the change waits there. Steps
+// that did not work have a line of their own (FailedSteps.tsx).
 
 import { memo, type MouseEvent } from "react";
 
@@ -15,8 +15,8 @@ import { ToolPictures } from "./ToolPictures";
 import { Icon } from "../../../ui/Icon";
 import { isPagePath } from "../../../lib/vault/note-name";
 
-/** Whether a step must stay in sight when its run is folded: one that failed, did not finish, or waits for review. The one under way is what the run's line says. */
-export const needsEye = (part: ToolPart, live = false): boolean => (part.result ? !part.result.ok || waitsForReview(part) : !live);
+/** Whether a step must stay in sight when its run is folded: one that did not finish, or waits for review. The one under way is what the run's line says. */
+export const needsEye = (part: ToolPart, live = false): boolean => (part.result ? waitsForReview(part) : !live);
 
 export const ToolRow = memo(function ToolRow({ part, live }: { part: ToolPart; live: boolean }) {
   const links = useChatLinks();
