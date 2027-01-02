@@ -13,6 +13,7 @@ import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
 import { Modal } from "../../ui/Modal";
 import { focusIsLost } from "../../ui/place";
+import { baseName } from "./paths";
 
 const KINDS: Record<FolderKind, { icon: IconName; badge: string | null }> = {
   kasten: { icon: "cards", badge: "KastenFlow vault" },
@@ -41,9 +42,6 @@ export function sizeOf(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
-
-/** The last name in a path. */
-export const baseName = (path: string) => path.split(/[\\/]+/).filter(Boolean).pop() ?? path;
 
 interface Props {
   title: string;

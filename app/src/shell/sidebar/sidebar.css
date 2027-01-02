@@ -86,9 +86,9 @@
     position: relative;
     min-height: 84px;
     flex: 0 1 auto;
-    margin-top: 6px;
-    /* As wide as the pages under them, which keep the room of their scroll bar. */
-    padding-right: max(0px, calc(var(--bar) - 6px));
+    /* As wide as the pages under them: the scroll bar stands in the margin, and its room is kept. */
+    margin: 6px -6px 0 0;
+    padding-right: max(0px, calc(6px - var(--bar)));
     overflow-y: auto;
     scrollbar-gutter: stable;
   }

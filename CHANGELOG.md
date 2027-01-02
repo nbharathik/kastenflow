@@ -112,6 +112,8 @@ files they were, and a vault from 1.2.5 or 1.2.6 opens as it is.
 - **Enter** in a title gives a line to write on also where the page begins with a board, a
   picture or a table.
 - Names beside small round charts stay whole.
+- The foot of the sidebar names the folder of your notes, where the start of its whole
+  path stood.
 
 ## 1.2.6
 

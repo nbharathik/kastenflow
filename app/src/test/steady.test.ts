@@ -128,3 +128,15 @@ it("keeps the room of its scroll bar in everything that scrolls up and down", ()
   const styles = readFileSync(join(PLACES[0]!, "styles.css"), "utf8");
   expect(styles).toMatch(/:where\(\.overflow-y-auto, \.overflow-auto\):not\(\[data-scroll-root\]\),\s*\[data-scroll-root\]:has\(> \.ui-frame:not\(\.is-full\)\) \{\s*scrollbar-gutter: stable;/);
 });
+
+it("lets the views in the sidebar end where the pages under them do, with a scroll bar that takes room and without one", () => {
+  const css = readFileSync(join(ROOT, "app/src/shell/sidebar/sidebar.css"), "utf8");
+  const rule = (name: string) => new RegExp(`\\.${name} \\{([^}]*)\\}`).exec(css)![1]!;
+  /** The right one of a margin or padding of up to four sides, or its own line. */
+  const right = (body: string, what: "margin" | "padding") => {
+    const own = new RegExp(`${what}-right: ([^;]+);`).exec(body)?.[1];
+    return own ?? new RegExp(`${what}: ([^;]+);`).exec(body)![1]!.match(/[\w-]+\((?:[^()]|\([^()]*(?:\([^()]*\))?[^()]*\))*\)|\S+/g)![1];
+  };
+  for (const what of ["margin", "padding"] as const) expect(right(rule("side-views"), what)).toBe(right(rule("side-scroll"), what));
+  for (const name of ["side-views", "side-scroll"]) expect(rule(name)).toContain("scrollbar-gutter: stable");
+});
