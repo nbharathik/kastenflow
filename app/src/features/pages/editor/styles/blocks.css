@@ -208,6 +208,20 @@
       border-radius: var(--radius);
     }
 
+    & .kasten-embed-picture {
+      margin: 4px 0;
+
+      & > img {
+        display: block;
+        margin: 0 auto;
+      }
+
+      & > p {
+        margin: 4px 0 0;
+        text-align: center;
+      }
+    }
+
     /* The page draws bullets and boxes with node views; here the lists
        are plain HTML. */
     & ul,

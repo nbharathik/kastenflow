@@ -6,6 +6,7 @@ import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../../lib/store";
+import { draftSpec } from "../drafts";
 import { putInside } from "../placing";
 import { usePrefs } from "../prefs";
 import { MemoryVault } from "../preview/memory-vault";
@@ -80,6 +81,18 @@ describe("page commands in the palette", () => {
 
   const said = () => useWorkspace.getState().toasts.at(-1)?.text;
   const offered = (id: string) => missing(COMMANDS.find((c) => c.id === id)!) === null;
+
+  it("opens an empty page inside the open page or project, and makes nothing before its first word", async () => {
+    await act(async () => useWorkspace.getState().create({ kind: "project", title: "Kiln" }, false));
+    const before = useWorkspace.getState().notes.length;
+    expect(offered("add-sub-page")).toBe(true);
+    run("add-sub-page");
+    expect(draftSpec(useWorkspace.getState().place.path)).toMatchObject({ kind: "page", parent: PATH });
+    useWorkspace.getState().openPath("projects/kiln/_project.md");
+    run("add-sub-page");
+    expect(draftSpec(useWorkspace.getState().place.path)).toMatchObject({ kind: "page", project: "kiln" });
+    expect(useWorkspace.getState().notes).toHaveLength(before);
+  });
 
   it("gives a page and a project alike their place among those at the top of the sidebar", async () => {
     await act(async () => useWorkspace.getState().create({ kind: "project", title: "Kiln" }, false));

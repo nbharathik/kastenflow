@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Icon } from "./Icon";
-import { splitTip, tipOf } from "./tip";
+import { cutAfterLines, splitTip, tipOf } from "./tip";
 import { TIP_DELAY_MS, Tooltips } from "./Tooltips";
 
 beforeEach(() => vi.useFakeTimers());
@@ -133,6 +133,24 @@ describe("tooltips", () => {
     for (const part of [button!.firstElementChild!, labels!]) Object.defineProperties(part, { scrollWidth: { value: 400 }, clientWidth: { value: 100 } });
     expect(tipOf(button!, button!.title)).toEqual({ text: "A very long name" });
     expect(tipOf(labels!, labels!.title)).toEqual({ text: "Home, Work" });
+  });
+
+  it("say a name in full where it goes on after the lines a card has for it", () => {
+    const { container } = render(
+      <span title="A very long name">
+        <span>A very long name</span>
+      </span>,
+    );
+    const name = container.firstElementChild as HTMLElement;
+    // Three lines of words in the room of two.
+    Object.defineProperties(name, { scrollHeight: { value: 60 }, clientHeight: { value: 40 } });
+    expect(tipOf(name, name.title)).toBeNull();
+    const styled = vi.spyOn(window, "getComputedStyle").mockImplementation((el) => ({ webkitLineClamp: el === name ? "2" : "none", overflowX: "visible" }) as CSSStyleDeclaration);
+    expect(tipOf(name, name.title)).toEqual({ text: "A very long name" });
+    // A letter that reaches out of its line is no line more.
+    Object.defineProperty(name.firstElementChild!, "scrollHeight", { value: 4 });
+    expect(cutAfterLines(name.firstElementChild!)).toBe(false);
+    styled.mockRestore();
   });
 
   it("keep the browser's own box away while the pointer is there, also where they say nothing", () => {

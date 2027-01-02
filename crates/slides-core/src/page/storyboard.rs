@@ -13,8 +13,8 @@ use ts_rs::TS;
 use super::cited::{cites_next, groups_in, spoken};
 use super::lines::item_of;
 use super::{
-    Block, PageSection, blocks, fingerprint, parts, plain, section_markdown, sections,
-    strip_frontmatter,
+    Block, PageSection, blocks, fingerprint, parts, picture_line, plain, section_markdown,
+    sections, strip_frontmatter,
 };
 use crate::markdown::to_markdown;
 use crate::model::{Paragraph, Run};
@@ -191,7 +191,7 @@ fn evidence_of(block: &Block) -> Option<String> {
         }
         // A heading inside a section is a bold line among its list, as it is when a note is made into a deck.
         Block::Heading { runs, .. } => format!("- **{}**", plain(runs).trim()),
-        Block::Image { src, alt } => format!("![{alt}]({src})"),
+        Block::Image { src, alt } => picture_line(alt, src),
         Block::Table { rows, .. } => table_markdown(rows),
         Block::Code { language, code } => code_markdown(language, code),
         Block::Math { latex } => format!("$$\n{latex}\n$$"),

@@ -65,7 +65,8 @@ export function resolverFor(note: NoteMeta, notes: readonly NoteMeta[], files: V
         return { to: "tag", tag: known?.name ?? database[1]!, ...(heading ? { view: heading } : {}) };
       }
       if (/\.(?!md$)[a-z0-9]{1,8}$/i.test(target) && (target.includes("/") || !dir.titled(target).length)) {
-        // `../assets/map.png` is written from the page, `assets/map.png` from the vault.
+        // `../assets/map.png` is written from the page, `assets/map.png` from the vault; `map.png` alone is a picture in assets/.
+        if (!target.includes("/") && kindOfFile(target) === "picture") return fileTarget(`assets/${target}`);
         const path = target.startsWith(".") ? (resolveLink(note.path, target) ?? target) : target;
         return fileTarget(path);
       }

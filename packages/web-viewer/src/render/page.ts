@@ -164,7 +164,8 @@ function build(root: Md, src: string, ask: Resolver): Page {
     }
     if (own && only?.type === "wikiLink") {
       const { target, label, heading } = wikiOf(only.value ?? "", ask);
-      if (only.embed && target.to === "file" && target.kind === "picture") return { type: "figure", picture: { from: "vault", path: target.path }, alt: label, caption: "", scale: 1 };
+      // `|300` says how wide the picture is, not what it shows.
+      if (only.embed && target.to === "file" && target.kind === "picture") return { type: "figure", picture: { from: "vault", path: target.path }, alt: /^\d+(?:x\d+)?$/.test(label) ? "" : label, caption: "", scale: 1 };
       if (only.embed && target.to !== "heading" && !(target.to === "file" && ["pdf", "other"].includes(target.kind))) return { type: "embed", target, heading, label };
       const to = leadsTo(target);
       if (!only.embed && (to.to === "note" || to.to === "choice" || to.to === "nowhere")) return { type: "page", target: to, label };

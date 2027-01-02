@@ -203,7 +203,7 @@ fn wiki_links_become_links_to_a_page_and_pictures_in_double_brackets_are_picture
     assert_eq!(
         found[1],
         Block::Image {
-            src: "figure one.png".to_owned(),
+            src: "assets/figure one.png".to_owned(),
             alt: String::new()
         }
     );

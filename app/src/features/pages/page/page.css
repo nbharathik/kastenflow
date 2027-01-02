@@ -222,11 +222,3 @@
     word-break: break-word;
   }
 }
-
-.kasten-page-source-bar {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--notion-line-soft);
-  color: var(--notion-text-2);
-  font-size: var(--text-12);
-  font-weight: 600;
-}

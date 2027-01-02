@@ -357,7 +357,11 @@
     visibility: visible;
     opacity: 1;
   }
-  /* The room in the first line of a name that has several. */
+  /* The room in the first line of a name that has several. It stands inside the box that cuts the lines: WebKit floats nothing in
+     that box itself, and the name would begin a line lower. */
+  .ui-card-name {
+    display: block;
+  }
   .ui-card-name::before {
     content: "";
     float: right;

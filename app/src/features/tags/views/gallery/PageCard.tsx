@@ -51,32 +51,34 @@ export const PageCard = memo(function PageCard({ note, defs, api, keys, preview,
       data-done={isDoneIn(note.props) ? "" : undefined}
       draggable
       style={{ "--name-top": `${shape.top}px` } as CSSProperties}
-      className="kasten-card"
+      className="kasten-page-card"
       onPointerEnter={tipIfCut}
     >
-      <span role="gridcell" className="kasten-card-pick" data-pick="">
+      <span role="gridcell" className="kasten-page-card-pick" data-pick="">
         <span role="checkbox" aria-checked={picked} aria-label={`Pick ${title}`} className="ui-row-check">
           <Icon name="check" className="size-3" strokeWidth={3} />
         </span>
       </span>
-      <span role="gridcell" className="kasten-card-main">
+      <span role="gridcell" className="kasten-page-card-main">
         {preview === "cover" && shape.top > 0 && (
           // Beside cards with a picture, one without keeps the room, so that the names stand in one line.
-          <span aria-hidden="true" className="kasten-card-cover" style={{ height: shape.top, background: cover ?? undefined }}>
+          <span aria-hidden="true" className="kasten-page-card-cover" style={{ height: shape.top, background: cover ?? undefined }}>
             {!cover && <IconOrEmoji icon={iconOf(note)} />}
           </span>
         )}
         {preview === "text" && (
-          <span className="kasten-card-text" style={{ height: shape.top }}>
+          <span className="kasten-page-card-text" style={{ height: shape.top }}>
             <span style={{ WebkitLineClamp: shape.lines }}>{startOf(note)}</span>
           </span>
         )}
-        <span className="kasten-card-body">
-          <span className="kasten-card-title ui-card-name" data-cuts="">
-            <span className="kasten-card-icon">
-              <IconOrEmoji icon={iconOf(note)} />
+        <span className="kasten-page-card-body">
+          <span className="kasten-page-card-title" data-cuts="">
+            <span className="ui-card-name">
+              <span className="kasten-page-card-icon">
+                <IconOrEmoji icon={iconOf(note)} />
+              </span>
+              {title}
             </span>
-            {title}
           </span>
           {parent && (
             <span className="kasten-value" title={`A sub-item of ${parent}`}>
@@ -92,7 +94,7 @@ export const PageCard = memo(function PageCard({ note, defs, api, keys, preview,
             ))}
         </span>
       </span>
-      <span role="gridcell" className="ui-card-more kasten-card-actions">
+      <span role="gridcell" className="ui-card-more kasten-page-card-actions">
         <PageMore path={path} title={title} api={api} />
       </span>
     </div>

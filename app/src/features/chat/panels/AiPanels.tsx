@@ -149,7 +149,7 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
 
   const header = (
     <header className="kasten-chat-head">
-      <Icon name="sparkle" className="size-4 kasten-ai-mark" />
+      <Icon name="sparkle" className="size-4 kasten-ai-panel-mark" />
       <span className="kasten-chat-title" title={title}>
         {title}
       </span>
@@ -191,7 +191,7 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
       {header}
       {!folded &&
         (gone ? (
-          <p className="kasten-ai-note">This page is no longer here.</p>
+          <p className="kasten-ai-panel-note">This page is no longer here.</p>
         ) : resolved !== null && typeof resolved !== "string" ? (
           <AdoptFailed
             id={resolved.failed}

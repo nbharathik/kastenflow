@@ -55,10 +55,17 @@ function shownWords(el: Element): string {
   return [...el.childNodes].map((node) => (node instanceof Text ? node.data : node instanceof Element && inSight(node) ? ` ${shownWords(node)} ` : "")).join("");
 }
 
+/** Less than a line of any text: a letter that reaches out of its line cuts nothing. */
+const SPILL = 10;
+
+/** Whether a part shows only the first lines of its words, as a card does with a long name. */
+export const cutAfterLines = (part: Element): boolean => part.scrollHeight > part.clientHeight + SPILL && !["", "none"].includes(getComputedStyle(part).webkitLineClamp ?? "");
+
 /** The part of a control that has no room for its name. */
 function cutPart(el: HTMLElement): HTMLElement | undefined {
   return [el, ...el.querySelectorAll<HTMLElement>("*")].find(
-    (part) => part.scrollWidth > part.clientWidth + 1 && !part.closest(".sr-only") && getComputedStyle(part).overflowX !== "visible" && NAME.test(shownWords(part)),
+    (part) =>
+      ((part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== "visible") || cutAfterLines(part)) && !part.closest(".sr-only") && NAME.test(shownWords(part)),
   );
 }
 

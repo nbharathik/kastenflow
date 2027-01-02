@@ -76,6 +76,8 @@ describe("links", () => {
     expect(first("![A ball|0.75](ball.animation.svg)")).toMatchObject({ type: "figure", alt: "A ball", scale: 0.75 });
     expect(first("![A ball|0.75](ball.png)")).toMatchObject({ type: "figure", alt: "A ball|0.75", scale: 1 });
     expect(first("![[photo.png]]")).toMatchObject({ type: "figure", picture: { path: "assets/photo.png" } });
+    expect(first("![[photo.png|The garden]]")).toMatchObject({ type: "figure", alt: "The garden" });
+    expect(first("![[photo.png|300x200]]")).toMatchObject({ type: "figure", alt: "" });
     expect(first("![[scan.pdf]]").type).toBe("paragraph");
     expect(first("![[talk.deck]]")).toMatchObject({ type: "embed", target: { kind: "deck" } });
   });

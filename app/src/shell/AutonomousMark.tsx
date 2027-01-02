@@ -92,7 +92,7 @@ export function AutonomousMark() {
       {open && (
         <div id={id} role="group" aria-label={ON} className="kasten-auto-pop">
           <p className="kasten-auto-title">{ON}</p>
-          <dl className="kasten-auto-facts">
+          <dl className="kasten-auto-mark-facts">
             <dt>Where</dt>
             <dd>{capital(scopeWords(view, titleOf))}</dd>
             <dt>For</dt>
@@ -104,7 +104,7 @@ export function AutonomousMark() {
             </Button>
             <button
               type="button"
-              className="kasten-auto-link"
+              className="kasten-auto-mark-link"
               onClick={() => {
                 close();
                 useWorkspace.getState().go({ view: "agents" });
@@ -114,7 +114,7 @@ export function AutonomousMark() {
             </button>
             <button
               type="button"
-              className="kasten-auto-link"
+              className="kasten-auto-mark-link"
               onClick={() => {
                 close();
                 openAgentSettings();

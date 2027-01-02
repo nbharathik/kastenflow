@@ -3,9 +3,9 @@
 use super::Block;
 use super::inline::{bold, runs};
 use super::lines::{
-    Indents, begins_block, cells_of, heading_of, image_line, is_quote, is_rule, item_of,
-    starts_table, task_of,
+    Indents, begins_block, cells_of, heading_of, is_quote, is_rule, item_of, starts_table, task_of,
 };
+use super::picture::picture_of;
 use super::sections::strip_frontmatter;
 use crate::markdown::{fence_closes, fence_open};
 
@@ -166,7 +166,7 @@ pub(super) fn spans(lines: &[&str]) -> Vec<Span> {
             continue;
         }
 
-        if let Some((alt, src)) = image_line(trimmed) {
+        if let Some((alt, src)) = picture_of(trimmed) {
             let src = from_the_top(src);
             out.push(Block::Image { src, alt });
             i += 1;
@@ -299,6 +299,11 @@ mod tests {
         assert_eq!(named("../assets/a.png"), "assets/a.png");
         assert_eq!(named("../../assets/deep/a.png"), "assets/deep/a.png");
         assert_eq!(named("assets/a.png"), "assets/a.png");
+        assert_eq!(
+            named("<../assets/My plan (2).png>"),
+            "assets/My plan (2).png"
+        );
+        assert_eq!(named("../assets/My%20plan.png"), "assets/My plan.png");
         assert_eq!(named("../pictures/a.png"), "../pictures/a.png");
         let web = "https://example.org/assets/a.png";
         assert_eq!(named(web), web);

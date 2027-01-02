@@ -133,13 +133,13 @@ function AgentRow({ session, trustedUntil, onTrust, onChanged }: AgentRowProps) 
   const waits = session.proposalsWaiting > 0;
   return (
     <li className={`kasten-agent-row${waits ? " is-waiting" : ""}`}>
-      <div className="kasten-agent-head">
+      <div className="kasten-agent-row-head">
         <AgentBadge client={session.client} />
         <span className="kasten-agent-time">since {clock(session.started)}</span>
         {session.mode === "autonomous" && <Pill title="It worked on its own">On its own</Pill>}
         {session.undone && <Pill>Taken back</Pill>}
         {until && (
-          <span className="kasten-agent-trust">
+          <span className="kasten-agent-oneline-trust">
             <TrustedMark until={until} />
             <button type="button" className="kasten-dash-link" aria-label={`Stop trusting ${session.client}`} onClick={() => void stopTrusting(session).then(onTrust)}>
               Stop trusting

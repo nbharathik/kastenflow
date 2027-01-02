@@ -338,7 +338,7 @@ aside.kasten-home-column {
   padding-top: 2px;
   border-top: 0;
 }
-.kasten-agent-head {
+.kasten-agent-row-head {
   display: flex;
   min-width: 0;
   flex-wrap: wrap;

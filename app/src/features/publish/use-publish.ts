@@ -9,6 +9,7 @@ import { flushOpenPage } from "../workspace/page/open-page";
 import { NotSavedError } from "../workspace/page/not-saved";
 import { useWorkspace } from "../workspace/store";
 import { publishApi, troubleOf, type Trouble } from "./api";
+import { goesAs, wentWhole } from "./model";
 import { itemAt, usePublish, type PublishRequest } from "./request";
 import type { Around, SiteBuild } from "./site/build";
 import type { Published, PublishAccount, PublishedNow, PublishSource, SiteLive, SiteSetup } from "./types";
@@ -44,8 +45,8 @@ async function prepare(request: PublishRequest, chosen: Choices | null): Promise
   const [published, account] = await Promise.all([api.published(), api.account()]);
   usePublish.setState({ published });
   const item = found(published, request);
-  const choices = chosen ?? { subpages: item?.subpages ?? false, skip: item?.skip ?? [], listed: item?.listed ?? false };
-  const source = await api.source({ kind: request.kind, path: item?.missing === false ? item.path : request.path, subpages: choices.subpages, skip: choices.skip });
+  const choices = chosen ?? { subpages: item ? wentWhole(item) : request.kind === "project", skip: item?.skip ?? [], listed: item?.listed ?? false };
+  const source = await api.source({ kind: goesAs(item?.kind ?? request.kind, choices.subpages), path: item?.missing === false ? item.path : request.path, subpages: choices.subpages, skip: choices.skip });
   return { ready: await built({ source, published, account, item }, choices), choices };
 }
 

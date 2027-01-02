@@ -1,6 +1,6 @@
 /* The box that asks for an animation, and an animation in an answer of the chat. */
 
-.kasten-ask {
+.kasten-animation-ask {
   --modal-drop: 8vh;
   display: flex;
   flex-direction: column;
@@ -11,13 +11,13 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
-.kasten-ask-head {
+.kasten-animation-ask-head {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 32px;
 }
-.kasten-ask-head h2 {
+.kasten-animation-ask-head h2 {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -26,20 +26,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kasten-ask textarea.ui-field {
+.kasten-animation-ask textarea.ui-field {
   height: auto;
   padding: 8px 10px;
   line-height: 1.45;
   resize: none;
 }
-.kasten-ask-ideas,
-.kasten-ask-row {
+.kasten-animation-ask-ideas,
+.kasten-animation-ask-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.kasten-ask-row > .is-wide {
+.kasten-animation-ask-row > .is-wide {
   flex: 1;
   min-width: 0;
 }

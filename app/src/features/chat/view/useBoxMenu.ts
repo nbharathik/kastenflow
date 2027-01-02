@@ -2,7 +2,7 @@
 // which row is current. The cursor stays in the box, so the box hands its keys
 // here first. What the list needs is read as it opens.
 
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { useBoards } from "../../boards/store";
@@ -41,8 +41,15 @@ export interface BoxMenuState {
 
 export function useBoxMenu({ page, canClear, onPick }: { page: NoteMeta | null; canClear: boolean; onPick: (choice: Choice, trigger: Trigger) => void }): BoxMenuState {
   const [trigger, setTrigger] = useState<Trigger | null>(null);
+  // The same, as it is this very moment. One press can be a key and, when the cursor has just moved, a look at the text as well:
+  // the look has to know what the key did, or a list that was put away comes back.
+  const now = useRef<Trigger | null>(null);
+  const turnTo = (next: Trigger | null) => {
+    now.current = next;
+    setTrigger(next);
+  };
   // Where Escape put a list away: it stays away until another one is typed.
-  const [refused, setRefused] = useState<number | null>(null);
+  const refused = useRef<number | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [doing, setDoing] = useState<Doing | null>(null);
   const notes = useWorkspace((s) => s.notes);
@@ -81,7 +88,7 @@ export function useBoxMenu({ page, canClear, onPick }: { page: NoteMeta | null; 
   const shown = trigger !== null && (loading || items.length > 0);
 
   const close = () => {
-    setTrigger(null);
+    turnTo(null);
     setCurrent(null);
   };
   const pick = (item: BoxItem) => {
@@ -99,17 +106,17 @@ export function useBoxMenu({ page, canClear, onPick }: { page: NoteMeta | null; 
     look(text, caret, typed) {
       const next = triggerAt(text, caret);
       if (!next) {
-        setRefused(null);
-        return trigger ? close() : undefined;
+        refused.current = null;
+        return now.current ? close() : undefined;
       }
-      if (next.at === refused || (!typed && !trigger)) return;
-      if (next.query !== trigger?.query) setCurrent(null);
-      setTrigger(next);
+      if (next.at === refused.current || (!typed && !now.current)) return;
+      if (next.query !== now.current?.query) setCurrent(null);
+      turnTo(next);
     },
     key(event) {
       if (!shown || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return false;
       if (event.key === "Escape") {
-        setRefused(trigger.at);
+        refused.current = trigger.at;
         close();
         // The chat's own Escape (stop the answer, go back to the page) waits for the next press.
         event.nativeEvent.stopImmediatePropagation();

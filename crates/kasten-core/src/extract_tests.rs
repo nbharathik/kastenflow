@@ -99,6 +99,12 @@ fn reads_markdown_lines_as_text() {
         readable("See ![A chart](../assets/a.png) here!"),
         "See A chart here!"
     );
+    // A width is not what a picture says; a link may be called a number.
+    assert_eq!(
+        readable("![[plan.png|300]] and ![[map.png|300x200]] and ![[Trip|The trip]]"),
+        "plan.png and map.png and The trip"
+    );
+    assert_eq!(readable("![[Trip#Day 1|300]] [[Trip|300]]"), "Trip 300");
     // A line may start with any character, one byte long or four.
     assert_eq!(
         readable("> 💡 Everything important"),

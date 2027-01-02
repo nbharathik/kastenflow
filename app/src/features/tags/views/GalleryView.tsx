@@ -68,8 +68,8 @@ function Cards(props: ViewProps) {
     ...typing.waiting
       .filter((line) => line.head === head)
       .map((line) => (
-        <div key={line.key} role="row" className="kasten-card is-waiting">
-          <span role="gridcell" className="kasten-card-new">
+        <div key={line.key} role="row" className="kasten-page-card is-waiting">
+          <span role="gridcell" className="kasten-page-card-new">
             <WaitingWords line={line} typing={typing} />
           </span>
         </div>
@@ -77,8 +77,8 @@ function Cards(props: ViewProps) {
     ...(group !== undefined && typing.at !== head
       ? []
       : [
-          <div key="new" role="row" data-new="" data-flip={`new ${head}`} className="kasten-card is-new">
-            <span role="gridcell" className="kasten-card-new">
+          <div key="new" role="row" data-new="" data-flip={`new ${head}`} className="kasten-page-card is-new">
+            <span role="gridcell" className="kasten-page-card-new">
               {typing.at === head ? (
                 <NewField head={head} group={group} typing={typing} keys={keys} />
               ) : (

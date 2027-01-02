@@ -41,7 +41,6 @@ the window, in up to three columns.
 - **From earlier** shows one old page or highlight a day.
 - **Pinned** appears with the first thing you put there: **Show on Home** in the menu of a page,
   a whiteboard or a deck. `Alt+↑` and `Alt+↓` change the order.
-
 - **Recent** has what you opened or changed last, newest first. Its filter keeps the kinds,
   projects and tags you pick, several at once, a title, or **Only what I opened**. **Leave out of
   Recent**, in a row's right-click menu, hides a page there; **Left out** in the filter brings it

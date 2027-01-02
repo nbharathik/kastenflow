@@ -124,7 +124,7 @@
   flex-wrap: wrap;
   gap: 2px 8px;
 }
-.kasten-agent-trust {
+.kasten-agent-oneline-trust {
   display: inline-flex;
   align-items: center;
   gap: 8px;

@@ -66,8 +66,8 @@ export const Card = memo(function Card({ note, look: { defs, preview, colorBy, t
             <span className="kasten-kanban-icon" aria-hidden="true">
               <IconOrEmoji icon={iconOf(note)} />
             </span>
-            <span className="kasten-kanban-name ui-card-name" data-cuts="">
-              {title}
+            <span className="kasten-kanban-name" data-cuts="">
+              <span className="ui-card-name">{title}</span>
             </span>
           </span>
           <ParentChip note={note} />

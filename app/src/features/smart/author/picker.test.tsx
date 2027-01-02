@@ -33,7 +33,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const grid = (name = "New smart page") => screen.findByRole("listbox", { name });
 const names = () => screen.getAllByRole("option").map((o) => o.querySelector(".block-gallery-name")!.textContent);
 const current = () => screen.getByRole("option", { selected: true }).querySelector(".block-gallery-name")!.textContent;
 const search = () => screen.getByRole("combobox", { name: "Search blocks" });
@@ -113,7 +112,8 @@ describe("choosing a starter in the gallery", () => {
 
   it("closes with Escape", async () => {
     open({ backend: new FakeAuthor() });
-    await grid();
+    // Its list is drawn before it hears the keys; once the starters are there, it does.
+    await screen.findAllByRole("option");
     fireEvent.keyDown(search(), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("listbox", { name: "New smart page" })).toBeNull());
   });

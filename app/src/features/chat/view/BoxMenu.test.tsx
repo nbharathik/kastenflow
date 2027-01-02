@@ -29,7 +29,12 @@ async function show(seed: Record<string, string> = SEED) {
   act(() => box.focus());
   return { id, box };
 }
-const type = (box: HTMLElement, value: string) => act(async () => void fireEvent.change(box, { target: { value } }));
+/** The box says where the cursor is a moment after its words: before the next key here, as for a person. */
+const type = (box: HTMLElement, value: string) =>
+  act(async () => {
+    fireEvent.change(box, { target: { value } });
+    await new Promise((said) => setTimeout(said));
+  });
 const key = (box: HTMLElement, name: string) => act(async () => void fireEvent.keyDown(box, { key: name }));
 const labels = () => screen.getAllByRole("option").map((o) => o.getAttribute("aria-label"));
 const current = (box: HTMLElement) => document.getElementById(box.getAttribute("aria-activedescendant")!)?.getAttribute("aria-label");
@@ -122,6 +127,24 @@ describe("/ in the message box", () => {
     await type(box, "");
     await type(box, "/ou");
     expect(screen.getByRole("listbox")).toBeTruthy();
+  });
+
+  it("does not come back when the cursor is looked at in the very press that put it away", async () => {
+    const { box } = await show();
+    // The box has just got the cursor, so the next key is a look at it too.
+    const pressed = async (name: string) => {
+      fireEvent.focusIn(box);
+      await key(box, name);
+    };
+    await type(box, "/");
+    await pressed("Escape");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    await type(box, "");
+    await type(box, "/outli");
+    await pressed("Enter");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    await key(box, "Enter");
+    expect(chat.requests).toHaveLength(1);
   });
 
   it("lets a line that matches nothing be sent", async () => {

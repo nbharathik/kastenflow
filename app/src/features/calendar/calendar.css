@@ -96,8 +96,8 @@
   }
 }
 
-/* Narrow panes: the days get the room. */
-@container pane (max-width: 640px) {
+/* Hardly any room: the days get it. Beside an open page they keep their left edge. */
+@container pane (max-width: 420px) {
   .kasten-cal {
     padding-inline: 12px;
   }

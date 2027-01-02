@@ -183,6 +183,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `[[Title#^k3x9ab]]`, `![[Title#^k3x9ab]]` | A link to the block of that name, and that block shown in place |
 | `![[boards/plan.canvas]]`, `![[tags/paper.yaml#Pipeline]]` | A whiteboard, or a tag's database view, inside the page |
 | `![[Login flow.drawio]]` | A diagram's picture, centred, alone on its line. Inside a sentence, `[[Login flow.drawio]]` is a link that opens the diagram. A file name alone finds the diagram when no other has that name; a path (`library/Login-flow.drawio`) always does |
+| `![[photo.png]]`, `![[photo.png\|300]]` | A picture, as Obsidian writes it, alone on its line. A name alone is a picture in `assets/`, or one beside the page; with a folder in front it starts at the top of the vault. A number says how wide it is shown, in pixels, and other words describe the picture |
 | `[[2026-10-02]]` | A link to that day's journal page; the calendar shows the note on that day, at the time written right after the link (`[[2026-10-02]] 14:30`, 24 hours) |
 | `- [ ] Call the bank @2026-10-02 14:30` | A to-do, due that day, and at that time if one follows (`[[2026-10-02]] 14:30` works too; `📅 2026-10-02` gives a day only). Only a day on the calendar counts: `2026-02-30` is plain text |
 | `- [ ] Water the plants every monday @2026-12-28` | A to-do that repeats. See [To-dos that repeat](#to-dos-that-repeat) below |
@@ -765,7 +766,8 @@ An entry is dropped when its file is gone or smaller than the limit. Keys it doe
 }
 ```
 
-- `kind` is `page`, `project` or `deck`. `slug` is the folder on the site; it stays when the title changes, so links that were passed on keep working. The first page has the slug `""`.
+- `kind` is `page`, `project` or `deck`. A project whose page went out alone is a `page`, and so is a page that became a project since. `subpages` says for a `page` whether what is inside it went along.
+- `slug` is the folder on the site; it stays when the title changes, so links that were passed on keep working. The first page has the slug `""`.
 - `mark` of a page is a hash of its title, icon, cover and text as they went out. KastenFlow compares it with the note to say what changed since. `mark` of the site is the same word as in the repository, so nothing is ever sent to another one.
 - `skip` are pages you left out by hand; `skipIds` finds them again after a move. `listed` lets search engines list the pages.
 - Changing or deleting this file changes nothing on the web. So Undo does not take a publish back, and restoring the vault to an earlier time leaves the file as it is: use **What is published**. When two computers published, their lists are joined.

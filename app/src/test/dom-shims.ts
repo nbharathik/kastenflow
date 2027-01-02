@@ -11,16 +11,34 @@ configure({ asyncUtilTimeout: 10_000 });
 
 import { afterAll, expect, vi } from "vitest";
 
-// Some modules start loading another one by themselves, as the window does with the browser's example vault. A file
-// whose tests end sooner waits for it here: what still loads once its page is gone fails the whole run.
-afterAll(() => vi.dynamicImportSettled());
+// The clock a test puts in place of the real one does not turn this.
+const turn = setImmediate;
+const nextTurn = () => new Promise<void>((done) => void turn(done));
 
-// What is only read out to a screen reader (lib/say.ts) is not what a test
-// means by a text on the screen: a notice shows its words and says them.
+// Some modules start loading another one by themselves, as the window does with the browser's example vault, and React
+// may have a step left. A file whose tests end sooner waits for both here: what still runs once its page is gone fails
+// the whole run.
+afterAll(async () => {
+  await vi.dynamicImportSettled();
+  await nextTurn();
+});
+
 // Only for the files that draw something; the others start without React.
 if (expect.getState().testPath?.endsWith(".tsx") !== false) {
-  const { configure } = await import("@testing-library/react");
-  configure({ defaultIgnore: "script, style, [data-say] *" });
+  const { configure, getConfig } = await import("@testing-library/react");
+  const { asyncWrapper } = getConfig();
+  configure({
+    // What is only read out to a screen reader (lib/say.ts) is not what a test
+    // means by a text on the screen: a notice shows its words and says them.
+    defaultIgnore: "script, style, [data-say] *",
+    // What a test waited for is there to be used. React draws it first and has it listen to keys and changes a moment
+    // later; on a busy computer a test that went on in between pressed a key nobody heard.
+    asyncWrapper: async (wait) => {
+      const found = await asyncWrapper(wait);
+      await nextTurn();
+      return found;
+    },
+  });
 }
 
 const rect = { x: 0, y: 0, top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0, toJSON: () => ({}) };

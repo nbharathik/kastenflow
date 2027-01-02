@@ -82,6 +82,18 @@ describe("under the pointer", () => {
     for (const name of FAINT) expect(shows.some(({ selector }) => selector.includes(name)), name).toBe(true);
   });
 
+  it("nor does anything the page editor brings along: its tools come by a click (styles/tools.css)", () => {
+    const styles = join(ROOT, "app/src/features/pages/editor/styles");
+    const brought = [...readFileSync(join(styles, "crepe.css"), "utf8").matchAll(/theme\/common\/([\w-]+\.css)/g)].flatMap(([, name]) =>
+      rulesOf({ name: name!, text: readFileSync(join(ROOT, "app/node_modules/@milkdown/crepe/lib/theme/common", name!), "utf8") }),
+    );
+    // The small panel of a link is open by then: the address in it gets a line, as a link does.
+    const shows = brought.filter(({ selector, body }) => without(selector).includes(":hover") && /(?:^|; )(?:opacity|visibility|display|clip-path):/.test(body) && !selector.includes(".milkdown-link-preview"));
+    expect(shows.length).toBeGreaterThan(0);
+    const tools = readFileSync(join(styles, "tools.css"), "utf8");
+    expect(names(shows.filter(({ selector }) => !tools.includes(selector.match(/\.[\w-]+/g)!.at(-1)!)))).toEqual([]);
+  });
+
   it("a row, a card and a tile light up as it rests on them", () => {
     const lights = hovers.filter(
       (rule) =>

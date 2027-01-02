@@ -190,7 +190,7 @@ const SHOWS = {
   Table: has(".kasten-tagdb .kasten-table-row"),
   Board: has(".kasten-tagdb [data-card]"),
   List: has(".kasten-tagdb .kasten-pages [data-row]"),
-  Gallery: has(".kasten-tagdb .kasten-card[data-row]"),
+  Gallery: has(".kasten-tagdb .kasten-page-card[data-row]"),
   Timeline: has(".kasten-tagdb [data-bar]"),
   Calendar: `${frame}?.querySelector(".kasten-cal, [class*=kasten-cal]") !== null`,
 };

@@ -1,9 +1,11 @@
-/* A page laid out for a window of its own and scaled into the box of an embed. */
+/* A page laid out for a window of its own and scaled into the box of an embed. Its corners are those of the card the slide draws
+   under it (`RADIUS` in the engine), or they would cover the card's line there. */
 .ks-embed-box {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
+  border-radius: 12px;
 }
 
 .ks-embed-stage {
@@ -204,7 +206,7 @@
   display: block;
   max-width: 100%;
   height: auto;
-  margin: 0.7em 0;
+  margin: 0.7em auto;
   border-radius: 4px;
 }
 

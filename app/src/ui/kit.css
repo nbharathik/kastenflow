@@ -303,7 +303,8 @@
     flex-direction: column;
     padding: 0;
   }
-  @container pane (max-width: 640px) {
+  /* Only where a view has hardly any room: beside an open page its text stays at the same left edge. */
+  @container pane (max-width: 420px) {
     .ui-frame:not(.is-full) {
       padding-inline: var(--space-4);
     }
