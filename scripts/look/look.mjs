@@ -101,7 +101,7 @@ async function pageOf(wanted, tries = 20) {
   return null;
 }
 const mainWindow = async () => {
-  const all = (await desk.json(`windows|${run.pid}`)).filter((w) => w.title !== "" && !/presenter view/i.test(w.title));
+  const all = (await desk.json(`windows|${run.pid}`)).filter((w) => w.title !== "" && !/presenter view|-siw$/i.test(w.title));
   return all.sort((a, b) => area(b.window) - area(a.window)).sort((a, b) => Number(b.visible) - Number(a.visible))[0] ?? null;
 };
 const area = ([l, t, r, b]) => Math.max(0, r - l) * Math.max(0, b - t);
@@ -448,6 +448,23 @@ async function look() {
     if (home) say(readFileSync(join(vault, home), "utf8").includes("Seaside trip"), "with the words it had", readFileSync(join(vault, home), "utf8").slice(0, 260));
     await shot("project");
   });
+  await step("names after a press", async () => {
+    // The real pointer, for only with that the system shows a box of its own.
+    for (const [name, selector] of [["tab", ".kasten-tab.is-active .kasten-tab-face"], ["page-options", 'button[aria-label="Page options"]']]) {
+      const [x, y] = await onScreen(page, selector);
+      await mouse.click(x, y);
+      await wait(300);
+      await mouse.move(x + 2, y);
+      await wait(200);
+      await mouse.move(x, y);
+      await wait(2500);
+      const named = await page.evaluate((s) => document.querySelector(s)?.closest("[title]")?.getAttribute("title") ?? null, selector);
+      say(named === null, `the pointer rests on the ${name} it pressed: the browser has nothing to show`, String(named));
+      await shot(`pressed-${name}`);
+      await page.keyboard.press("Escape");
+      await wait(500);
+    }
+  });
   await step("terminal", async () => {
     const said = () => page.evaluate(() => [...document.querySelectorAll(".xterm-rows")].map((rows) => rows.textContent.replace(/\s+/g, " ").trim().slice(-300)));
     await find(page, "new terminal", 5000);
@@ -459,6 +476,12 @@ async function look() {
     await wait(3000);
     const first = await said();
     say(/one-\S*Windows_NT/.test(first.join(" ")), "a shell starts, takes what is typed and answers", first);
+    say(/PS C:\\Users\\[^\\]+\\My Notes>/.test(first.join(" ")), "its line begins with the folder's usual name");
+    await page.keyboard.type("cmd /c cd", { delay: 30 });
+    await page.keyboard.press("Enter");
+    await wait(2500);
+    const cmd = (await said()).join(" ");
+    say(/cmd \/c cd\s*C:\\Users\\[^\\]+\\My Notes/.test(cmd) && !/UNC/.test(cmd), "cmd works in it", cmd.slice(-200));
     await shot("terminal-shell");
     // The button at the end of the open tab, as a person presses it.
     const tab = page.locator(".kasten-tab.is-active").last();
