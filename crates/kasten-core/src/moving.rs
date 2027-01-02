@@ -118,6 +118,15 @@ pub fn move_note_among(
     notes: &[NoteMeta],
 ) -> Result<(NoteFile, Vec<(String, String)>)> {
     let before = vault.read(rel)?.meta;
+    // A project may be inside a page by its header, and then that page does not go into its folder.
+    if project.is_some_and(|name| {
+        let page = format!("projects/{name}/_project.md");
+        crate::structure::within(notes, &before, &page)
+    }) {
+        return Err(Error::Invalid(
+            "A page cannot go inside itself or its own sub-page".to_owned(),
+        ));
+    }
     let (note, moves) = file_note_among(vault, rel, project, notes)?;
     if note.meta.path != rel && parted(notes, &before, &note.meta.path) {
         return leave_after_moves(vault, &note.meta.path, moves);

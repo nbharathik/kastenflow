@@ -103,10 +103,10 @@ describe("AppShell", () => {
     const sidebar = await renderShell();
     await screen.findByRole("treeitem", { name: "Demo project" });
     await unfold("Demo project");
-    expect(titles("Projects")).toContain("Roadmap");
-    expect(titles("Pages")).toEqual(["Welcome"]);
+    expect(titles("Pages")).toContain("Roadmap");
+    expect(titles("Pages").at(-1)).toBe("Welcome");
     await unfold("Welcome");
-    expect(titles("Pages")).toEqual(["Welcome", "Child page"]);
+    expect(titles("Pages").slice(-2)).toEqual(["Welcome", "Child page"]);
     expect(within(sidebar).getByRole("button", { name: /Inbox/ }).textContent).toContain("1");
   });
 
@@ -203,13 +203,13 @@ describe("AppShell", () => {
     expect(await screen.findByText(/Moved “An idea” to Demo project/)).toBeTruthy();
   });
 
-  it("moves a loose page to a new project from its menu", async () => {
+  it("puts a loose page into a new page from its menu, which makes that a project", async () => {
     await renderShell();
     await screen.findByRole("treeitem", { name: "Welcome" });
     await choose("Welcome", /^Move to…/);
     const picker = await screen.findByRole("dialog", { name: "Move to" });
     fireEvent.change(within(picker).getByRole("textbox"), { target: { value: "Garden plans" } });
-    expect(within(picker).getByRole("option", { name: /New project “Garden plans”/ })).toBeTruthy();
+    expect(within(picker).getByRole("option", { name: /New page “Garden plans”/ })).toBeTruthy();
     await act(async () => fireEvent.keyDown(within(picker).getByRole("textbox"), { key: "Enter" }));
     await expect.poll(async () => (await vault.list()).map((n) => n.path)).toEqual(expect.arrayContaining(["projects/garden-plans/_project.md", "projects/garden-plans/pages/welcome.md"]));
   });

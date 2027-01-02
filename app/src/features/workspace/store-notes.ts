@@ -30,7 +30,7 @@ import type { Layout } from "./tabs";
 import { goingWith, noteAt, projectFolder } from "./tree";
 import { inTrash, still, untouched, type Say } from "./undo";
 import { trashChanged } from "./views/trash-changed";
-import { followOpenRow } from "../../shell/sidebar/tree-state";
+import { followRow } from "../../shell/sidebar/tree-state";
 
 /** What a deck is called, or one of the person's own templates, which is a deck too. */
 const nameOfDeck = (path: string) => deckTitle([...useDecks.getState().list, ...useDecks.getState().templates], path);
@@ -330,7 +330,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       for (const [path, to] of moved) {
         dropStats(path);
         usePrefs.getState().moveFavourite(path, to);
-        followOpenRow(path, to);
+        followRow(path, to);
       }
       const recent = get().recent.map((p) => moved.get(p) ?? p);
       saveRecent(recent);

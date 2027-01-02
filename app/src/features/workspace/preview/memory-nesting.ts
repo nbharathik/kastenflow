@@ -95,6 +95,7 @@ export class MemoryNesting extends MemorySteps {
     if (typeof project === "string" && (slugify(project) !== project || !Object.keys(this.data.files).some((p) => p.startsWith(`projects/${project}/`))))
       throw new Error(`No project called ${project}`);
     const notes = await this.list();
+    if (typeof project === "string" && within(notes, note.meta, `projects/${project}/_project.md`)) throw new Error("A page cannot go inside itself or its own sub-page");
     const tree = [note.meta];
     for (let i = 0; i < tree.length; i++) {
       const id = tree[i]!.id;

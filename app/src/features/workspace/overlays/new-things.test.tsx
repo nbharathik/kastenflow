@@ -19,13 +19,13 @@ const run = (id: string) => act(() => COMMANDS.find((c) => c.id === id)!.run());
 beforeEach(() => {
   localStorage.clear();
   useWorkspace.setState({ client: new MemoryVault({}), ready: true, notes: [], ...derive(initialLayout()), stack: [], recent: [], toasts: [] });
-  useShell.setState({ sidebarOpen: true, namingProject: false });
+  useShell.setState({ sidebarOpen: true });
 });
 afterEach(cleanup);
 
 it("lists each with the keys a person can set", () => {
   const listed = KEY_SECTIONS.flatMap((s) => s.ids);
-  for (const id of ["new-project", "new-studio", "new-collection", "new-tag", "new-chat"]) {
+  for (const id of ["new-page", "new-studio", "new-collection", "new-tag", "new-chat"]) {
     expect(COMMANDS.some((c) => c.id === id)).toBe(true);
     expect(listed).toContain(id);
   }
@@ -42,7 +42,7 @@ it("asks for a new tag's name in the Tag Database it opens, once", () => {
   expect(screen.queryByRole("textbox", { name: "New tag name" })).toBeNull();
 });
 
-it("leaves the sidebar as it is when a deck opens, and shows a hidden one for a new project's name", () => {
+it("leaves the sidebar as it is when a deck opens", () => {
   const openDeck = () => act(() => useWorkspace.getState().go({ view: "slides", path: "library/talk.deck" }));
   const Shown = () => <p>{useSidebarShown() ? "shown" : "hidden"}</p>;
   render(<Shown />);
@@ -51,6 +51,4 @@ it("leaves the sidebar as it is when a deck opens, and shows a hidden one for a 
   act(() => useShell.setState({ sidebarOpen: false }));
   openDeck();
   expect(screen.getByText("hidden")).toBeTruthy();
-  run("new-project");
-  expect(screen.getByText("shown")).toBeTruthy();
 });

@@ -49,7 +49,7 @@ beforeEach(() => {
   resetExtension();
   useExtension.setState({ status: { enabled: false, port: 7434, running: false, problem: null, paired: [], pairing: null } });
   usePrefs.setState({ navPinned: null, foldedSections: [], favourites: [], pinnedPages: [] });
-  useShell.setState({ sidebarOpen: true, namingProject: false });
+  useShell.setState({ sidebarOpen: true });
   useWorkspace.setState({ client: null, ready: true, notes: [note("library/plain.md")], ...derive(initialLayout()), stack: [], stackOpen: false, recent: [], toasts: [] });
 });
 afterEach(cleanup);

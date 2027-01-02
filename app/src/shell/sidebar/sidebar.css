@@ -235,9 +235,6 @@
     rotate: 90deg;
   }
 
-  .side-none {
-    color: var(--color-muted);
-  }
   /* A name being typed has its own frame. */
   .side .side-tree .side-row:has(.side-field) {
     outline: none;
@@ -312,12 +309,6 @@
     font-size: var(--text-13);
     user-select: text;
     -webkit-user-select: text;
-  }
-  .side-naming {
-    display: flex;
-    height: var(--row-nav);
-    align-items: center;
-    padding: 0 2px 0 var(--side-gutter);
   }
 
   /* Dragging: the row stays behind faint, a line or a wash shows where it would land. */

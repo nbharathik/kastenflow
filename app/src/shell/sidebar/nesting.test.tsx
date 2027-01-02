@@ -9,8 +9,10 @@ import { NOTE_DRAG } from "../../features/workspace/drag";
 import { usePrefs } from "../../features/workspace/prefs";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { useWorkspace } from "../../features/workspace/store";
-import { dragAt, freshWindow, renderShell, SEED, transfer } from "./test-shell";
+import { redoLast, undoLast } from "../../features/workspace/undo";
+import { dragAt, freshWindow, order, renderShell, SEED, transfer } from "./test-shell";
 import { choose, press, row, unfold } from "./test-tree";
+import { forgetTree } from "./tree-state";
 
 const VAULT = {
   ...SEED,
@@ -45,6 +47,27 @@ describe("pages inside pages in the sidebar", () => {
     await unfold("Route");
     await choose("Stops", "Take out of “Route”");
     await waitFor(async () => expect((await pathOf("Stops"))?.parent ?? null).toBeNull());
+  });
+
+  it("leaves the row of a page where it is as the page becomes a project, until the window opens again", async () => {
+    await renderShell(new MemoryVault({ ...VAULT, "library/aims.md": "---\ntitle: Aims\n---\n" }));
+    const before = ["alpha", "beta", "gamma", "library/aims.md", "library/route.md", "library/stops.md"];
+    expect(order()).toEqual(before);
+    const drag = transfer();
+    fireEvent.dragStart(row("Stops"), { dataTransfer: drag });
+    await act(async () => void dragAt("drop", row("Route"), drag, 0));
+    await waitFor(() => expect(order()).toEqual(["alpha", "beta", "gamma", "library/aims.md", "route"]));
+    // A place of its own is a step among the rows as they are shown.
+    await choose("Route", /^Move up/);
+    expect(order()).toEqual(["alpha", "beta", "gamma", "route", "library/aims.md"]);
+    act(() => usePrefs.setState({ projectOrder: [] }));
+    expect(order()).toEqual(["alpha", "beta", "gamma", "library/aims.md", "route"]);
+    await act(async () => void (await undoLast()));
+    await waitFor(() => expect(order()).toEqual(before));
+    await act(async () => void (await redoLast()));
+    await waitFor(() => expect(order()).toContain("route"));
+    act(forgetTree);
+    expect(order()).toEqual(["alpha", "beta", "gamma", "route", "library/aims.md"]);
   });
 
   it("takes a page out of its page when dropped on its own project, and moves undo", async () => {

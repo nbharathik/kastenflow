@@ -13,6 +13,7 @@ import { applyEasyRead, EASY_READ, readEasyRead, type EasyRead } from "./easy-re
 import { isProjectPlace, type ProjectPlace } from "../projects/panel/where";
 import { isOpens, type Opens } from "./opens";
 import { upToDate } from "./prefs-version";
+import { followed } from "./project-order";
 import { names, readSaved } from "./saved";
 import { ACCENTS, applyAccent, applyTheme, loadTheme, type Accent, type ThemePref } from "./theme";
 import { keep, listsIn, NO_LISTS, sharedLists, type VaultLists } from "./vault-window";
@@ -177,7 +178,7 @@ interface PrefsState extends Stored {
   setTheme(theme: ThemePref): void;
   set(patch: Partial<Stored>): void;
   toggleFavourite(path: string): void;
-  /** Keeps favourites and pinned pages pointing at a note that moved or went away. */
+  /** Keeps the favourites, the pins and the order pointing at a note that moved, or takes one that went away off them. */
   moveFavourite(from: string, to: string | null): void;
   /** Pins a page to the top of its project in the sidebar, or unpins it. */
   togglePinnedPage(path: string): void;
@@ -356,13 +357,8 @@ export const usePrefs = create<PrefsState>()((set, get) => {
       update({ favourites: favourites.includes(path) ? favourites.filter((p) => p !== path) : [...favourites, path] });
     },
     moveFavourite(from, to) {
-      const { favourites, pinnedPages } = get();
-      const follow = (list: string[]) => (to ? list.map((p) => (p === from ? to : p)) : list.filter((p) => p !== from));
-      // Pinned pages follow a page the way favourites do.
-      const patch: Partial<Stored> = {};
-      if (favourites.includes(from)) patch.favourites = follow(favourites);
-      if (pinnedPages.includes(from)) patch.pinnedPages = follow(pinnedPages);
-      if (patch.favourites || patch.pinnedPages) update(patch);
+      const patch = followed(get(), from, to);
+      if (Object.keys(patch).length > 0) update(patch);
     },
     togglePinnedPage(path) {
       const { pinnedPages } = get();

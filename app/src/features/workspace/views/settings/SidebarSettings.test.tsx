@@ -69,7 +69,7 @@ describe("the sidebar's settings", () => {
   });
 
   it("goes back to the usual arrangement", () => {
-    usePrefs.setState({ navPinned: ["trash"], sidebarSections: ["Pages"], sidebarOff: ["Projects"] });
+    usePrefs.setState({ navPinned: ["trash"], sidebarSections: ["Pages"], sidebarOff: ["Folders"] });
     render(<SidebarSettings />);
     const reset = () => screen.queryByRole("button", { name: "Reset Views and sections" });
     act(() => reset()!.click());

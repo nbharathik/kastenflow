@@ -7,6 +7,7 @@
 
 import { withoutPageEnding } from "../../lib/vault/note-name";
 import type { NoteMeta } from "../../lib/vault/types";
+import { isArchived } from "./project-order";
 import { holderIn, treeOf } from "./tree-index";
 import { EMPTY } from "./tree-parts";
 
@@ -145,3 +146,5 @@ export function tagCounts(notes: readonly NoteMeta[]): { tag: string; count: num
 
 /** Journal days, projects and templates stay where they are. */
 export const movable = (note: NoteMeta) => note.kind === "page" || note.kind === "card";
+/** Whether a note goes inside another page, or out of it: a project does too, and stays in its folder. An archived one stands apart. */
+export const goesInside = (note: NoteMeta) => movable(note) || (note.kind === "project" && !isArchived(note));

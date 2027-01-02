@@ -1,10 +1,12 @@
 // Every page action is in the palette: trash, lock, favourite, copy its
-// link, pin its tab and a new project, acting on the focused pane's page.
+// link, pin its tab or its row, and give it its place in the sidebar, acting
+// on the focused pane's page.
 
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../../lib/store";
+import { putInside } from "../placing";
 import { usePrefs } from "../prefs";
 import { MemoryVault } from "../preview/memory-vault";
 import { useWorkspace } from "../store";
@@ -22,6 +24,7 @@ beforeEach(async () => {
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   await useWorkspace.getState().connect({ client: new MemoryVault({ [PATH]: "---\ntitle: Trip\n---\nPack.\n" }) });
   useWorkspace.getState().openPath(PATH);
+  usePrefs.setState({ projectOrder: [], pinnedPages: [], pinnedProjects: [] });
 });
 
 describe("page commands in the palette", () => {
@@ -75,9 +78,49 @@ describe("page commands in the palette", () => {
     expect(reveal.when?.()).toBe(false);
   });
 
-  it("starts naming a new project in the sidebar", () => {
-    useShell.setState({ sidebarOpen: false, namingProject: false });
-    run("new-project");
-    expect(useShell.getState()).toMatchObject({ sidebarOpen: true, namingProject: true });
+  const said = () => useWorkspace.getState().toasts.at(-1)?.text;
+  const offered = (id: string) => missing(COMMANDS.find((c) => c.id === id)!) === null;
+
+  it("gives a page and a project alike their place among those at the top of the sidebar", async () => {
+    await act(async () => useWorkspace.getState().create({ kind: "project", title: "Kiln" }, false));
+    await act(async () => useWorkspace.getState().create({ kind: "page", title: "Plans" }, false));
+    // Kiln, Plans, Trip: a project first, then the pages by title.
+    run("move-up");
+    expect([said(), usePrefs.getState().projectOrder]).toEqual(["Moved “Trip” up in the sidebar", ["kiln", PATH]]);
+    run("move-up");
+    run("move-up");
+    expect([said(), usePrefs.getState().projectOrder]).toEqual(["“Trip” cannot go further up", [PATH, "kiln"]]);
+    useWorkspace.getState().openPath("projects/kiln/_project.md");
+    run("move-down");
+    expect([said(), usePrefs.getState().projectOrder]).toEqual(["Moved “Kiln” down in the sidebar", [PATH, "library/plans.md", "kiln"]]);
+    run("pin-page");
+    expect([said(), usePrefs.getState().pinnedProjects]).toEqual(["Pinned to the top of its list in the sidebar", ["kiln"]]);
+  });
+
+  it("moves a page in the order of the page it is in once it is inside one", async () => {
+    await act(async () => useWorkspace.getState().create({ kind: "project", title: "Kiln" }, false));
+    for (const title of ["Glazes", "Tests"]) await act(async () => useWorkspace.getState().create({ kind: "page", title, project: "kiln" }, false));
+    useWorkspace.getState().openPath("projects/kiln/pages/tests.md");
+    await act(async () => run("move-up"));
+    await expect.poll(said).toBe("Moved “Tests” up");
+    expect(usePrefs.getState().projectOrder).toEqual([]);
+    await act(async () => run("move-up"));
+    expect(said()).toBe("“Tests” is already first.");
+  });
+
+  it("lets a project be moved into another page, and not an archived one", async () => {
+    await act(async () => useWorkspace.getState().create({ kind: "project", title: "Kiln" }, false));
+    useWorkspace.getState().openPath("projects/kiln/_project.md");
+    expect(offered("move")).toBe(true);
+    // A copy of a whole project is another thing, in its menu.
+    expect(offered("duplicate")).toBe(false);
+    run("move");
+    expect(useShell.getState().moving).toBe("projects/kiln/_project.md");
+    useShell.getState().setMoving(null);
+    await act(async () => void (await putInside("projects/kiln/_project.md", PATH)));
+    // The page it went into is a project now.
+    expect(useWorkspace.getState().notes.find((n) => n.title === "Trip")?.kind).toBe("project");
+    useWorkspace.setState((s) => ({ notes: s.notes.map((n) => (n.title === "Kiln" ? { ...n, props: { archived: true } } : n)) }));
+    expect(offered("move")).toBe(false);
   });
 });

@@ -5,7 +5,7 @@
 import { moved } from "../../features/workspace/project-order";
 import type { IconName } from "../../ui/icons";
 
-export type SectionId = "Favourites" | "Recent" | "Projects" | "Studios" | "Pages" | "Folders";
+export type SectionId = "Favourites" | "Recent" | "Pages" | "Studios" | "Folders";
 
 export interface SectionInfo {
   id: SectionId;
@@ -18,18 +18,16 @@ export interface SectionInfo {
 export const SECTIONS: readonly SectionInfo[] = [
   { id: "Favourites", icon: "star", hint: "What you starred" },
   { id: "Recent", icon: "clock", hint: "The last five pages" },
-  { id: "Projects", icon: "folder", hint: "Your projects" },
+  { id: "Pages", icon: "page", hint: "Your pages, with what is inside them" },
   { id: "Studios", icon: "sparkle", hint: "Projects an agent writes" },
-  { id: "Pages", icon: "page", hint: "Pages in no project" },
   { id: "Folders", icon: "folder-open", hint: "Your own folders" },
 ];
 
 /** The sections with a page of their own, which their name opens: its view. The name of the others folds them. */
-export const SECTION_VIEW: Partial<Record<SectionId, string>> = { Projects: "projects", Pages: "library" };
+export const SECTION_VIEW: Partial<Record<SectionId, string>> = { Pages: "library" };
 
 /** What the "+" of a section makes; the others have none. */
 export const MAKES: Partial<Record<SectionId, { label: string; command?: string }>> = {
-  Projects: { label: "New project", command: "new-project" },
   Pages: { label: "New page", command: "new-page" },
   Studios: { label: "New Studio" },
 };

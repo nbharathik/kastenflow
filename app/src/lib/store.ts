@@ -34,8 +34,6 @@ interface ShellState {
   chatOpen: boolean;
   /** The mini chat, a small window over the page; the round button at the lower right opens it. */
   miniOpen: boolean;
-  /** The sidebar's "New project" name field is open. */
-  namingProject: boolean;
   toggleSidebar: () => void;
   /** Shows or hides the right panel in a pane. */
   togglePanel: (paneId: string) => void;
@@ -51,8 +49,6 @@ interface ShellState {
   openGallery: (gallery: ShellState["gallery"]) => void;
   toggleChat: (open?: boolean) => void;
   toggleMini: (open?: boolean) => void;
-  /** Opens the sidebar's field for a new project's name, or closes it. */
-  nameProject: (open: boolean) => void;
 }
 
 /** UI state for the shell. Derived and disposable: nothing here is content. */
@@ -72,7 +68,6 @@ export const useShell = create<ShellState>()((set) => ({
   gallery: null,
   chatOpen: false,
   miniOpen: false,
-  namingProject: false,
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen, focusMode: false })),
   togglePanel: (paneId) => set((s) => ({ panels: s.panels.includes(paneId) ? s.panels.filter((p) => p !== paneId) : [...s.panels, paneId] })),
   openPanel: (paneId) => set((s) => (s.panels.includes(paneId) ? s : { panels: [...s.panels, paneId] })),
@@ -95,5 +90,4 @@ export const useShell = create<ShellState>()((set) => ({
   openGallery: (gallery) => set({ gallery }),
   toggleChat: (open) => set((s) => ({ chatOpen: open ?? !s.chatOpen })),
   toggleMini: (open) => set((s) => ({ miniOpen: open ?? !s.miniOpen })),
-  nameProject: (open) => set(open ? { namingProject: true, sidebarOpen: true, focusMode: false } : { namingProject: false }),
 }));

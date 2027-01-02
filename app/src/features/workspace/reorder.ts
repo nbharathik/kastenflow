@@ -63,7 +63,7 @@ export async function moveStep(path: string, step: -1 | 1): Promise<boolean> {
   const note = noteAt(notes, path);
   const found = note ? siblingsOf(notes, note) : null;
   if (!note || !found) {
-    toast("Only a page inside another page can be moved up or down.");
+    toast(note ? `“${titleOf(note)}” is in no page, so it has no order to change.` : "Open a page first");
     return false;
   }
   const ids = note.id ? steppedIds(found.list, note.id, step) : null;

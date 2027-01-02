@@ -59,7 +59,7 @@ export function treesOf(view: PlanView, on: readonly string[], notes: readonly N
       seen.add(child.path);
       const same = { id: child.path, title: titleOf(child), icon: child.icon, kind: child.kind, mark: null, said: null };
       now.push({ ...same, depth, by: [] });
-      nodes.set(child.path, { ...same, parent, place: parent === null || !note.childrenOrder?.length ? 0 : place });
+      nodes.set(child.path, { ...same, parent, place: note.childrenOrder?.length ? place : 0 });
       walk(child, child.path, depth + 1);
     });
   };

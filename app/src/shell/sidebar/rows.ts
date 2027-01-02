@@ -5,21 +5,20 @@
 //
 // Opening a page never changes the list: no row opens, comes or goes because
 // of it. What is open is marked where its row is on show, and else on the row
-// it lies in, which is the project's while that is folded.
+// it lies in, which is the outermost page's while that is folded.
 
 import { readOverview } from "../../features/projects/overview/overview";
 import { statusOfProps } from "../../features/projects/state/status";
 import { isHomePath } from "../../features/workspace/home-page";
 import { iconOf, titleOf } from "../../features/workspace/names";
-import { projectKey } from "../../features/workspace/project-order";
-import { MORE_ROWS, sidebarLoose, sidebarRows, type TreeMatch } from "../../features/workspace/sidebar-rows";
-import { holders, noteAt, noteFolders, treeOf, type FolderNode } from "../../features/workspace/tree";
+import { MORE_ROWS, rowsOver, sidebarRows, type TopRows, type TreeMatch } from "../../features/workspace/sidebar-rows";
+import { noteAt, noteFolders, treeOf, type FolderNode } from "../../features/workspace/tree";
 import type { NoteMeta } from "../../lib/vault/types";
 import { lineIcon } from "../../ui/glyph";
 import type { IconName } from "../../ui/icons";
 import type { SectionId } from "./sections";
 
-export type RowKind = "note" | "file" | "view" | "folder" | "archived" | "more" | "none" | "naming";
+export type RowKind = "note" | "file" | "view" | "folder" | "archived" | "more";
 
 export interface SideRow {
   id: string;
@@ -74,21 +73,19 @@ export interface TreeInput {
   /** The page or file in the focused tab. */
   current: string | undefined;
   favourites: readonly string[];
-  pinnedPages: readonly string[];
-  pinnedProjects: readonly string[];
+  /** The pinned pages and projects, by path. */
+  pinned: readonly string[];
   recent: readonly string[];
   /** Quick notes and captures are listed as well. */
   showCards: boolean;
-  projects: { active: readonly NoteMeta[]; archived: readonly NoteMeta[] };
+  pages: TopRows;
   /** Null where there are no Studios (the browser preview). */
-  studios: { active: readonly NoteMeta[]; archived: readonly NoteMeta[] } | null;
+  studios: TopRows | null;
   files: readonly FileList[];
   match: TreeMatch | null;
   isOpen(key: string): boolean;
   limit(key: string): number;
   archivedOpen: ReadonlySet<string>;
-  /** A new project's name is being typed. */
-  naming: boolean;
 }
 
 /** Recent pages listed. */
@@ -132,15 +129,15 @@ class Builder {
     return row?.parent ?? null;
   }
 
-  /** A list cut after its first rows, with a last row that shows more. */
-  private cut<T extends { path: string }>(items: readonly T[], list: string, depth: number, parent: string | null, draw: (item: T) => void): void {
+  /** A list cut after its first rows, with a last row that shows more. `before`: how many of the same list stand above it in any case. */
+  private cut<T extends { path: string }>(items: readonly T[], list: string, depth: number, parent: string | null, draw: (item: T) => void, before = 0): void {
     const { match } = this.input;
     const shown = match ? items.filter((item) => match.show.has(item.path)) : items;
     const limit = match ? Infinity : this.input.limit(list);
     shown.slice(0, limit).forEach(draw);
     if (shown.length <= limit) return;
     const more = Math.min(MORE_ROWS, shown.length - limit);
-    this.add(`more:${list}`, { kind: "more", title: `Show ${more.toLocaleString()} more of ${shown.length.toLocaleString()}`, list }, depth, parent);
+    this.add(`more:${list}`, { kind: "more", title: `Show ${more.toLocaleString()} more of ${(before + shown.length).toLocaleString()}`, list }, depth, parent);
   }
 
   notes(items: readonly NoteMeta[], list: string, depth: number, parent: string | null, quiet = false): void {
@@ -155,12 +152,13 @@ class Builder {
     const { input } = this;
     const { match } = input;
     if (match && !match.show.has(note.path)) return;
-    const children = sidebarRows(input.notes, note, input.showCards || match !== null, input.pinnedPages);
+    const children = sidebarRows(input.notes, note, input.showCards || match !== null, input.pinned);
     const project = note.kind === "project" ? note.project : null;
     const files = project ? input.files.map((of) => ({ of, mine: of.files.filter((f) => f.project === project) })).filter(({ mine }) => mine.length > 0) : [];
     const views = project && !match ? readOverview(note.props).tables : [];
     const holds = children.length > 0 || files.length > 0 || views.length > 0;
-    const open = match?.open.has(note.path) === true || input.isOpen(note.path);
+    // With nothing inside it has no arrow, whether or not it was open when the last one left.
+    const open = holds && (match?.open.has(note.path) === true || input.isOpen(note.path));
     const row = this.add(
       note.path,
       {
@@ -168,12 +166,12 @@ class Builder {
         title: titleOf(note),
         icon: iconOf(note),
         path: note.path,
-        fold: holds || open ? note.path : null,
+        fold: holds ? note.path : null,
         open,
         active: note.path === input.current,
         holds: this.holding.has(note.path),
         note,
-        pinned: project ? input.pinnedProjects.includes(projectKey(note)) && !quiet : input.pinnedPages.includes(note.path),
+        pinned: input.pinned.includes(note.path) && !(project && quiet),
         quiet,
         extra: project ? statusOfProps(note.props) : null,
       },
@@ -186,7 +184,6 @@ class Builder {
     for (const view of views) this.add(`${note.path}#${view.name}`, { kind: "view", title: view.name, icon: lineIcon("table"), path: note.path, note }, inside, row.id);
     this.notes(children, note.path, inside, row.id, quiet);
     for (const { of, mine } of files) this.cut(mine, `${project}:${of.kind}`, inside, row.id, (file) => this.file(file, of, inside, row.id));
-    if (!holds) this.add(`none:${note.path}`, { kind: "none", title: "No pages inside" }, inside, row.id);
   }
 
   folder(node: FolderNode, depth: number, parent: string | null): void {
@@ -225,17 +222,18 @@ class Builder {
     for (const note of pages.slice(0, RECENT_ROWS)) this.add(note.path, { kind: "note", title: titleOf(note), icon: iconOf(note), path: note.path, active: note.path === current, note }, 0, null);
   }
 
-  projects({ active, archived }: { active: readonly NoteMeta[]; archived: readonly NoteMeta[] }, naming: boolean): void {
-    for (const note of active) this.note(note, 0, null);
-    if (naming) this.add("naming", { kind: "naming", title: "New project" }, 0, null);
+  /** What is at the top: the long list of pages nobody put in a place is cut, and nothing else. */
+  top({ kept, rest, archived }: TopRows): void {
+    for (const note of kept) this.note(note, 0, null);
+    this.cut(rest, "pages", 0, null, (note) => this.note(note, 0, null), kept.length);
     const { match } = this.input;
-    const kept = match ? archived.filter((n) => match.show.has(n.path)) : archived;
-    if (kept.length === 0) return;
+    const away = match ? archived.filter((n) => match.show.has(n.path)) : archived;
+    if (away.length === 0) return;
     const key = `archived:${this.section}`;
     const open = match !== null || this.input.archivedOpen.has(this.section);
-    const holds = kept.some((note) => note.path === this.input.current || this.holding.has(note.path));
-    const row = this.add(key, { kind: "archived", title: `Archived (${kept.length.toLocaleString()})`, fold: key, open, holds, quiet: true }, 0, null);
-    if (open) for (const note of kept) this.note(note, 1, row.id, true);
+    const holds = away.some((note) => note.path === this.input.current || this.holding.has(note.path));
+    const row = this.add(key, { kind: "archived", title: `Archived (${away.length.toLocaleString()})`, fold: key, open, holds, quiet: true }, 0, null);
+    if (open) for (const note of away) this.note(note, 1, row.id, true);
   }
 }
 
@@ -253,15 +251,12 @@ function rowsOf(id: SectionId, input: TreeInput, holding: ReadonlySet<string>): 
     case "Recent":
       build.recent(input.recent);
       break;
-    case "Projects":
-      build.projects(input.projects, input.naming);
+    case "Pages":
+      build.top(input.pages);
       return build.rows;
     case "Studios":
       if (!input.studios) return null;
-      build.projects(input.studios, false);
-      return build.rows;
-    case "Pages":
-      build.notes(sidebarLoose(input.notes, input.pinnedPages), "pages", 0, null);
+      build.top(input.studios);
       return build.rows;
     case "Folders":
       for (const folder of noteFolders(input.notes).folders) build.folder(folder, 0, null);
@@ -274,12 +269,13 @@ function rowsOf(id: SectionId, input: TreeInput, holding: ReadonlySet<string>): 
 const FIELDS = ["id", "kind", "title", "icon", "depth", "parent", "path", "fold", "open", "active", "holds", "note", "pinned", "quiet", "extra", "list"] as const;
 const sameRow = (a: SideRow, b: SideRow) => FIELDS.every((key) => a[key] === b[key]);
 
-/** What the open page lies in: the pages and the project that hold it; of a whiteboard, a deck or a diagram its project. */
+/** What the open page lies in: the pages and projects that hold it; of a whiteboard, a deck or a diagram its project, and what that lies in. */
 function holdersOf({ notes, current, files }: TreeInput): ReadonlySet<string> {
-  const holding = holders(notes, current);
-  const project = holding.size > 0 || !current ? null : files.flatMap((of) => of.files).find((file) => file.path === current)?.project;
-  const note = project ? treeOf(notes).projectNote.get(project) : undefined;
-  return note ? new Set([note.path]) : holding;
+  if (!current) return new Set();
+  const note = noteAt(notes, current);
+  const project = note ? null : files.flatMap((of) => of.files).find((file) => file.path === current)?.project;
+  const page = project ? treeOf(notes).projectNote.get(project) : undefined;
+  return new Set([...(page ? [page] : []), ...(note || page ? rowsOver(notes, (note ?? page)!) : [])].map((n) => n.path));
 }
 
 /** The sections on show with their rows. What did not change since `was` is the same object, so that its row is not drawn again. */

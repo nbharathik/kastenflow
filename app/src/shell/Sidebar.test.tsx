@@ -78,13 +78,15 @@ beforeEach(() => {
   usePrefs.setState({ navPinned: null, sidebarSections: null, sidebarOff: null, foldedSections: [], favourites: [], pinnedPages: [], pinnedProjects: [], sidebarShowCards: false, newTabs: false, pageLinksOpen: "here", rightReplaces: true });
   useBoards.setState({ list: [] });
   useDecks.setState({ list: [] });
-  useShell.setState({ sidebarOpen: true, namingProject: false });
+  useShell.setState({ sidebarOpen: true });
   useWorkspace.setState({ client: null, ready: true, notes: vault(), ...derive(initialLayout()), stack: [], stackOpen: false, recent: [], toasts: [] });
 });
 afterEach(cleanup);
 
 /** The pages of the big project that are listed. */
-const pages = () => titles("Projects").filter((t) => t?.startsWith("Page "));
+const pages = () => titles("Pages").filter((t) => t?.startsWith("Page "));
+/** The small project and its pages. */
+const small = () => titles("Pages").filter((t) => t !== "Big project" && !t?.startsWith("Loose"));
 
 describe("pages under a project", () => {
   it("lists the first 15 pages, then offers the rest, and no quick notes", async () => {
@@ -113,9 +115,9 @@ describe("pages under a project", () => {
     mount();
     await unfold("Big project");
     await click(/^Show \d+ more/);
-    const project = titles("Projects");
-    expect(project).toContain("quick thought");
-    expect(project.indexOf("clipped link")).toBeGreaterThan(project.indexOf("Page 20"));
+    const listed = titles("Pages");
+    expect(listed).toContain("quick thought");
+    expect(listed.indexOf("clipped link")).toBeGreaterThan(listed.indexOf("Page 20"));
   });
 
   it("stands still as a page opens, with its project marked, and shows its row once the person unfolds that", async () => {
@@ -136,20 +138,23 @@ describe("pinned pages", () => {
   it("come first in their project, marked, and the page menu pins and unpins them", async () => {
     mount();
     await unfold("Small project");
-    expect(titles("Projects").slice(-2)).toEqual(["Alpha notes", "Gamma notes"]);
+    expect(small()).toEqual(["Small project", "Alpha notes", "Gamma notes"]);
     await choose("Gamma notes", "Pin to the top");
     expect(usePrefs.getState().pinnedPages).toEqual(["projects/small/pages/Gamma notes.md"]);
-    expect(titles("Projects").slice(-2)).toEqual(["Gamma notes", "Alpha notes"]);
-    expect(within(section("Projects")).getAllByRole("img", { name: "Pinned" })).toHaveLength(1);
+    expect(small()).toEqual(["Small project", "Gamma notes", "Alpha notes"]);
+    expect(within(section("Pages")).getAllByRole("img", { name: "Pinned" })).toHaveLength(1);
     await choose("Gamma notes", "Unpin from the top");
     expect(usePrefs.getState().pinnedPages).toEqual([]);
-    expect(titles("Projects").slice(-2)).toEqual(["Alpha notes", "Gamma notes"]);
+    expect(small()).toEqual(["Small project", "Alpha notes", "Gamma notes"]);
   });
 
-  it("come first among the loose pages too", () => {
-    usePrefs.setState({ pinnedPages: ["library/Loose gamma.md"] });
+  it("come first at the top too, also before the projects", async () => {
     mount();
-    expect(titles("Pages")).toEqual(["Loose gamma", "Loose beta"]);
+    expect(titles("Pages")).toEqual(["Big project", "Small project", "Loose beta", "Loose gamma"]);
+    await choose("Loose gamma", "Pin to the top");
+    expect(titles("Pages")).toEqual(["Loose gamma", "Big project", "Small project", "Loose beta"]);
+    await choose("Small project", "Pin to the top");
+    expect(titles("Pages")).toEqual(["Small project", "Loose gamma", "Big project", "Loose beta"]);
   });
 });
 
@@ -164,8 +169,7 @@ describe("the filter", () => {
   it("narrows the tree to the titles that match, with their project opened out", async () => {
     await open();
     await type("gamma");
-    expect(titles("Projects")).toEqual(["Small project", "Gamma notes"]);
-    expect(titles("Pages")).toEqual(["Loose gamma"]);
+    expect(titles("Pages")).toEqual(["Small project", "Gamma notes", "Loose gamma"]);
     // Every match, without a cut; and Enter opens the first.
     await type("page 1");
     expect(pages()).toHaveLength(10);
@@ -190,7 +194,7 @@ describe("the filter", () => {
     useDecks.setState({ list: [{ path: "projects/big/pitch.deck", title: "Pitch deck", project: "big", modified: 1, slides: 1 } as never] });
     await open();
     await type("quick");
-    expect(titles("Projects")).toEqual(["Big project", "quick thought"]);
+    expect(titles("Pages")).toEqual(["Big project", "quick thought"]);
     await type("pitch");
     expect(row("Pitch deck")).toBeTruthy();
     expect(noRow("Small project")).toBe(true);
@@ -241,24 +245,23 @@ describe("a section's header", () => {
 
   it("opens its page by its name, and folds by its arrow or the keys", async () => {
     mount();
-    fireEvent.click(word("Projects"));
-    expect(state().place).toEqual({ view: "projects" });
-    expect(usePrefs.getState().foldedSections).toEqual([]);
-    expect(within(section("Projects")).getAllByRole("treeitem")[0]!.getAttribute("aria-current")).toBe("page");
     fireEvent.click(word("Pages"));
     expect(state().place).toEqual({ view: "library" });
-    fireEvent.click(arrow("Projects"));
-    expect(usePrefs.getState().foldedSections).toEqual(["Projects"]);
-    expect(titles("Projects")).toEqual([]);
-    expect(current()).toBe("Projects");
-    expect(state().place).toEqual({ view: "library" });
+    expect(usePrefs.getState().foldedSections).toEqual([]);
+    expect(within(section("Pages")).getAllByRole("treeitem")[0]!.getAttribute("aria-current")).toBe("page");
+    act(() => state().openPath("library/Loose beta.md"));
+    fireEvent.click(arrow("Pages"));
+    expect(usePrefs.getState().foldedSections).toEqual(["Pages"]);
+    expect(titles("Pages")).toEqual([]);
+    expect(current()).toBe("Pages");
+    expect(state().place.path).toBe("library/Loose beta.md");
     await key("Enter");
-    expect(state().place).toEqual({ view: "projects" });
-    expect(usePrefs.getState().foldedSections).toEqual(["Projects"]);
+    expect(state().place).toEqual({ view: "library" });
+    expect(usePrefs.getState().foldedSections).toEqual(["Pages"]);
     await key("ArrowRight");
     expect(usePrefs.getState().foldedSections).toEqual([]);
     await key("ArrowLeft");
-    expect(usePrefs.getState().foldedSections).toEqual(["Projects"]);
+    expect(usePrefs.getState().foldedSections).toEqual(["Pages"]);
   });
 
   it("folds by its name where it has no page of its own", () => {
@@ -268,11 +271,11 @@ describe("a section's header", () => {
     expect(usePrefs.getState().foldedSections).toEqual(["Favourites"]);
   });
 
-  it("opens every project in a tab with Ctrl, and beside with Ctrl+Alt", () => {
+  it("opens all pages in a tab with Ctrl, and beside with Ctrl+Alt", () => {
     mount();
-    fireEvent.click(word("Projects"), { ctrlKey: true });
-    expect(state().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["home", "projects"]);
-    fireEvent.click(word("Projects"), { ctrlKey: true, altKey: true });
+    fireEvent.click(word("Pages"), { ctrlKey: true });
+    expect(state().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["home", "library"]);
+    fireEvent.click(word("Pages"), { ctrlKey: true, altKey: true });
     expect(state().layout.panes).toHaveLength(2);
   });
 });
@@ -411,30 +414,36 @@ describe("a section's menu", () => {
   };
 
   it("moves the section and hides it, and leads to Settings, which brings it back", async () => {
+    usePrefs.setState({ favourites: ["library/Loose beta.md"] });
     mount();
-    expect(sections()).toEqual(["Projects", "Pages"]);
+    expect(sections()).toEqual(["Favourites", "Pages"]);
     await pick("Pages", "Move up");
-    expect(sections()).toEqual(["Pages", "Projects"]);
-    fireEvent.contextMenu(row("Projects"), { clientX: 20, clientY: 20 });
+    expect(sections()).toEqual(["Pages", "Favourites"]);
+    fireEvent.contextMenu(row("Favourites"), { clientX: 20, clientY: 20 });
     fireEvent.click(screen.getByRole("menuitem", { name: "Hide this section" }));
     expect(sections()).toEqual(["Pages"]);
     await pick("Pages", "Arrange the sidebar");
     expect(useSettingsJump.getState()).toMatchObject({ open: true, target: "sidebar.views" });
   });
 
-  it("filters the pages, and makes one", async () => {
+  it("filters the pages, makes one, and leads to the view of all projects", async () => {
     mount();
-    await pick("Projects", "Filter pages");
+    await pick("Pages", "Filter pages");
     expect(screen.getByRole("combobox", { name: "Filter pages" })).toBeTruthy();
-    await pick("Projects", "New project");
-    expect(useShell.getState().namingProject).toBe(true);
+    await pick("Pages", "All projects");
+    expect(state().place).toEqual({ view: "projects" });
+    await press("Pages", "More for Pages");
+    expect(screen.queryByRole("menuitem", { name: /New project/ })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: /^New page/ }));
+    expect(state().place.view).toBe("page");
   });
 
   it("moves with Alt and the arrows, as a view does", async () => {
+    usePrefs.setState({ favourites: ["library/Loose beta.md"] });
     mount();
     fireEvent.click(row("Pages").querySelector(".side-fold")!);
     await key("ArrowUp", { altKey: true });
-    expect(sections()).toEqual(["Pages", "Projects"]);
+    expect(sections()).toEqual(["Pages", "Favourites"]);
   });
 });
 

@@ -178,7 +178,6 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "copy-markdown": "UI only: the clipboard; read_note gives the text",
   "reveal-page": "UI only: opens the file manager",
   "pin-tab": "UI only: tabs and windows",
-  "new-project": "tool exists: create_project",
   "present-page": "UI only: starts the show",
   "smart-layout": "tool exists: set_note_meta; layout sections",
   "smart-page-layout": "UI only: a person turns a page into a smart page",

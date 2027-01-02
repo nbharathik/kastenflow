@@ -8,6 +8,7 @@ use std::path::Path;
 use crate::change_sets::{open, snapshot};
 use crate::common::{NOW, TempVault};
 use crate::structure::{commits, id_of, page, text_of};
+use kasten_core::agent::AgentOp;
 use kasten_core::history::Actor;
 use kasten_core::{Error, Kasten, Kind, NewNote};
 use serde_json::json;
@@ -556,4 +557,31 @@ fn a_project_goes_inside_a_page_by_its_header_alone_and_out_again() {
     hide(&k, PAGE, None);
     k.nest_placed(&Actor::Human, study, None, NOW).unwrap();
     assert_eq!(text_of(&t, study).as_bytes(), &before[study][..]);
+}
+
+/// Several that are dropped on one page at once: a page and a project, one commit and one undo.
+#[test]
+fn a_persons_batch_puts_pages_and_projects_into_a_project_s_page() {
+    let (t, k) = trip();
+    k.page_to_project(TRIP, NOW).unwrap();
+    let study = "projects/note-taking-study/_project.md";
+    let late = page(&k, "Late idea", None, None);
+    let before = snapshot(t.vault.root());
+    let ops: Vec<AgentOp> = [late.meta.path.as_str(), study]
+        .into_iter()
+        .map(|path| AgentOp::SetParent {
+            path: path.to_owned(),
+            parent: Some(PAGE.to_owned()),
+        })
+        .collect();
+    let done = k.batch_as_person(&ops, None, NOW).unwrap();
+    for path in ["projects/trip/pages/late-idea.md", study] {
+        assert_eq!(
+            k.read(path).unwrap().meta.parent.as_deref(),
+            Some("01TRIP0000000000000000000A"),
+            "{path}"
+        );
+    }
+    k.undo_commit(done.commit.as_deref().unwrap(), NOW).unwrap();
+    as_before(&t, &before, "undone");
 }

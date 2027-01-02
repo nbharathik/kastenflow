@@ -35,7 +35,7 @@ import { foldKey, foldProperties, hasProperties, isFolded, propertyCount } from 
 import { usePrefs } from "../features/workspace/prefs";
 import { reloadLists } from "../features/workspace/reload";
 import { useWorkspace } from "../features/workspace/store";
-import { movable } from "../features/workspace/tree";
+import { goesInside, movable } from "../features/workspace/tree";
 import { inTauri } from "../lib/api";
 import { useShell } from "../lib/store";
 import type { NoteMeta } from "../lib/vault/types";
@@ -252,10 +252,10 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
   ];
 
   const pageRows: MenuItem[] = [
+    ...(own ? [{ label: "Duplicate", icon: icon("copy"), onSelect: () => void ws().duplicate(note.path) }] : []),
+    ...(goesInside(note) ? [{ label: "Move to…", icon: icon("move-to"), onSelect: () => shell.setMoving(note.path) }] : []),
     ...(own
       ? [
-          { label: "Duplicate", icon: icon("copy"), onSelect: () => void ws().duplicate(note.path) },
-          { label: "Move to…", icon: icon("move-to"), onSelect: () => shell.setMoving(note.path) },
           // A smart page is its code: another page's text has no place in it, nor it in another page.
           ...(smartPage ? [] : [{ label: "Merge into…", icon: icon("layers"), onSelect: () => void mergePage(note) }]),
           { label: "Save as template", icon: icon("template"), onSelect: () => void saveAsTemplate(note.path, titleOf(note)).then((name) => name && shell.openGallery({ select: name })) },

@@ -1,5 +1,5 @@
-// Shared by the tests of the projects in the tree: a small vault of three
-// projects, the shell drawn against the browser preview's MemoryVault, and
+// Shared by the tests of pages and projects in the tree: a small vault of
+// three projects, the shell drawn against the browser preview's MemoryVault, and
 // drags as jsdom can do them.
 
 import { createEvent, fireEvent, render, screen } from "@testing-library/react";
@@ -7,6 +7,7 @@ import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { useBoards } from "../../features/boards/store";
 import { usePrefs } from "../../features/workspace/prefs";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
+import { keyOfPath } from "../../features/workspace/project-order";
 import { derive } from "../../features/workspace/store-layout";
 import { useWorkspace } from "../../features/workspace/store";
 import { initialLayout } from "../../features/workspace/tabs";
@@ -42,10 +43,8 @@ export async function renderShell(vault: MemoryVault): Promise<void> {
   await screen.findByRole("treeitem", { name: "Alpha" });
 }
 
-const FOLDER = /^projects\/([^/]+)\/_project\.md$/;
-/** The projects listed (not the archived ones), top to bottom, by folder. */
-export const order = () =>
-  [...section("Projects").querySelectorAll<HTMLElement>('[aria-level="2"][data-row-path]')].map((el) => FOLDER.exec(el.dataset.rowPath!)?.[1]);
+/** The pages and projects at the top (not the archived ones), top to bottom: a project by its folder, a page by its path. */
+export const order = () => [...section("Pages").querySelectorAll<HTMLElement>('[aria-level="2"][data-row-path]')].map((el) => keyOfPath(el.dataset.rowPath!));
 
 /** The insertion line, on show or not. */
 export const line = () => tree().parentElement!.querySelector<HTMLElement>(".side-line")!;

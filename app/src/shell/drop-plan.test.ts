@@ -64,15 +64,27 @@ describe("dropPlan", () => {
     expect(dropPlan(list, [at(list, "t").path], at(list, "x"), 0.9)).toMatchObject({ kind: "refuse" });
   });
 
+  it("treats a project as a page: it goes inside one and takes others in, and never itself", () => {
+    const of = (folder: string) => ({ project: folder, kind: "project", path: `projects/${folder}/_project.md` }) as const;
+    const list = [...notes(), note("t", "Trip", of("trip")), note("h", "House", { ...of("house"), parent: "b" })];
+    expect(dropPlan(list, [at(list, "t").path], at(list, "p"), MIDDLE)).toEqual({ kind: "into" });
+    expect(dropPlan(list, [at(list, "o").path], at(list, "t"), MIDDLE)).toEqual({ kind: "into" });
+    expect(dropPlan(list, [at(list, "h").path], at(list, "t"), MIDDLE)).toEqual({ kind: "into" });
+    expect(dropPlan(list, [at(list, "t").path], at(list, "b"), 0.1)).toMatchObject({ kind: "out", path: at(list, "t").path, parent: at(list, "p").path });
+    // House lies in Banana, so Banana does not go into House.
+    expect(dropPlan(list, [at(list, "b").path], at(list, "h"), MIDDLE)).toMatchObject({ kind: "refuse" });
+    expect(dropPlan(list, [at(list, "h").path], at(list, "b"), MIDDLE)).toBeNull();
+  });
+
   it("does nothing for an edge drop that leaves the order as it is", () => {
     const list = notes();
     expect(dropPlan(list, [at(list, "a").path], at(list, "b"), 0.1)).toBeNull();
     expect(dropPlan(list, [at(list, "a").path], at(list, "a"), 0.1)).toBeNull();
   });
 
-  it("takes a page out of its page on the edge of a top-level row", () => {
+  it("leaves the edge of a top-level row to the list at the top", () => {
     const list = notes();
-    expect(dropPlan(list, [at(list, "d").path], at(list, "o"), 0.9)).toMatchObject({ kind: "out", parent: null, edge: "after" });
+    expect(dropPlan(list, [at(list, "d").path], at(list, "o"), 0.9)).toBeNull();
   });
 
   it("puts a page in the page of the row whose edge it is dropped on", () => {

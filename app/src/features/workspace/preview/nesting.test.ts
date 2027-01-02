@@ -47,6 +47,8 @@ describe("pages inside pages, in the preview", () => {
     // What is in the project is inside it, also without saying so.
     const own = await v.create(page("Own", { project: "trip" }));
     await expect(v.nest("projects/trip/_project.md", own.meta.path)).rejects.toThrow(/itself/);
+    // Nor is the page that it is in filed in its folder.
+    await expect(v.move(outer.meta.path, "trip")).rejects.toThrow(/itself/);
     const order = [own.meta.id!, inner.meta.id!];
     expect((await v.reorderChildren("projects/trip/_project.md", order)).meta.childrenOrder?.slice(0, 2)).toEqual(order);
   });

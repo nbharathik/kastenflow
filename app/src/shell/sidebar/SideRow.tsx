@@ -17,7 +17,6 @@ import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { tipIfCut, useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
 import { renameFile } from "./file-acts";
-import { NamingField } from "./NamingField";
 import { hasMenu } from "./row-menu";
 import type { SideRow as Row } from "./rows";
 import { rename, useTreeState } from "./tree-state";
@@ -40,14 +39,6 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
   const hidden = useHiddenFromAi(kind === "note" || kind === "file" || folder ? row.path : null, folder);
   const pickable = note !== null && kind === "note";
   const dot = kind === "note" && row.extra ? DOTS[row.extra] : undefined;
-  if (kind === "none") {
-    return (
-      <div className="ui-row side-row side-none" style={indented(row.depth)}>
-        {title}
-      </div>
-    );
-  }
-  if (kind === "naming") return <NamingField />;
   return (
     <div
       id={keys?.domId(row.id)}

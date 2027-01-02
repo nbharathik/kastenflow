@@ -5,6 +5,7 @@
 
 import { create } from "zustand";
 
+import { keyOfPath } from "../../features/workspace/project-order";
 import { FIRST_ROWS, MORE_ROWS } from "../../features/workspace/sidebar-rows";
 
 const KEY = "kasten.expanded";
@@ -25,6 +26,9 @@ interface TreeState {
   limits: ReadonlyMap<string, number>;
   /** Sections whose archived projects are unfolded. */
   archived: ReadonlySet<string>;
+  /** Projects that were pages when the window opened, by their keys. Their rows stay where they were until it opens again:
+   * the row one works in does not jump away as the first page is put inside it. */
+  stays: ReadonlySet<string>;
   /** The row whose title is being typed. */
   renaming: string | null;
   /** A page just made, whose row is to come into view as soon as it is there, and until when. */
@@ -33,7 +37,9 @@ interface TreeState {
   filter: string | null;
 }
 
-export const useTreeState = create<TreeState>()(() => ({ expanded: load(), limits: new Map(), archived: new Set(), renaming: null, arriving: null, filter: null }));
+const FRESH: Omit<TreeState, "expanded"> = { limits: new Map(), archived: new Set(), stays: new Set(), renaming: null, arriving: null, filter: null };
+
+export const useTreeState = create<TreeState>()(() => ({ expanded: load(), ...FRESH }));
 
 const get = useTreeState.getState;
 
@@ -55,9 +61,12 @@ export function setOpen(key: string, open: boolean): void {
   keep(next);
 }
 
-/** Keeps a row open under its new path after its page was renamed or moved. */
-export function followOpenRow(from: string, to: string): void {
-  const { expanded } = get();
+/** Keeps a row open under its new path after its page was renamed or moved, and where it is as the page becomes a project. */
+export function followRow(from: string, to: string): void {
+  const { expanded, stays } = get();
+  const [was, now] = [keyOfPath(from), keyOfPath(to)];
+  const project = now !== to;
+  if (stays.has(was) || (was === from && project)) useTreeState.setState({ stays: project ? without(stays, was).add(now) : without(stays, was) });
   if (!expanded.has(from)) return;
   const next = without(expanded, from).add(to);
   useTreeState.setState({ expanded: next });
@@ -90,4 +99,4 @@ export const showRow = (path: string | null): void => useTreeState.setState({ ar
 export const setFilter = (filter: string | null): void => useTreeState.setState({ filter });
 
 /** Forgets what lasts only while the window does (tests). */
-export const forgetTree = (): void => useTreeState.setState({ expanded: new Set(), limits: new Map(), archived: new Set(), renaming: null, arriving: null, filter: null });
+export const forgetTree = (): void => useTreeState.setState({ expanded: new Set(), ...FRESH });

@@ -1,7 +1,7 @@
 // Palette commands for the page open in the focused pane, so every page
 // action the menus offer is a keystroke away too: trash, rename, lock for
-// agents, favourite, copy its link or its Markdown, show its file, pin its
-// tab, and a new project.
+// agents, favourite, copy its link or its Markdown, show its file, and pin its
+// tab.
 
 import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
@@ -208,7 +208,6 @@ export const PAGE_COMMANDS: Command[] = [
       workspace().togglePin(pane.id, activeTab(pane).id);
     },
   },
-  { id: "new-project", label: "New project…", words: "create add project", run: () => useShell.getState().nameProject(true) },
   {
     id: "present-page",
     label: "Present this page",
