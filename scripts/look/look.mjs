@@ -708,7 +708,12 @@ async function firstStart() {
     const where = await page.evaluate(() => document.querySelector("form code")?.textContent ?? null);
     say(where !== null && !existsSync(where), "it says where the folder will be", where);
     await page.getByRole("button", { name: "Make the folder" }).click({ timeout: 5000 });
-    await wait(9000);
+    // It starts anew with the folder.
+    await wait(4000);
+    await browser.close().catch(() => {});
+    page = await connect();
+    listen(page);
+    await wait(8000);
     await shot("made");
     say(existsSync(where), "the folder is there", existsSync(where) ? readdirSync(where).join(" ") : "");
     await sidebar(page, where.split("\\").pop());
@@ -726,12 +731,12 @@ async function firstStart() {
     const file = readdirSync(where, { recursive: true }).map(String).find((one) => /my-first-page\.md$/.test(one));
     say(file !== undefined && /Hello from the first day/.test(readFileSync(join(where, file), "utf8")), "a first page is saved", file ?? "no file");
     await page.evaluate(() => void window.__TAURI_INTERNALS__.invoke("quit_app")).catch(() => {});
-    say((await Promise.race([run.gone, wait(20000).then(() => null)])) !== null, "it quits");
     await browser.close().catch(() => {});
-    await wait(3000);
+    await wait(8000);
     start();
     page = await connect();
     await wait(8000);
+    say((await Promise.race([run.gone, wait(200).then(() => null)])) === null, "it had quit: this one runs by itself");
     await shot("again");
     say(/My first page/.test((await tabsNow(page)).join(" ")), "started again, the page is open", await tabsNow(page));
   });

@@ -24,6 +24,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { version: new, top: own }
+          - { version: update, top: own }
           - { version: first, top: own }
     env:
       LOOK_TOOLS: ${{ github.workspace }}\..\look-tools
@@ -54,7 +56,7 @@ jobs:
         with:
           name: look-app
           path: ${{ runner.temp }}/app
-          run-id: 53288205942
+          run-id: 53290092673
           github-token: ${{ github.token }}
       - name: Say where it is
         if: matrix.version != 'published'
