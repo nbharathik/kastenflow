@@ -34,6 +34,8 @@ import { forgetTyped } from "./page/typed-spots";
 import { forgetSteps, offered, type Say } from "./undo";
 import { keepYesterday } from "./earlier";
 import { homePins } from "../home/home-pins";
+import { recentChoice } from "../home/recent-choice";
+import { openedAt, openedNow } from "./opened-at";
 import { worked } from "./worked";
 import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
@@ -149,6 +151,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       if (client) {
         worked();
         homePins();
+        openedAt();
       }
       let leftOut: string[] = [];
       if (kept) {
@@ -160,6 +163,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         set({ ...derive(get().navigated ? tabs.navigate(layout, get().place) : layout), stack, stackOpen, recent: names(kept.recent) });
         usePrefs.setState(readLists(kept));
       }
+      if (client) recentChoice();
       // Choosing another vault starts again: marks of an earlier connection are not this start's time.
       performance.clearMarks?.("kasten:connected");
       performance.clearMarks?.("kasten:listed");
@@ -288,6 +292,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       if (!place.path || place.path.startsWith("#") || isDraft(place.path)) return;
       const recent = [place.path, ...get().recent.filter((p) => p !== place.path)].slice(0, MAX_RECENT);
       saveRecent(recent);
+      openedNow(place.path);
       set({ recent });
     },
 

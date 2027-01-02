@@ -12,6 +12,8 @@ import { openKind, opensBesideStack } from "./open-kind";
 import { followLeft, startAnew } from "./page/left-at";
 import { followTyped } from "./page/typed-spots";
 import { followPins } from "../home/home-pins";
+import { followChoice } from "../home/recent-choice";
+import { followOpened } from "./opened-at";
 import { followWorked } from "./worked";
 import { forgetPlaceState, placeIn } from "./place-state";
 import { usePrefs } from "./prefs";
@@ -285,6 +287,8 @@ export function layoutSlice(set: Set, get: Get) {
         followTyped(moves);
         followWorked(moves);
         followPins(moves);
+        followChoice(moves);
+        followOpened(moves);
         const stack = get().stack.map((p) => moves.get(p) ?? p);
         if (stack.some((p, i) => p !== get().stack[i])) stackChange(stack, get().stackOpen);
         usePeek.getState().follow(moves);

@@ -1,5 +1,6 @@
 // Whether an element is narrower than `limit` pixels, kept current as it is
 // resized. Where the browser cannot watch sizes (a test), it is never narrow.
+// A layout with more than two forms asks once for each width.
 
 import { useLayoutEffect, useState, type RefObject } from "react";
 

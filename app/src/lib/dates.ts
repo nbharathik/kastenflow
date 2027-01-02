@@ -81,10 +81,16 @@ const BRIEF = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric
 const BRIEF_YEAR = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 const NEAR = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
-/** "Today", "Tomorrow", "Yesterday"; else "Oct 2", with the year when it is not `today`'s. */
+/** Days within which a day of the year before or after is clear without its year: in January "Dec 28" is the one just gone. */
+const CLEAR = 100;
+
+/** Whether `day` has to say its year, seen from `today`; always where there is no `today`. */
+const saysYear = (day: string, today: string): boolean => day.slice(0, 4) !== today.slice(0, 4) && !(Math.abs(daysBetween(today, day)) <= CLEAR);
+
+/** "Today", "Tomorrow", "Yesterday"; else "Oct 2", with the year when it is another one and not near. */
 export function nearDay(day: string, today: string): string {
   const offset = daysBetween(today, day);
-  if (Math.abs(offset) > 1) return (day.slice(0, 4) === today.slice(0, 4) ? BRIEF : BRIEF_YEAR).format(dateOf(day));
+  if (Math.abs(offset) > 1) return (saysYear(day, today) ? BRIEF_YEAR : BRIEF).format(dateOf(day));
   const words = NEAR.format(offset, "day");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -99,10 +105,10 @@ export function soonDay(day: string, today: string): string {
 
 const SHORT_DAY_YEAR = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
-/** A day as it reads in a sentence: "Today", "Tomorrow", "Yesterday", else "Wed, Sep 23", with the year when it is not `today`'s. */
+/** A day as it reads in a sentence: "Today", "Tomorrow", "Yesterday", else "Wed, Sep 23", with the year as `nearDay` has it. */
 export function mentionDay(day: string, today = dayFrom()): string {
   if (Math.abs(daysBetween(today, day)) <= 1) return nearDay(day, today);
-  return (day.slice(0, 4) === today.slice(0, 4) ? SHORT_DAY : SHORT_DAY_YEAR).format(dateOf(day));
+  return (saysYear(day, today) ? SHORT_DAY_YEAR : SHORT_DAY).format(dateOf(day));
 }
 
 /** A day named in a text, as a page has it: `@2027-01-09`. */
@@ -116,17 +122,25 @@ export const daysInWords = (text: string, today?: string): string => (text.inclu
 export const linkWords = (title: string, alias = "", today?: string): string => alias.trim() || (isDay(title.trim()) ? mentionDay(title.trim(), today) : title.trim());
 
 /** When a to-do in a list is due: "Today 14:30", "Tomorrow", else "Sat, Dec 26, 14:30",
- * with the year when it is not `today`'s. `at` is its time, `HH:MM`, if it has one. */
+ * with the year as `nearDay` has it. `at` is its time, `HH:MM`, if it has one. */
 export function dueWords(day: string, today: string, at?: string | null): string {
   const words = mentionDay(day, today);
   if (!at) return words;
   return Math.abs(daysBetween(today, day)) <= 1 ? `${words} ${at}` : `${words}, ${at}`;
 }
 
-/** "Sep 23 to Nov 28", with the years when they are not both `today`'s. */
+/** The same where there is little room: "Today 14:30", "Fri 14:30", "Oct 2, 14:30". */
+export function dueBrief(day: string, today: string, at?: string | null): string {
+  const words = soonDay(day, today);
+  if (!at) return words;
+  const offset = daysBetween(today, day);
+  return offset >= -1 && offset < 7 ? `${words} ${at}` : `${words}, ${at}`;
+}
+
+/** "Sep 23 to Nov 28", with the years when one of them needs its own. */
 export function daySpan(from: string, to: string, today = isoDay(new Date())): string {
-  const near = [from, to].every((day) => day.slice(0, 4) === today.slice(0, 4));
-  return [from, to].map((day) => (near ? BRIEF : BRIEF_YEAR).format(dateOf(day))).join(" to ");
+  const years = [from, to].some((day) => saysYear(day, today));
+  return [from, to].map((day) => (years ? BRIEF_YEAR : BRIEF).format(dateOf(day))).join(" to ");
 }
 
 /** "Thursday, 24 September 2026" for a YYYY-MM-DD day. */

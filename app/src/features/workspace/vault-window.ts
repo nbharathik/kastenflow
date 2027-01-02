@@ -91,7 +91,7 @@ export function keep(patch: Saved): void {
 }
 
 /** Forgets the open vault's tabs and recent pages, never its favourites. */
-export const forgetTabs = (): void => keep({ layout: null, stack: [], stackOpen: false, recent: [] });
+export const forgetTabs = (): void => keep({ layout: null, stack: [], stackOpen: false, recent: [], openedAt: {} });
 
 // Before each vault had its own, all of them shared one of everything. It
 // stays where it was: for the vaults not opened since, and for an earlier

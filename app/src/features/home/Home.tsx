@@ -1,8 +1,8 @@
 // Home: the start page. One line at the top to write something down; under it
 // what you were on, today, what needs you and your projects, and a page from
-// earlier. Two columns where there is room, else one below the other, in the
-// person's own order. Everything else is in Customize, off until asked for. A
-// blank vault offers a first page and the tour.
+// earlier. It fills the window: one column, two, or three where there is room
+// for them, in the person's own order. Everything else is in Customize, off
+// until asked for. A blank vault offers a first page and the tour.
 
 import "../dashboard/dashboard.css";
 import "./home.css";
@@ -30,7 +30,7 @@ import { useHomeKeys } from "./home-keys";
 import { useHomePins } from "./home-pins";
 import { HomeSectionView, loadUsual } from "./HomeSections";
 import { useKeptRoom } from "./kept-room";
-import { homeSections, homeZones, inZone, type HomeSection } from "./sections";
+import { homeSections, homeZones, inColumns, inZone, type HomeSection } from "./sections";
 
 const ContinueReading = lazy(() => import("../sources/ContinueReading").then((m) => ({ default: m.ContinueReading })));
 // It waits for what the vault answers in any case, and stands last.
@@ -40,8 +40,9 @@ loadUsual();
 
 const HERE = { kind: "home" } as const;
 
-/** From this width on there are two columns. */
-const WIDE = 1100;
+/** From these widths on there are two columns, and three. */
+const WIDE = 880;
+const WIDEST = 1440;
 
 export function Home() {
   const saved = usePrefs((s) => s.homeSections);
@@ -56,10 +57,10 @@ export function Home() {
   const withToday = sections.includes("schedule");
   const withDates = sections.includes("dates");
   const page = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
   // Known before the first paint, so that what is read first also comes first for the keys and a screen reader.
   const narrow = useNarrow(page, WIDE);
-  const room = useKeptRoom(body);
+  const widest = !useNarrow(page, WIDEST);
+  const room = useKeptRoom(page);
   const ownPins = useHomePins((s) => s.paths.length > 0);
   const pins = usePins((s) => pinnedIn(s.pins, HERE).length > 0) || ownPins;
   useHomeKeys(page);
@@ -69,36 +70,38 @@ export function Home() {
       <HomeSectionView id={id} withToday={withToday} withDates={withDates} />
     </div>
   );
-  const main = narrow ? sections : inZone(sections, "main", zones, saved !== null);
-  const side = narrow ? [] : inZone(sections, "side", zones, saved !== null);
+  const greeting = welcome && !starting;
+  const side = narrow || greeting ? [] : inZone(sections, "side", zones, saved !== null);
+  const [main, next] = inColumns(narrow ? sections : inZone(sections, "main", zones, saved !== null), !narrow && !greeting && (widest || side.length === 0));
   return (
-    <ViewFrame title="Home" aside={aside} className="kasten-home">
+    <ViewFrame title="Home" width="wide" aside={aside} className="kasten-home">
       <div ref={page} className="kasten-home-page">
-        <CaptureBar />
-        {/* Only when the weekly reminder is on and its day has come. */}
-        <ReviewBanner />
-        {/* A new vault's first steps, until they are closed. */}
-        <StartHere />
-        <div ref={body} className="kasten-home-body" data-columns={side.length > 0 ? 2 : 1}>
-          <div className="kasten-home-main">
-            {welcome && !starting ? <Welcome /> : main.map(cell)}
-            {/* PDFs and kept pages being read, where "Go on with" does not have them. */}
-            {!welcome && !sections.includes("goon") && (
-              <div className="kasten-home-cell" data-section="reading">
-                <Suspense fallback={null}>
-                  <ContinueReading />
-                </Suspense>
-              </div>
-            )}
-            {/* What is pinned here shows with the first pin. */}
-            {!welcome && !sections.includes("pinned") && pins && cell("pinned")}
+        <div className="kasten-home-column">
+          <div className="kasten-home-top">
+            <CaptureBar />
+            {/* Only when the weekly reminder is on and its day has come. */}
+            <ReviewBanner />
+            {/* A new vault's first steps, until they are closed. */}
+            <StartHere />
           </div>
-          {side.length > 0 && <aside className="kasten-home-side">{side.map(cell)}</aside>}
+          {greeting ? <Welcome /> : main.map(cell)}
+          {/* PDFs and kept pages being read, where "Go on with" does not have them. */}
+          {!welcome && !sections.includes("goon") && (
+            <div className="kasten-home-cell" data-section="reading">
+              <Suspense fallback={null}>
+                <ContinueReading />
+              </Suspense>
+            </div>
+          )}
+          {/* What is pinned here shows with the first pin. */}
+          {!welcome && !sections.includes("pinned") && pins && cell("pinned")}
+          {/* These come once they are read, so they stand last and push nothing down: one line when agents changed
+              something today (the card says it in full), and, while backup is off, the way to it. */}
+          {!welcome && !sections.includes("agents") && <AgentStrip />}
+          <BackupCard />
         </div>
-        {/* These come once they are read, so they stand last and push nothing down: one line when agents changed
-            something today (the card says it in full), and, while backup is off, the way to it. */}
-        {!welcome && !sections.includes("agents") && <AgentStrip />}
-        <BackupCard />
+        {next.length > 0 && <div className="kasten-home-column">{next.map(cell)}</div>}
+        {side.length > 0 && <aside className="kasten-home-column">{side.map(cell)}</aside>}
       </div>
     </ViewFrame>
   );

@@ -1,6 +1,7 @@
 // One row of Home's recent list: a small icon for the kind of thing, its
-// title, the project it is in and when it last changed. Every row is the same
-// height, whatever the title, so the list never jumps.
+// title, the project it is in and when it was opened or changed last, which
+// is what the list is sorted by. Every row is the same height, whatever the
+// title, so the list never jumps.
 
 import { memo, useMemo } from "react";
 
@@ -9,7 +10,8 @@ import { Row } from "../../ui/Row";
 import { useDelayed } from "../../ui/useDelayed";
 import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { useHiddenFromAi } from "../hidden-from-ai/store";
-import type { HomeItem, ItemType } from "./recent-items";
+import type { ItemType } from "./recent-choice";
+import type { HomeItem } from "./recent-items";
 import { ago, agoLong } from "./when";
 
 const KIND: Record<ItemType, string> = { page: "Page", card: "Card", board: "Whiteboard", deck: "Deck", diagram: "Diagram", capture: "Capture" };
@@ -19,8 +21,8 @@ export const RecentRow = memo(function RecentRow({ item, project, two = false }:
   const kind = KIND[item.type];
   const hidden = useHiddenFromAi(item.path);
   const time = (
-    <time key="time" title={`Changed ${agoLong(item.modified)}`}>
-      {ago(item.modified)}
+    <time key="time" title={`${item.opened ? "Opened" : "Changed"} ${agoLong(item.at)}`}>
+      {ago(item.at)}
     </time>
   );
   const mark = useMemo(

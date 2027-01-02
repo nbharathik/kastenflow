@@ -65,11 +65,12 @@ export function FilterChoices({ filter, anchor, onDone, onClose }: FilterChoices
           key={filter.id}
           label={filter.label}
           value={chosenOf(filter)}
+          picked={filter.picked}
           options={filter.options}
           filterable={long}
           placeholder={`Find in ${filter.label.toLowerCase()}…`}
           onPick={(value) => {
-            onDone();
+            if (!filter.picked) onDone();
             filter.onPick(value);
           }}
         />

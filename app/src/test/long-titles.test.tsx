@@ -40,7 +40,7 @@ describe("a very long page title", () => {
   });
 
   it("in Home is whole in the row's tooltip where the row cuts it with an ellipsis", () => {
-    render(<RecentRow item={{ path: "library/long.md", type: "page", title: LONG, icon: "", project: null, modified: Date.now() }} project={null} />);
+    render(<RecentRow item={{ path: "library/long.md", type: "page", title: LONG, icon: "", project: null, at: Date.now(), opened: false }} project={null} />);
     const title = screen.getByText(LONG);
     // Nothing is laid out in a test: the title is wider than its room.
     Object.defineProperties(title, { scrollWidth: { value: 4000 }, clientWidth: { value: 300 } });

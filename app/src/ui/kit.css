@@ -284,7 +284,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* A view's frame (ViewFrame.tsx). Lists start at one left edge and stay there however wide the window is; what is read stands in the middle. */
+  /* A view's frame (ViewFrame.tsx). Lists start at one left edge and stay there however wide the window is; what stands in columns fills it ("wide"); what is read stands in the middle. */
   .ui-frame {
     width: 100%;
     padding: var(--space-4) var(--gutter) 0;

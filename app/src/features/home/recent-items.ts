@@ -3,38 +3,18 @@
 // keeps only the few that are shown, and counts the rest: nothing is sorted
 // whole and nothing is built for rows that are not drawn.
 //
-// The order: the last few things you opened come first, then whatever changed
-// last (a quick note caught a moment ago, a deck saved by another window).
-// While you type, the better title matches come before that.
+// The order is the time each row shows: when the thing was opened here or
+// changed last, whichever came later (a quick note caught a moment ago, a
+// deck saved by another window). While you type, the better title matches
+// come before that.
 
 import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta } from "../../lib/vault/types";
 import { lineIcon } from "../../ui/glyph";
 import { CAPTURES_TAG } from "../extension/captures";
 import { carries } from "../tags/model";
 import { iconOf, titleOf } from "../workspace/names";
-import { noteAt, openable } from "../workspace/tree";
-
-export type ItemType = "page" | "card" | "board" | "deck" | "diagram" | "capture";
-export type FilterId = "all" | ItemType;
-
-/** The chips above the list, in order. */
-export const FILTERS: readonly { id: FilterId; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "page", label: "Pages" },
-  { id: "card", label: "Cards" },
-  { id: "board", label: "Whiteboards" },
-  { id: "deck", label: "Decks" },
-  { id: "diagram", label: "Diagrams" },
-  { id: "capture", label: "Captures" },
-];
-
-export const isFilter = (value: unknown): value is FilterId => FILTERS.some((f) => f.id === value);
-
-/** The project choice for things that are in no project (a folder name never holds a slash). */
-export const NO_PROJECT = "/";
-
-/** How many of the latest opened things lead the list. */
-const LEAD = 5;
+import { openable } from "../workspace/tree";
+import { NO_PROJECT, type ItemType, type RecentChoice } from "./recent-choice";
 
 export interface HomeItem {
   path: string;
@@ -44,7 +24,9 @@ export interface HomeItem {
   icon: string;
   /** The project's folder name, if it is in one. */
   project: string | null;
-  modified: number;
+  /** When it was opened here or changed, whichever came later; and which of the two that was. */
+  at: number;
+  opened: boolean;
 }
 
 export interface Sources {
@@ -52,14 +34,12 @@ export interface Sources {
   boards: readonly BoardInfo[];
   decks: readonly DeckInfo[];
   diagrams: readonly DiagramInfo[];
-  /** Paths opened lately, newest first. */
-  opened: readonly string[];
+  /** When what was opened lately was opened, in milliseconds, by path. */
+  openedAt: Readonly<Record<string, number>>;
 }
 
-export interface Query {
-  type: FilterId;
-  /** A project's folder name, `NO_PROJECT`, or null for every project. */
-  project: string | null;
+/** What narrows the list: what was chosen, and the words typed. */
+export interface Query extends RecentChoice {
   text: string;
 }
 
@@ -78,40 +58,22 @@ export type Entry =
 const shown = (note: NoteMeta) => note.kind !== "journal" && note.kind !== "chat" && note.kind !== "template";
 
 /** Every thing the list may show, one call each. */
-function each(src: Sources, visit: (entry: Entry) => void): void {
+function each(src: Omit<Sources, "openedAt">, visit: (entry: Entry) => void): void {
   for (const of of openable(src.notes)) if (shown(of)) visit({ kind: "note", of, path: of.path, modified: of.modified, project: of.project, title: of.title });
   for (const of of src.boards) visit({ kind: "board", of, path: of.path, modified: of.modified, project: of.project, title: of.title });
   for (const of of src.decks) visit({ kind: "deck", of, path: of.path, modified: of.modified, project: of.project, title: of.title });
   for (const of of src.diagrams) visit({ kind: "diagram", of, path: of.path, modified: of.modified, project: of.project, title: of.title });
 }
 
-/** The thing at `path`, if the vault has it and the list may show it. */
-function find(src: Sources, path: string): Entry | null {
-  if (path.endsWith(".canvas")) {
-    const of = src.boards.find((b) => b.path === path);
-    return of ? { kind: "board", of, path, modified: of.modified, project: of.project, title: of.title } : null;
-  }
-  if (path.endsWith(".deck")) {
-    const of = src.decks.find((d) => d.path === path);
-    return of ? { kind: "deck", of, path, modified: of.modified, project: of.project, title: of.title } : null;
-  }
-  if (path.endsWith(".drawio")) {
-    const of = src.diagrams.find((d) => d.path === path);
-    return of ? { kind: "diagram", of, path, modified: of.modified, project: of.project, title: of.title } : null;
-  }
-  const of = noteAt(src.notes, path);
-  return of && shown(of) ? { kind: "note", of, path, modified: of.modified, project: of.project, title: of.title } : null;
-}
-
-/** What kind of thing an entry is, for the chips. Anything tagged `capture` is a capture. */
+/** What kind of thing an entry is, for the filter. Anything tagged `capture` is a capture. */
 export function typeOf(entry: Entry): ItemType {
   if (entry.kind !== "note") return entry.kind;
   if (carries(entry.of, CAPTURES_TAG)) return "capture";
   return entry.of.kind === "card" || entry.of.kind === "highlight" ? "card" : "page";
 }
 
-/** How many of each kind there are: a chip for a kind that has none is left out. */
-export function countTypes(src: Sources): Record<ItemType, number> {
+/** How many of each kind there are: a kind that has none is not offered. */
+export function countTypes(src: Omit<Sources, "openedAt">): Record<ItemType, number> {
   const counts: Record<ItemType, number> = { page: 0, card: 0, board: 0, deck: 0, diagram: 0, capture: 0 };
   each(src, (entry) => void counts[typeOf(entry)]++);
   return counts;
@@ -140,14 +102,14 @@ function score(entry: Entry, text: string): number {
 interface Scored {
   entry: Entry;
   score: number;
+  at: number;
 }
 
 /** Whether `a` comes before `b`: the better match, then the newer, then by path so ties stay put. */
-const before = (a: Scored, b: Scored): boolean =>
-  a.score !== b.score ? a.score < b.score : a.entry.modified !== b.entry.modified ? a.entry.modified > b.entry.modified : a.entry.path < b.entry.path;
+const before = (a: Scored, b: Scored): boolean => (a.score !== b.score ? a.score < b.score : a.at !== b.at ? a.at > b.at : a.entry.path < b.entry.path);
 
-export function toItem(entry: Entry): HomeItem {
-  const base = { path: entry.path, type: typeOf(entry), project: entry.project, modified: entry.modified };
+export function toItem(entry: Entry, openedAt = 0): HomeItem {
+  const base = { path: entry.path, type: typeOf(entry), project: entry.project, at: Math.max(entry.modified, openedAt), opened: openedAt > entry.modified };
   switch (entry.kind) {
     case "note":
       return { ...base, title: titleOf(entry.of), icon: iconOf(entry.of) };
@@ -160,44 +122,41 @@ export function toItem(entry: Entry): HomeItem {
   }
 }
 
+/** What is at `paths`, in that order, as far as the vault has it and the list could show it. */
+export function leftOut(src: Omit<Sources, "openedAt">, paths: readonly string[]): HomeItem[] {
+  if (paths.length === 0) return [];
+  const found = new Map<string, HomeItem>();
+  const wanted = new Set(paths);
+  each(src, (entry) => void (wanted.has(entry.path) && found.set(entry.path, toItem(entry))));
+  return paths.flatMap((path) => found.get(path) ?? []);
+}
+
 /** The `limit` things to show for `query`, and how many match in all. */
 export function pick(src: Sources, query: Query, limit: number): Picked {
   const text = query.text.trim().toLowerCase();
+  const kinds = new Set(query.kinds);
+  const projects = new Set(query.projects);
+  const out = new Set(query.out);
   const matches = (entry: Entry): number => {
-    if (query.project !== null && (query.project === NO_PROJECT ? entry.project !== null : entry.project !== query.project)) return -1;
-    if (query.type !== "all" && typeOf(entry) !== query.type) return -1;
-    return score(entry, text);
+    if (projects.size > 0 && !projects.has(entry.project ?? NO_PROJECT)) return -1;
+    if (kinds.size > 0 && !kinds.has(typeOf(entry))) return -1;
+    if (query.tags.length > 0 && !(entry.kind === "note" && query.tags.some((tag) => carries(entry.of, tag)))) return -1;
+    if (query.mine && src.openedAt[entry.path] === undefined) return -1;
+    return out.has(entry.path) ? -1 : score(entry, text);
   };
 
-  // The latest things opened lead, as long as they match.
-  const lead: Scored[] = [];
-  for (const path of src.opened) {
-    if (lead.length >= LEAD) break;
-    const entry = find(src, path);
-    const s = entry ? matches(entry) : -1;
-    if (entry && s >= 0 && !lead.some((l) => l.entry.path === path)) lead.push({ entry, score: s });
-  }
-  const led = new Set(lead.map((l) => l.entry.path));
-
   const best: Scored[] = [];
-  let total = lead.length;
-  const room = Math.max(0, limit - lead.length);
+  let total = 0;
   each(src, (entry) => {
-    if (led.has(entry.path)) return;
     const s = matches(entry);
     if (s < 0) return;
     total++;
-    if (room === 0) return;
-    const mine = { entry, score: s };
-    if (best.length >= room && !before(mine, best[best.length - 1]!)) return;
+    const mine = { entry, score: s, at: Math.max(entry.modified, src.openedAt[entry.path] ?? 0) };
+    if (best.length >= limit && !before(mine, best[best.length - 1]!)) return;
     let at = best.length;
     while (at > 0 && before(mine, best[at - 1]!)) at--;
     best.splice(at, 0, mine);
-    if (best.length > room) best.pop();
+    if (best.length > limit) best.pop();
   });
-
-  const all = [...lead.slice(0, limit), ...best];
-  // While typing, a better match comes before an opened one (the sort keeps the rest in order).
-  if (text) all.sort((a, b) => a.score - b.score);
-  return { items: all.map((s) => toItem(s.entry)), total };
+  return { items: best.map((s) => toItem(s.entry, src.openedAt[s.entry.path])), total };
 }
