@@ -152,6 +152,8 @@ More: [GitHub sync and backup](backup.md), [Your notes on your phone](on-your-ph
 
 ## Make it yours
 
+- **Home** can be a page of your own, with your tables, databases and pictures beside its parts, and
+  an AI can design it for you: see [Make Home your own](day.md#make-home-your-own).
 - **All views**, the button at the foot of the sidebar, opens every view. Its pin keeps one in
   the sidebar. **Settings → Sidebar and Home** puts them, and the sections, in your order.
 - **Drag the edge** of anything that stands at the side to make it wider or narrower: the sidebar,

@@ -44,6 +44,15 @@ export function EmbedView({ target, heading, label }: { target: Target; heading:
       </TargetLink>
     );
   }
+  if (target.to === "view") {
+    return (
+      <TargetLink target={target} className="card-link">
+        <Icon name="layout" />
+        <span className="card-name">{label}</span>
+        <small>Live view, on your computer</small>
+      </TargetLink>
+    );
+  }
   if (target.to === "file" || target.to === "tag") {
     const kind = target.to === "tag" ? "database" : target.kind;
     return (

@@ -7,7 +7,7 @@ import { calloutKind, calloutOf } from "./callout";
 import { inline, pictureOf, plainText, wikiOf, type Reading } from "./inline";
 import { parseMarkdown, sourceOf, type Md } from "./markdown";
 import { columnsOf, togglesOf, viewsOf } from "./pairs";
-import type { Block, Footnote, Inline, Item, Page, Resolver } from "./tree";
+import { leadsTo, type Block, type Footnote, type Inline, type Item, type Page, type Resolver } from "./tree";
 import { widgetBlocks } from "./widget";
 
 /** Blocks inside blocks deeper than this are shown as they are written: no page reads that deep, and drawing it would not end well. */
@@ -166,7 +166,8 @@ function build(root: Md, src: string, ask: Resolver): Page {
       const { target, label, heading } = wikiOf(only.value ?? "", ask);
       if (only.embed && target.to === "file" && target.kind === "picture") return { type: "figure", picture: { from: "vault", path: target.path }, alt: label, caption: "", scale: 1 };
       if (only.embed && target.to !== "heading" && !(target.to === "file" && ["pdf", "other"].includes(target.kind))) return { type: "embed", target, heading, label };
-      if (!only.embed && (target.to === "note" || target.to === "choice" || target.to === "nowhere")) return { type: "page", target, label };
+      const to = leadsTo(target);
+      if (!only.embed && (to.to === "note" || to.to === "choice" || to.to === "nowhere")) return { type: "page", target: to, label };
     }
     if (own && only?.type === "link" && only.children?.length === 1 && only.children[0]!.type === "text") {
       const href = webAddress(only.url ?? "");

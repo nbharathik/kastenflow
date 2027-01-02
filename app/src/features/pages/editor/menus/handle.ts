@@ -30,11 +30,18 @@ type Shown = BlockAt & { el: HTMLElement };
 /** Where a block's first line of text may be, in order. */
 const LINES = [":scope > .kasten-toggle-main > .kasten-toggle-title", ":scope > .kasten-callout-main > .kasten-callout-label", "p, h1, h2, h3, h4, h5, h6", ".cm-line"];
 
+/** The head of something put into the page; one of Home's parts has that of its section. */
+const HEADS = ".kasten-embed-head, .kasten-home-part :is(header, .kasten-home-capture, .kasten-home-part-none)";
+
 /** What the handle lines up with: the first line of a block's text, or the head of something put into the page, which has texts of its own anywhere. */
 function firstLine(block: HTMLElement, whole: boolean): { top: number; height: number } {
   const box = block.getBoundingClientRect();
-  const head = block.querySelector(".kasten-embed-head")?.getBoundingClientRect();
-  if (head && head.height > 0 && head.top - box.top < head.height) return { top: head.top, height: head.height };
+  for (const el of block.querySelectorAll(HEADS)) {
+    const head = el.getBoundingClientRect();
+    if (head.height === 0) continue;
+    if (head.top - box.top < head.height) return { top: head.top, height: head.height };
+    break;
+  }
   if (whole) return { top: box.top, height: 26 };
   let line: HTMLElement | null = null;
   if (block.matches("p, h1, h2, h3, h4, h5, h6")) line = block;

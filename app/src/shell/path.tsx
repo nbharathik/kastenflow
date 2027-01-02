@@ -12,6 +12,7 @@ import { isDiagramPath, projectOfPath, titleOfPath } from "../features/diagrams/
 import { deckTitle, useDecks } from "../features/slides/store";
 import { useSourceTitle } from "../features/sources/store";
 import { isDraft } from "../features/workspace/drafts";
+import { isHomePath } from "../features/workspace/home-page";
 import { iconOf, titleOf } from "../features/workspace/names";
 import { projectOfView } from "../features/workspace/project-place";
 import { howFrom, useWorkspace } from "../features/workspace/store";
@@ -59,17 +60,18 @@ function viewCrumb(view: ViewId): PaneCrumb {
   };
 }
 
-/** A note as a part of the path: opened as anywhere, by the keys held and by its Open menu. */
+/** A note as a part of the path: opened as anywhere, by the keys held and by its Open menu. The page that is Home stands where the view does. */
 function noteCrumb(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb {
   const label = titleOf(note);
+  const home = isHomePath(notes, note.path);
   return {
     id: note.path,
     label,
     icon: <IconOrEmoji icon={iconOf(note)} />,
-    onOpen: (event) => useWorkspace.getState().openPath(note.path, howFrom(event)),
+    onOpen: (event) => (home ? useWorkspace.getState().go({ view: "home" }, howFrom(event)) : useWorkspace.getState().openPath(note.path, howFrom(event))),
     onContextMenu: openMenuHandlers(note.path).onContextMenu,
     ahead: note.path,
-    siblings: siblings(label, () => notesBeside(notes, note), note.path),
+    siblings: home ? siblings(label, viewsBeside, "home") : siblings(label, () => notesBeside(notes, note), note.path),
   };
 }
 
@@ -90,11 +92,11 @@ function homeCrumb(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb {
   return note.kind === "page" ? { ...home, label: "Pages", icon: <IconOrEmoji icon={lineIcon("page")} /> } : home;
 }
 
-/** The way down to a page, and the page: its project and the pages above it, or the view it is found in. */
+/** The way down to a page, and the page: its project and the pages above it, or the view it is found in. Home is at the top. */
 export function pagePath(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb[] {
   const project = note.kind !== "project" && note.project ? projects(notes).find((p) => p.project === note.project) : undefined;
   const above = [...(project ? [project] : []), ...ancestors(notes, note).filter((a) => a.path !== project?.path)];
-  const way = above.length > 0 ? above.map((n) => noteCrumb(notes, n)) : [homeCrumb(notes, note)];
+  const way = above.length > 0 ? above.map((n) => noteCrumb(notes, n)) : isHomePath(notes, note.path) ? [] : [homeCrumb(notes, note)];
   return [...way, noteCrumb(notes, note)];
 }
 

@@ -235,7 +235,7 @@ To change them:
   place turns everything back into plain blocks.
 - Drag the last block out of a column and the column goes.
 
-In a narrow pane the columns stand one under the other. **Present this page** treats a set of
+Where one of the columns would get too narrow to read, they stand one under the other. **Present this page** treats a set of
 columns as one block.
 
 In the file, columns are plain comments, so the page stays readable in any other editor. See [the
@@ -411,7 +411,7 @@ this computer or the local network.
 
 The ••• menu at the top right has everything that can be done with the page. **Copy link**, **Open
 in** and **Always open in** come first, then font, text size and width, then **Duplicate**, **Move to…**, **Merge into…**,
-**Save as template** and **Lock for agents**. **View** has ways to look at the page, among them its
+**Save as template**, **Use as Home** ([Make Home your own](day.md#make-home-your-own)) and **Lock for agents**. **View** has ways to look at the page, among them its
 **Markdown file**. **Present & export** has **Copy as Markdown**, **Print or save as PDF** and
 **Export…**, which makes a PDF, a Word file, a web page or a Markdown file of the page ([What each export
 keeps](exports.md)). Every action is also in the command palette.

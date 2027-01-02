@@ -165,8 +165,10 @@ export interface LinkProvider {
   viewOf?(tag: string, view: TagViewKind): Promise<string | null>;
   /** Draws a view of picked pages (a list of links in the page, as `api` has it) into `host`, live, and returns how to take it away. */
   mountPagesView?(host: HTMLElement, api: PagesViewApi): () => void;
-  /** The views of the project this page is in; none for a page in no project. */
+  /** The views of the project this page is in, and on the page that is Home the parts of Home; none for any other page. */
   projectViews?(): ProjectViewLink[];
+  /** Whether that link shows a part of Home, which has its name in it, and not a view of a project. */
+  isHomePart?(project: string, name: string): boolean;
   /** Draws the view called `name` into `host`, live, of the project that the link target `project` means ("" for the page's own); returns how to take it away. */
   mountProjectView?(host: HTMLElement, project: string, name: string): () => void;
   /** Opens that view in its project. */
@@ -228,7 +230,7 @@ export interface PagesViewApi {
   fresh: boolean;
 }
 
-/** A view of a project a page can show (`![[Trip#view:Board]]`), as the slash menu offers it. */
+/** A view of a project a page can show (`![[Trip#view:Board]]`), or a part of Home, as the slash menu offers it. */
 export interface ProjectViewLink {
   /** The inside of the link to it from this page. */
   value: string;
@@ -236,6 +238,8 @@ export interface ProjectViewLink {
   icon: string;
   description: string;
   keywords: string[];
+  /** A part of Home, on the page that is Home. */
+  home?: boolean;
 }
 
 /** What a widget opens with: its settings, the box to change it by asking, or its lines as text. */

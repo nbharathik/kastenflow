@@ -53,6 +53,11 @@ const order = (menu: HTMLElement) => within(menu).getAllByRole("listitem").map((
 afterEach(cleanup);
 
 describe("Customize", () => {
+  it("has other ways to change the dashboard before the list of its sections", () => {
+    render(<Customize label="Home" defs={DEFS} sections={USUAL} defaults={USUAL} onChange={() => {}} lead={<button>Edit as a page</button>} />);
+    expect(within(open()).getAllByRole("button")[0]!.textContent).toBe("Edit as a page");
+  });
+
   it("lists the shown sections first, in their order, then the ones left off", () => {
     render(<Host start={["c", "a"]} />);
     expect(order(open())).toEqual(["Gamma", "Alpha", "Beta", "Delta"]);

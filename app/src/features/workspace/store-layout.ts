@@ -8,6 +8,7 @@ import { stopLooking } from "../history/look-state";
 import { usePeek } from "../peek/store";
 import { keepPane, keepYesterday } from "./earlier";
 import { settleStats } from "./note-stats";
+import { atHome, isHomePlace, withOwnHome } from "./home-page";
 import { openKind, opensBesideStack } from "./open-kind";
 import { followLeft, startAnew } from "./page/left-at";
 import { followTyped } from "./page/typed-spots";
@@ -140,7 +141,11 @@ type Get = () => LayoutState & { notes: readonly NoteMeta[]; recentVisit(place: 
 
 /** The layout actions, for the workspace store. */
 export function layoutSlice(set: Set, get: Get) {
-  const apply = (next: Layout) => {
+  /** `place`, or the person's own page where it says Home and there is one. */
+  const at = (place: Place) => atHome(get().notes, place);
+  const apply = (layout: Layout) => {
+    // A tab that has nothing left to show goes Home.
+    const next = withOwnHome(layout, get().notes);
     // Going to another place, tab or pane: what a save just counted reaches the lists now, not up to 2 s after.
     settleStats();
     keepYesterday(get().layout, get().notes);
@@ -181,18 +186,21 @@ export function layoutSlice(set: Set, get: Get) {
       goForward(steps?: number) {
         step(tabs.goForward, steps);
       },
-      openTab(place: Place) {
+      openTab(asked: Place) {
+        const place = at(asked);
         opened(tabs.openTab(get().layout, place), place);
       },
       openTabs(places: readonly Place[], pinned: readonly Place[] = []) {
-        apply(tabs.openTabs(get().layout, places, pinned));
+        apply(tabs.openTabs(get().layout, places.map(at), pinned.map(at)));
       },
       closeRight(paneId: string, tabId: string) {
         apply(tabs.closeRight(get().layout, paneId, tabId));
       },
       closeTab(paneId?: string, tabId?: string) {
-        const { layout } = get();
+        const { layout, notes } = get();
         const pane = paneId ? (layout.panes.find((p) => p.id === paneId) ?? tabs.focusedPane(layout)) : tabs.focusedPane(layout);
+        // The only tab, at the person's own Home: it would only come back as Home.
+        if (layout.panes.length === 1 && pane.tabs.length === 1 && isHomePlace(notes, pane.tabs[0]!.place)) return;
         apply(tabs.closeTab(layout, pane.id, tabId ?? pane.active));
       },
       reopenTab() {
@@ -208,10 +216,11 @@ export function layoutSlice(set: Set, get: Get) {
         apply(tabs.resizePanes(get().layout, sizes));
       },
       splitRight(place?: Place) {
-        const target = place ?? get().place;
+        const target = at(place ?? get().place);
         opened(tabs.split(get().layout, target), target);
       },
-      openRight(place: Place) {
+      openRight(asked: Place) {
+        const place = at(asked);
         opened(tabs.openRight(get().layout, place, usePrefs.getState().rightReplaces), place);
       },
       closePane(paneId: string) {

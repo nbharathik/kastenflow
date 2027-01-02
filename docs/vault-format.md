@@ -168,6 +168,7 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | `locked` | `true` keeps agents from editing the note. Only a person sets or clears it. |
 | `hidden_from_ai` | `true` hides the page and its sub-pages from every AI; on a project's `_project.md`, everything in the project. `false` shows one page inside something hidden. The nearest choice wins: the page's own, then the pages it is inside, then the folders, from the innermost out. A value that is not plainly a no hides. Only a person sets or clears it. |
 | `props.home`, `props.page_template` | On a project's `_project.md`: the sections its home shows, in order, and the template its new pages start from. |
+| `props.home: true` | On a page (`type: page`): it is the app's Home, and opens wherever the app goes Home. When several pages say so, it is the one made first. A copy of the page and a template made from it are written without the line. |
 
 Any other key, and any Markdown KastenFlow does not draw itself, is kept byte for byte on every save.
 
@@ -188,6 +189,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed, and the name of a saved view is rewritten when the view is renamed in the app; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
+| `![[#view:Today]]` | A part of Home, live, on a line of its own, by the name it has in the app: `Today`, `To-dos`, `Recent`, `Projects` and the others. In a page of a project, a view of the project with that name comes first |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
 | `<!-- view gallery -->`, a list of `[[links]]`, `<!-- /view -->` | Pages you picked, shown as a view. See [Views of pages](#views-of-pages) below |
 | `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |

@@ -4,6 +4,7 @@
 
 import { useStoreWithEqualityFn } from "zustand/traditional";
 
+import { saysHome } from "../features/workspace/home-page";
 import { useWorkspace } from "../features/workspace/store";
 import type { NoteMeta } from "../lib/vault/types";
 
@@ -15,10 +16,11 @@ const sameList = <T>(a: readonly T[] | undefined, b: readonly T[] | undefined) =
   return x.length === y.length && x.every((v, i) => v === y[i]);
 };
 
-/** Whether two metas look the same in the sidebar: its rows, order and tag counts. */
+/** Whether two metas look the same in the sidebar: its rows, order and tag counts. The page that is Home has no row among the pages. */
 export function sameDrawn(a: NoteMeta, b: NoteMeta): boolean {
   if (a === b) return true;
   for (const key of FIELDS) if (a[key] !== b[key]) return false;
+  if (saysHome(a) !== saysHome(b)) return false;
   return sameList(a.childrenOrder, b.childrenOrder) && sameList(a.tags, b.tags);
 }
 

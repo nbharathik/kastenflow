@@ -13,7 +13,16 @@
     height: 32px;
     padding: 0;
     border-bottom: 0;
+
+    &[hidden] {
+      display: none;
+    }
   }
+}
+
+/* The parts of Home stand as far apart as they do there: the line that follows each counts to it. */
+.kasten-page-editor .kasten-project-embed.is-part {
+  margin: 3px 0 0;
 }
 
 /* Its icon stands under the first letter of the text around it. */

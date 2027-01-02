@@ -12,6 +12,7 @@ import { closeAiPanel, openAiPanel, panelKey } from "../features/chat/panels/sta
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
 import { hiddenItem } from "../features/hidden-from-ai/switch";
+import { designRow, homeRow } from "../features/home/own-home-menu";
 import { askToExportPage } from "../features/projects/export/request";
 import { hasSkillTag, toggleSkill } from "../features/skills/page";
 import { movePageToTrash } from "../features/projects/trash/request";
@@ -86,6 +87,9 @@ export const PALETTE_IDS: Record<string, string> = {
   "Move to…": "move",
   "Merge into…": "merge-page",
   "Save as template": "save-template",
+  "Use as Home": "home-page",
+  "Back to the usual Home": "home-page",
+  "Ask AI to design Home": "home-design",
   "Lock for agents": "lock-page",
   "Unlock for agents": "lock-page",
   "Hide from AI": "hide-from-ai",
@@ -257,6 +261,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
           { label: "Save as template", icon: icon("template"), onSelect: () => void saveAsTemplate(note.path, titleOf(note)).then((name) => name && shell.openGallery({ select: name })) },
         ]
       : []),
+    ...homeRow(note),
     { label: note.locked ? "Unlock for agents" : "Lock for agents", icon: icon("agent"), onSelect: () => void setLocked(note, !note.locked) },
     hiddenItem(note.path, titleOf(note)),
   ];
@@ -291,6 +296,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     { label: "Present & export", icon: icon("present"), submenu: present },
     ...(note.kind === "project" ? [wholeProjectItem(note)] : []),
     "divider",
+    ...designRow(note),
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
     // A chat of this page's own, for who works on several pages at once.
     { label: "AI panel beside this page", icon: icon("panel"), checked: aiOpen, onSelect: () => void (aiOpen ? closeAiPanel(panelKey(note)) : openAiPanel(note)) },

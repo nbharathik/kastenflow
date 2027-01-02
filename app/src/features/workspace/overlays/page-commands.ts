@@ -13,6 +13,7 @@ import { readAloud } from "../../aloud/registry";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { hiddenItem } from "../../hidden-from-ai/switch";
+import { switchHome } from "../../home/own-home-menu";
 import { homeItem, templateItems } from "../../projects/home-menu";
 import { currentProject } from "../../projects/overview/open";
 import { organiseWithAi, projectInFront, tidyProject } from "../../organise/menu";
@@ -115,6 +116,18 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note && movable(note)) toggleSkill(note);
+    },
+  },
+  {
+    id: "home-page",
+    label: "Use this page as Home, or go back to the usual Home",
+    words: "start page own dashboard customize",
+    needs: "page",
+    when: () => openNote()?.kind === "page",
+    why: "Home can be any page, but not a project's page, a card or a day",
+    run: () => {
+      const note = openNote();
+      if (note) switchHome(note);
     },
   },
   {

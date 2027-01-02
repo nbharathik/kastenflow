@@ -91,6 +91,11 @@ describe("the rows of the sidebar's tree", () => {
     expect(drawn({ sections: ["Recent"], recent, isOpen: () => true })).toEqual([["Recent", "Loose", "Alpha"]]);
   });
 
+  it("names the page that is Home neither among the pages nor under Recent", () => {
+    const notes = NOTES.map((n) => (n.path === "library/Loose.md" ? { ...n, props: { home: true } } : n));
+    expect(drawn({ notes, sections: ["Pages", "Recent"], recent: ["library/Loose.md", ALPHA.path] })).toEqual([["Pages", "Inside"], ["Recent", "Alpha"]]);
+  });
+
   it("leaves only the sections with something that matches what is typed", () => {
     expect(drawn({ match: matchTree(NOTES, "inside", []) })).toEqual([["Pages", "Loose", "  Inside"]]);
   });

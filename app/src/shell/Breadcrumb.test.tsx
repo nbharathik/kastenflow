@@ -80,6 +80,18 @@ describe("the breadcrumb", () => {
     expect(first({ ...loose, path: "Areas/Health/run.md", kind: "page", project: null, parent: null })).toBe("Areas/Health");
   });
 
+  it("is Home itself for the page that is Home, and begins with it for a page under it", () => {
+    const own = note("library/home.md", "My Home", { project: null, props: { home: true } });
+    const under = note("library/sub.md", "Under it", { project: null, parent: "My Home" });
+    const notes = [own, under];
+    expect(pagePath(notes, own).map((part) => part.label)).toEqual(["My Home"]);
+    const path = pagePath(notes, under);
+    expect(path.map((part) => part.label)).toEqual(["My Home", "Under it"]);
+    useWorkspace.setState({ notes, ...derive(initialLayout({ view: "page", path: under.path })), stack: [], stackOpen: false, recent: [], toasts: [] });
+    path[0]!.onOpen!({} as never);
+    expect(state().place).toEqual({ view: "page", path: own.path });
+  });
+
   it("leaves the middle of a long chain out, and lists it behind the dots", () => {
     // Each part is 120 wide, in a row of 584 with the page's buttons at its end: the middle gives way.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 120, left: 0, right: 120, top: 0, bottom: 28 } as DOMRect);

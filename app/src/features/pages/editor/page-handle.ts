@@ -16,7 +16,7 @@ import { commentMarksOf, type CommentMarks } from "../comments/comment-marks";
 import type { Clip } from "../page/title-paste";
 import { findMatches, goToWords, reveal, setQuery } from "./find/find";
 import { matchNear } from "./find/near";
-import { focusAt, focusEnd } from "./menus/focus";
+import { focusAt, focusEnd, focusStart } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
 import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
 import { pasteAtStart } from "./paste-start";
@@ -27,8 +27,9 @@ import { moveSection } from "./sections/reorder";
 import { talkEditorOf, type TalkEditor } from "./talk/api";
 
 export interface PageEditorHandle {
-  /** Puts the caret at the start of the page, as Enter in the title does. */
-  focusStart(): void;
+  /** Puts the caret at the start of the page; to `write` there, as after Enter in the title, always on a line of text: one is
+   * added above an embed, a picture and the like, and left out of the file until something is typed in it. */
+  focusStart(write?: boolean): void;
   /** Puts the caret in an empty paragraph at the end, as a click below the
    * last block does: one is added when the page ends in something else, and
    * left out of the file until something is typed in it. */
@@ -173,10 +174,7 @@ export function handleFor(view: EditorView, { ctx, openFind, ...ways }: PageWays
     });
   };
   return {
-    focusStart: () => {
-      view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)).scrollIntoView());
-      view.focus();
-    },
+    focusStart: (write) => focusStart(view, write),
     focusEnd: () => focusEnd(view),
     focusAt: (x, y) => focusAt(view, x, y),
     pasteAtStart: (clip) => pasteAtStart(view, clip),

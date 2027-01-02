@@ -73,7 +73,9 @@
   outline: none;
 }
 
-/* Narrow panes: one column under the other, the sooner the more there are. */
+/* Narrow panes: one column under the other, the sooner the narrower the
+   narrowest is. `data-room` says from how many pixels on they stand side by
+   side (roomFor in drag.ts). */
 @container (max-width: 459px) {
   .kasten-page-editor .kasten-columns-body {
     grid-template-columns: 1fr;
@@ -86,23 +88,23 @@
 }
 
 @container (max-width: 559px) {
-  .kasten-page-editor .kasten-columns[data-count="3"] .kasten-columns-body {
+  .kasten-page-editor .kasten-columns:not([data-room="460"]) .kasten-columns-body {
     grid-template-columns: 1fr;
     row-gap: 4px;
   }
 
-  .kasten-page-editor .kasten-columns[data-count="3"] .kasten-columns-gutters {
+  .kasten-page-editor .kasten-columns:not([data-room="460"]) .kasten-columns-gutters {
     display: none;
   }
 }
 
 @container (max-width: 639px) {
-  .kasten-page-editor .kasten-columns[data-count="many"] .kasten-columns-body {
+  .kasten-page-editor .kasten-columns[data-room="640"] .kasten-columns-body {
     grid-template-columns: 1fr;
     row-gap: 4px;
   }
 
-  .kasten-page-editor .kasten-columns[data-count="many"] .kasten-columns-gutters {
+  .kasten-page-editor .kasten-columns[data-room="640"] .kasten-columns-gutters {
     display: none;
   }
 }

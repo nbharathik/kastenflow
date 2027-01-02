@@ -3,7 +3,8 @@
 // and to the other controls of a row. Enter opens, Space opens beside, C and /
 // go to the line. A part is one stop for Tab: on the way in, where the keys
 // were last. What can be stood on carries `data-rove`; a group that reads
-// across, `data-rove-across`.
+// across, `data-rove-across`. Parts that stand in a page (HomePart.tsx) have
+// the same keys once the focus is in one, and go on from one to the next.
 
 import { useEffect, useLayoutEffect, type RefObject } from "react";
 
@@ -71,10 +72,13 @@ export function oneTabStop(root: HTMLElement): void {
   }
 }
 
-const line = (root: HTMLElement) => root.querySelector<HTMLElement>("[data-capture-box]");
+/** The parts that belong together: Home, or those of the page the part at `el` stands in, in order. */
+export const partsAround = (el: HTMLElement): HTMLElement[] => (el.matches(".kasten-home-part") ? [...(el.closest(".ProseMirror") ?? el.parentElement ?? el).querySelectorAll<HTMLElement>(".kasten-home-part")] : [el]);
 
-/** Home's keys, for as long as it is drawn. */
-export function useHomeKeys(root: RefObject<HTMLElement | null>): void {
+const line = (root: HTMLElement) => partsAround(root).map((part) => part.querySelector<HTMLElement>("[data-capture-box]")).find(Boolean) ?? null;
+
+/** Home's keys, for as long as it is drawn. `inPage`: `root` is a part in a page, whose own keys are the page's while the focus is outside the part. */
+export function useHomeKeys(root: RefObject<HTMLElement | null>, inPage = false): void {
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -103,7 +107,7 @@ export function useHomeKeys(root: RefObject<HTMLElement | null>): void {
       const inside = target !== null && el.contains(target);
       // The window, or the part of it Home stands in: G then H puts the focus on that.
       const nowhere = target === null || (!inside && target.contains(el));
-      if ((!inside && !nowhere) || !inFocusedPane(el) || modalOpen()) return;
+      if ((!inside && (inPage || !nowhere)) || !inFocusedPane(el) || modalOpen()) return;
       if (inside && target.closest('[role="dialog"], [role="menu"], [role="listbox"]')) return;
       const go = (to: HTMLElement | null) => {
         event.preventDefault();
@@ -125,7 +129,7 @@ export function useHomeKeys(root: RefObject<HTMLElement | null>): void {
       }
       const here = own ?? field ?? target.closest<HTMLElement>("[data-rove]") ?? target.closest<HTMLElement>("[data-rove-row]")?.querySelector<HTMLElement>("[data-rove]") ?? null;
       if (up || down) {
-        const all = stops(el);
+        const all = partsAround(el).flatMap(stops);
         const to = here ? nextStop(all, here, down) : (all[0] ?? null);
         return go(to ?? (up ? line(el) : here));
       }
@@ -145,5 +149,5 @@ export function useHomeKeys(root: RefObject<HTMLElement | null>): void {
     // Before a list of its own has taken the key.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [root]);
+  }, [root, inPage]);
 }

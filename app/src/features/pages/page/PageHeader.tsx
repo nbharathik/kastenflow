@@ -21,8 +21,8 @@ export interface PageHeaderProps {
   meta: PageMeta;
   /** Sets a frontmatter field; `null` removes it. */
   onChange: (key: MetaKey, value: string | null) => void;
-  /** Enter in the title moves into the page, as in Notion. */
-  onEnterBody: () => void;
+  /** Enter in the title goes on in the page, on a line to `write` in; Down goes to what it begins with. */
+  onEnterBody: (write: boolean) => void;
   /** The title field lost focus or took Enter: time to commit a new title. */
   onTitleDone?: () => void;
   /** Takes a text pasted into the title that is more than a title (`whole`: nothing else would be in the field).
@@ -207,7 +207,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
 interface TitleFieldProps {
   value: string;
   onChange: (value: string) => void;
-  onEnter: () => void;
+  onEnter: (write: boolean) => void;
   onDone?: () => void;
   onPaste?: (clip: Clip, whole: boolean) => boolean;
   readOnly?: boolean;
@@ -309,7 +309,7 @@ function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoF
         if (event.key === "Enter" || (event.key === "ArrowDown" && atEnd)) {
           event.preventDefault();
           onDone?.();
-          onEnter();
+          onEnter(event.key === "Enter");
         }
       }}
     />

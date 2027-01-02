@@ -2,6 +2,7 @@
 // without moving.
 
 import type { NoteMeta } from "../../lib/vault/types";
+import { homePage } from "./home-page";
 import { replaced, replacedIn, withNote } from "./tree-parts";
 import { inOtherFolder, type TreeIndex } from "./tree-types";
 
@@ -20,7 +21,7 @@ const sameOrder = (a: readonly string[] = [], b: readonly string[] = []) => a.le
  * save while typing changes one note; this keeps that under a millisecond
  * where a rebuild sorts every list again. */
 export function patch(prev: TreeIndex, before: readonly NoteMeta[], notes: readonly NoteMeta[]): TreeIndex | null {
-  if (before.length !== notes.length) return null;
+  if (before.length !== notes.length || homePage(before)?.path !== homePage(notes)?.path) return null;
   const changed: [NoteMeta, NoteMeta][] = [];
   for (let i = 0; i < notes.length; i++) {
     if (before[i] === notes[i]) continue;

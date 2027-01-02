@@ -38,6 +38,11 @@ describe("what the recent list picks", () => {
     expect(paths(sources({ notes }))).toEqual(["library/b.md", "library/c.md", "library/d.md", "library/a.md"]);
   });
 
+  it("leaves out the page that is Home, which it stands on", () => {
+    const notes = [note("library/home.md", { modified: 90, props: { home: true } }), note("library/a.md", { modified: 10 })];
+    expect(paths(sources({ notes }))).toEqual(["library/a.md"]);
+  });
+
   it("mixes pages, whiteboards, decks and diagrams by when they changed", () => {
     const src = sources({
       notes: [note("library/page.md", { modified: 10 })],

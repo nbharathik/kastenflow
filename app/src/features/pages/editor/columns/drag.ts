@@ -4,6 +4,13 @@
 
 import { MIN_SHARE } from "./serialize";
 
+/** The columns' gap in pixels, as columns.css sets it. */
+export const GAP = 32;
+/** What a column should have for its words, in pixels: with less the columns stand one under the other. */
+const FOR_WORDS = 150;
+/** From how many pixels on columns stand side by side, as columns.css has it. The last is less than a page of the usual width has, so that there every width a person gives them holds. */
+const ROOMS = [460, 560, 640] as const;
+
 const sum = (parts: readonly number[]) => parts.reduce((a, b) => a + b, 0);
 
 /** The widths as whole percentages adding up to 100. */
@@ -14,18 +21,32 @@ export function asPercent(parts: readonly number[]): number[] {
   return pct;
 }
 
+/** The room these columns need to stand side by side: more, the narrower the narrowest of them is. */
+export function roomFor(parts: readonly number[]): number {
+  const share = Math.min(...parts) / sum(parts);
+  return ROOMS.find((room) => (room - GAP * (parts.length - 1)) * share >= FOR_WORDS) ?? ROOMS.at(-1)!;
+}
+
+/** The least share in percent that one of `count` columns can be given in `width` pixels: one that leaves them side by side there. */
+export function leastShare(width: number, count: number): number {
+  const room = ROOMS.filter((from) => from <= width).at(-1);
+  if (room === undefined || room === ROOMS.at(-1)) return MIN_SHARE;
+  return Math.min(Math.ceil((FOR_WORDS / (room - GAP * (count - 1))) * 100), Math.floor(100 / count));
+}
+
 /**
  * The widths after the gutter after column `cut` (0 is the first) moves by
  * `delta` percent of the whole: the column before grows and the one after
- * shrinks by as much, and neither goes under MIN_SHARE. Whole percentages.
+ * shrinks by as much, and neither goes under `least`. Whole percentages.
  */
-export function ratioAfterDrag(parts: readonly number[], cut: number, delta: number): number[] {
+export function ratioAfterDrag(parts: readonly number[], cut: number, delta: number, least = MIN_SHARE): number[] {
   const total = sum(parts);
   const pct = parts.map((p) => (p / total) * 100);
   const before = pct[cut];
   const after = pct[cut + 1];
   if (before === undefined || after === undefined) return asPercent(parts);
-  const moved = Math.min(Math.max(delta, MIN_SHARE - before), after - MIN_SHARE);
+  // One that is narrower already can only grow.
+  const moved = Math.min(Math.max(delta, Math.min(least - before, 0)), Math.max(after - least, 0));
   const next = [...pct];
   next[cut] = Math.round(before + moved);
   next[cut + 1] = after - moved;
@@ -42,6 +63,8 @@ export interface GutterDrag {
   cut: number;
   /** The width the percentages are shares of, in pixels (the columns' room without their gaps). */
   room: number;
+  /** No column gets less than this, in percent. */
+  least: number;
   /** The widths as the pointer has them now (live, not yet written). */
   onMove(parts: number[]): void;
   /** Let go: write these widths. */
@@ -57,7 +80,7 @@ export function dragGutter(event: PointerEvent, gutter: HTMLElement, drag: Gutte
   let latest = [...drag.start];
   let done = false;
 
-  const partsAt = (x: number) => ratioAfterDrag(drag.start, drag.cut, ((x - x0) / Math.max(drag.room, 1)) * 100);
+  const partsAt = (x: number) => ratioAfterDrag(drag.start, drag.cut, ((x - x0) / Math.max(drag.room, 1)) * 100, drag.least);
   const onMove = (e: PointerEvent) => {
     if (e.pointerId !== pointer) return;
     latest = partsAt(e.clientX);

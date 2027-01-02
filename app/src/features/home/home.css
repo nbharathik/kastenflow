@@ -139,7 +139,7 @@ aside.kasten-home-column {
   flex-grow: 2;
 }
 /* With nothing in it, nor anything that is on its way, a column leaves its room to the others. */
-.kasten-home-column:not(:has(> :is(:not(:empty), [style]))) {
+.kasten-home-column:not(:has(> :is(:not(:empty), [data-held]))) {
   display: none;
 }
 .kasten-home-top {
@@ -151,8 +151,8 @@ aside.kasten-home-column {
   min-width: 0;
   container-type: inline-size;
 }
-/* A section with nothing to show takes no room. */
-.kasten-home-cell:empty {
+/* A section with nothing to show takes no room; one on its way has the room of the last time. */
+.kasten-home-cell:empty:not([data-held]) {
   display: none;
 }
 
@@ -656,4 +656,63 @@ aside.kasten-home-column {
   gap: 8px;
   padding-inline: 4px;
   border-radius: var(--radius-md);
+}
+
+/* On the page that is Home: what stands under its title and at its end (OwnHomeLines.tsx). */
+.kasten-home-top.kasten-page-column:not(:empty) {
+  margin-bottom: 12px;
+}
+.kasten-page-body > .kasten-home-column {
+  margin-top: 32px;
+}
+
+/* A part that stands in a page (HomePart.tsx). What the line at the top lists opens over the parts under it. */
+.kasten-home-part.is-line {
+  position: relative;
+  z-index: 1;
+}
+/* A part without a box reads as it does on Home, whatever the page's headings are like. */
+.kasten-page-editor .ProseMirror .kasten-home-part :is(h2, h3) {
+  font-size: var(--text-13);
+}
+.kasten-home-part-none {
+  display: none;
+  min-height: 24px;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+
+  & > b {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+}
+.kasten-home-cell:empty + .kasten-home-part-none {
+  display: flex;
+}
+
+/* At the top of Customize: Home as a page of one's own, as rows like those of a menu. */
+.kasten-home-own {
+  display: grid;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--color-line);
+}
+.kasten-home-own button {
+  display: flex;
+  height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-13);
+  text-align: start;
+}
+.kasten-home-own button:hover {
+  background: var(--color-hover);
+}
+.kasten-home-own svg {
+  flex: none;
+  color: var(--color-muted);
 }

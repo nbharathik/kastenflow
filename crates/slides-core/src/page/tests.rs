@@ -234,6 +234,29 @@ fn a_day_and_a_file_read_as_words_and_not_as_they_are_written() {
     );
     assert_eq!(said("[[papers/shannon.PDF#page=3]]"), "shannon");
     assert_eq!(said("[[Plan#Risks]]"), "Plan \u{203a} Risks");
+    assert_eq!(said("[[#Risks]]"), "Risks");
+    assert_eq!(said("![[Trip#view:Board]]"), "Trip \u{203a} Board");
+    assert_eq!(said("![[#View: Today]]"), "Today");
+    assert_eq!(said("[[#view:Today|My day]]"), "My day");
+}
+
+#[test]
+fn a_live_view_leads_to_the_page_of_its_project_and_one_of_this_page_nowhere() {
+    let found = blocks("[[Trip#view:Board]], [[#view:Today]] and [[Trip#Costs]].");
+    let Block::Paragraph { runs } = &found[0] else {
+        panic!("words")
+    };
+    let links: Vec<(&str, &str)> = runs
+        .iter()
+        .filter_map(|r| Some((r.t.as_str(), r.link.as_deref()?)))
+        .collect();
+    assert_eq!(
+        links,
+        [
+            ("Trip \u{203a} Board", "page:Trip"),
+            ("Trip \u{203a} Costs", "page:Trip#Costs"),
+        ]
+    );
 }
 
 #[test]

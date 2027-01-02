@@ -4,6 +4,7 @@ Where things you think of go, what is due, and how to look back: Home, the quick
 Inbox, the journal, tasks, the calendar and reviews.
 
 - [Start at Home](#start-at-home)
+- [Make Home your own](#make-home-your-own)
 - [Catch a thought](#catch-a-thought)
 - [Write days, tags and projects in one line](#write-days-tags-and-projects-in-one-line)
 - [Catch a thought from another app](#catch-a-thought-from-another-app)
@@ -18,7 +19,8 @@ Inbox, the journal, tasks, the calendar and reviews.
 
 ## Start at Home
 
-Home has one line to write, find or ask in, and below it the way back into your work.
+Home has one line to write, find or ask in, and below it the way back into your work. It fills
+the window, in up to three columns.
 
 ![Home with the line to write in, the things to go on with, today, what needs an answer and the projects](screenshots/home.webp)
 
@@ -40,12 +42,35 @@ Home has one line to write, find or ask in, and below it the way back into your 
 - **Pinned** appears with the first thing you put there: **Show on Home** in the menu of a page,
   a whiteboard or a deck. `Alt+↑` and `Alt+↓` change the order.
 
+- **Recent** has what you opened or changed last, newest first. Its filter keeps the kinds,
+  projects and tags you pick, several at once, a title, or **Only what I opened**. **Leave out of
+  Recent**, in a row's right-click menu, hides a page there; **Left out** in the filter brings it
+  back. **Show more** adds rows, and **All notes** has every page.
+
 The arrow keys go through all of it, `Space` opens something beside Home, and `C` goes back to
 the line.
 
-**Customize home**, beside **New**, turns parts on and off and puts them in order. The week (with
-what you worked on each day), recent pages, the journal, whiteboards and decks are there to add. **Reset to the usual layout** brings
-the first set back.
+## Make Home your own
+
+**Customize home**, beside **New**, turns parts on and off, puts them in order and moves them from
+the wide column to the narrow one. To-dos, the week (with what you worked on each day), the journal,
+whiteboards and decks are there to add. **Reset to the usual layout** brings the first set back.
+
+For more than that, make Home a page:
+
+- **Edit Home as a page**, the first row of **Customize home**, puts the parts you have into a page
+  called *Home*. From then on the app opens that page wherever it goes Home.
+- **Change it like any page.** Type `/` for the parts of Home and for everything else a page can
+  hold: tables, databases, galleries, columns, pictures, smart blocks. Drag a part by its handle to
+  move it, or remove it.
+- **Ask AI to design Home** opens the chat with what the AI has to know filled in. Say how your Home
+  should look, or leave it to the AI, and press `Enter`. Nothing is sent before that, and what it
+  changes can be taken back like every change in the [chat](chat.md#what-happens-to-your-notes).
+- **Use as Home**, in the ••• menu of any page, puts that page in the place of Home.
+- **Back to the usual Home**, in the same menu of the page that is Home, goes back. The page stays
+  where it is, with all that is in it.
+
+All of these are in `Ctrl+K` too, and each has an **Undo**.
 
 ## Catch a thought
 

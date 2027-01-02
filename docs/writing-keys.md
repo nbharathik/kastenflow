@@ -36,12 +36,13 @@ text), and only then joins it to the block above.
 | **Ctrl+Shift+M** in a talk | Says the block instead of showing it on the slide, or shows it again |
 | **Ctrl+Alt+M** | Writes a comment on the selected words, or on the block the cursor is in |
 | **F8**, **Shift+F8** | Go to the next or the previous open comment |
-| **Up** on the first line | Goes to the page's title; **Down** or **Enter** there comes back |
+| **Up** on the first line | Goes to the page's title; **Down** there comes back, and **Enter** gives a new line to write on |
 | **Ctrl+Z**, **Ctrl+Shift+Z** | Take back one thing you did, and do it again |
 
 The arrows pass a picture, a line, an embed or a formula by picking it; the next press goes
-on into the text after it. Letters never take its place. They never go into a toggle that
-is folded.
+on into the text after it. Letters never take its place: what you type beside a board, a
+database or another embed goes on a line of its own, and **Backspace** there picks the embed
+before it removes anything. The arrows never go into a toggle that is folded.
 
 Home, End, Page Up and Page Down do what they do everywhere else.
 

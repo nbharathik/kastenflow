@@ -8,7 +8,7 @@ import type { PeekMode } from "./prefs";
 import { isStandaloneView } from "./open-kind";
 import type { Opens } from "./opens";
 import type { OpenHow } from "./store-layout";
-import { focusedPane, opensOwnTab, samePlace, type Layout, type Place } from "./tabs";
+import { focusedPane, HOME, opensOwnTab, samePlace, type Layout, type Place } from "./tabs";
 
 /** The way a place opens in the end: one of the ways the layout has, or a
  * peek, in the side or center (null: the mode the open peek has). */
@@ -30,6 +30,8 @@ export interface Situation {
   chosen?: Opens | null;
   /** It is a project's own page, which opens in full. */
   project?: boolean;
+  /** Where Home is, when it is a page of the person's own: it opens, and is left again, as a view is. */
+  home?: Place | undefined;
 }
 
 /** A deck, a diagram and a plugin's view have no peek: they open as a full tab. */
@@ -68,8 +70,9 @@ export function wayToOpen(asked: OpenHow, place: Place, now: Situation): Way {
   // "Full page" chosen gets its own tab as a plain click does. A place
   // already open in a tab is gone back to there.
   if (how === "here" && now.newTabs) {
-    const open = focusedPane(now.layout).tabs.some((t) => samePlace(t.place, place));
-    if (open || opensOwnTab(now.current, place)) how = "tab";
+    const at = place.view === "home" ? (now.home ?? place) : place;
+    const open = focusedPane(now.layout).tabs.some((t) => samePlace(t.place, at));
+    if (open || opensOwnTab(now.home && samePlace(now.current, now.home) ? HOME : now.current, place)) how = "tab";
   }
   return { how: how as Exclude<OpenHow, "full" | "peek" | "peek-side" | "peek-center"> };
 }

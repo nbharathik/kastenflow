@@ -90,6 +90,11 @@ describe("chooseFor", () => {
 });
 
 describe("comesBack", () => {
+  it("never takes Home", () => {
+    const notes = [page("home", { props: { home: true } }), page("a")];
+    expect(notes.filter((n) => comesBack(notes, n)).map((n) => n.title)).toEqual(["a"]);
+  });
+
   it("never takes templates, chats, projects, blank pages, finished tasks or an archived project's pages", () => {
     const archived = page("_project", { path: "projects/old/_project.md", kind: "project", project: "old", props: { archived: true } });
     const live = page("_project", { path: "projects/new/_project.md", kind: "project", project: "new" });

@@ -54,6 +54,7 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     createDatabase: (name, view) => current()?.createDatabase?.(name, view) ?? Promise.resolve(null),
     madeColumns: () => current()?.madeColumns?.(),
     projectViews: () => current()?.projectViews?.() ?? [],
+    isHomePart: (project, name) => current()?.isHomePart?.(project, name) ?? false,
     mountProjectView: (host, project, name) => current()?.mountProjectView?.(host, project, name) ?? (() => {}),
     openProjectView: (project, name, how) => current()?.openProjectView?.(project, name, how),
     viewOf: (tag, view) => current()?.viewOf?.(tag, view) ?? Promise.resolve(null),

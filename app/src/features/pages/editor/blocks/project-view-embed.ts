@@ -1,7 +1,8 @@
 // A view of a project shown inside a page: `![[Trip#view:Board]]` on a line of
 // its own is the Board of Trip, `![[#view:Board]]` that of the project this
-// page is in. The window draws the view live (LinkProvider.mountProjectView): what is
-// changed in it is the project's own. The Markdown stays the link.
+// page is in. `![[#view:Today]]` is a part of Home. The window draws it live
+// (LinkProvider.mountProjectView): what is changed in it is the project's own,
+// or Home's. The Markdown stays the link.
 
 import type { Ctx } from "@milkdown/kit/ctx";
 
@@ -23,7 +24,7 @@ export class ProjectViewEmbed {
   private shown = { project: "", name: "" };
 
   constructor(
-    dom: HTMLElement,
+    private readonly dom: HTMLElement,
     private readonly ctx: Ctx,
   ) {
     dom.replaceChildren(this.name.dom, this.body);
@@ -40,13 +41,17 @@ export class ProjectViewEmbed {
     const links = linksOf(this.ctx);
     this.shown = { project: target.title, name };
     // The view's name says it on a page of the project itself; elsewhere the project's name stands before it.
-    const own = links.projectViews?.()[0]?.value;
+    const own = links.projectViews?.().find((view) => !view.home)?.value;
     const here = !target.title || (own !== undefined && parseWikiTarget(own).title.toLowerCase() === target.title.toLowerCase());
     const words = here ? name : `${target.alias || target.title} › ${name}`;
     this.name.show(ICONS[name.toLowerCase()] ?? "icon:table", words, `Open the view ${words}`);
+    // A part of Home has its name in it, in the place it has on Home.
+    const part = links.isHomePart?.(target.title, name) ?? false;
+    this.name.dom.hidden = part;
+    this.dom.classList.toggle("is-part", part);
     if (!links.mountProjectView) {
       this.unmount();
-      this.body.replaceChildren(el("p", "kasten-embed-note", { textContent: "A project's views show here in the app." }));
+      this.body.replaceChildren(el("p", "kasten-embed-note", { textContent: `“${words}” shows here in the app.` }));
       return;
     }
     const key = `${target.title}\u0000${name}`;

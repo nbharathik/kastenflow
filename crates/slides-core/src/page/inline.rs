@@ -72,6 +72,17 @@ fn day_mark(c: &[char], i: usize) -> Option<(String, usize)> {
 /// Files a page can show or point at; on a slide each reads as its name, not as its place in the vault.
 const FILES: [&str; 5] = [".canvas", ".drawio", ".deck", ".pdf", ".md"];
 
+/// What stands before the name of a live view in a link (`[[Trip#view:Board]]`), which is no heading then.
+const VIEW: &str = "view:";
+
+/// The live view a link names after its `#`, if it names one.
+fn view_in(heading: &str) -> Option<&str> {
+    let heading = heading.trim();
+    let start = heading.get(..VIEW.len())?;
+    let name = heading[VIEW.len()..].trim();
+    (start.eq_ignore_ascii_case(VIEW) && !name.is_empty()).then_some(name)
+}
+
 /// What a link without words of its own reads as: a day in words, a file by its name, a page as `Page › Heading`.
 fn target_words(target: &str) -> String {
     if let Some(day) = day_words(target) {
@@ -82,7 +93,12 @@ fn target_words(target: &str) -> String {
     let lower = name.to_ascii_lowercase();
     match FILES.iter().find(|end| lower.ends_with(*end)) {
         Some(end) if name.len() > end.len() => name[..name.len() - end.len()].to_owned(),
-        _ => target.replace('#', " \u{203a} "),
+        _ => target
+            .split('#')
+            .map(|part| view_in(part).unwrap_or(part.trim()))
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" \u{203a} "),
     }
 }
 
@@ -159,10 +175,16 @@ fn prepare(text: &str) -> String {
                 if let Some((words, target, end)) = wikilink(&c, i) {
                     let words: String = words.chars().filter(|&x| x != '[' && x != ']').collect();
                     let (page, heading) = match target.split_once('#') {
-                        Some((page, heading)) => (page, Some(heading)),
+                        Some((page, heading)) => (page.trim(), Some(heading)),
                         None => (target.as_str(), None),
                     };
-                    out.push_str(&format!("[{words}]({})", page_link(page, heading)));
+                    // A view has no place of its own, and what names no page is on the page the slide was made from.
+                    let heading = heading.filter(|h| view_in(h).is_none());
+                    if page.is_empty() {
+                        out.push_str(&words);
+                    } else {
+                        out.push_str(&format!("[{words}]({})", page_link(page, heading)));
+                    }
                     i = end;
                 } else {
                     out.push('[');

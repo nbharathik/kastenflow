@@ -9,6 +9,7 @@
 
 import { readOverview } from "../../features/projects/overview/overview";
 import { statusOfProps } from "../../features/projects/state/status";
+import { isHomePath } from "../../features/workspace/home-page";
 import { iconOf, titleOf } from "../../features/workspace/names";
 import { projectKey } from "../../features/workspace/project-order";
 import { MORE_ROWS, sidebarLoose, sidebarRows, type TreeMatch } from "../../features/workspace/sidebar-rows";
@@ -219,8 +220,8 @@ class Builder {
   recent(paths: readonly string[]): void {
     const { notes, match, current } = this.input;
     if (match) return;
-    const pages = paths.map((path) => noteAt(notes, path)).filter((n): n is NoteMeta => n !== undefined && n.kind !== "template");
-    // Plain rows: a list of where you were, not another way into the tree.
+    const pages = paths.map((path) => noteAt(notes, path)).filter((n): n is NoteMeta => n !== undefined && n.kind !== "template" && !isHomePath(notes, n.path));
+    // Plain rows: a list of where you were, not another way into the tree. Home stands above them already.
     for (const note of pages.slice(0, RECENT_ROWS)) this.add(note.path, { kind: "note", title: titleOf(note), icon: iconOf(note), path: note.path, active: note.path === current, note }, 0, null);
   }
 

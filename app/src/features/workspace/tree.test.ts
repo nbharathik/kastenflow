@@ -82,6 +82,28 @@ describe("tree", () => {
     expect(openable(notes)).toHaveLength(notes.length - 1);
   });
 
+  it("has no row for the page that is Home, which stands at the sidebar's head, and its sub-pages in its place", () => {
+    const own = { home: true };
+    const notes = vault().map((n) => (n.path === "library/alpha.md" ? { ...n, props: own } : n));
+    expect(loosePages(notes).map((n) => n.title)).toEqual(["child", "orphan", "zeta"]);
+    // They are its sub-pages all the same.
+    expect(childrenOf(notes, notes[5]!).map((n) => n.title)).toEqual(["child"]);
+    expect(ancestors(notes, notes[7]!).map((n) => n.title)).toEqual(["alpha", "child"]);
+    // One that lies in a project or under another page is found there, as before.
+    const inside = vault().map((n) => (n.path === "projects/study/pages/Draft 2.md" ? { ...n, props: own } : n));
+    expect(projectNotes(inside, projects(inside)[0]!).map((n) => n.title)).toEqual(["Draft 2", "Draft 10", "card"]);
+  });
+
+  it("is built anew when another page becomes Home", () => {
+    const notes = vault();
+    expect(loosePages(notes).map((n) => n.title)).toContain("zeta");
+    const next = notes.map((n) => (n.path === "library/zeta.md" ? { ...n, props: { home: true } } : n));
+    expect(loosePages(next).map((n) => n.title)).toEqual(["alpha", "orphan"]);
+    expect(treeOf(next)).toEqual(build(next));
+    const back = next.map((n) => (n.path === "library/zeta.md" ? { ...n, props: {} } : n));
+    expect(loosePages(back).map((n) => n.title)).toEqual(["alpha", "orphan", "zeta"]);
+  });
+
   it("finds titles, parents and what holds the open page", () => {
     const notes = vault();
     expect(findByTitle(notes, "  NOTE-TAKING STUDY ")?.path).toBe("projects/study/_project.md");

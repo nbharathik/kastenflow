@@ -33,6 +33,7 @@ import { useHasSuggestions } from "../../suggestions/store";
 import { useTags } from "../../tags/store";
 import { sourceOf } from "../../sources/source-of";
 import { SourceStrip } from "../../sources/SourceStrip";
+import { isHomePath } from "../home-page";
 import { titleOf } from "../names";
 import { useVaultLanguage } from "../language/vault-language";
 import { usePrefs, type PageFont } from "../prefs";
@@ -82,6 +83,9 @@ const SkillMark = lazyNow(() => import("../../skills/SkillMark").then((m) => m.d
 /** The row of tabs over a project's page, and what an empty project can start from. */
 const ProjectTabs = lazyNow(() => import("../../projects/views/ProjectTabs").then((m) => m.ProjectTabs));
 const ProjectStart = lazyNow(() => import("../../projects/ProjectStart").then((m) => m.ProjectStart));
+/** What Home says besides its parts, on the page that is Home. */
+const OwnHomeTop = lazyNow(() => import("../../home/OwnHomeLines").then((m) => m.OwnHomeTop));
+const OwnHomeFoot = lazyNow(() => import("../../home/OwnHomeLines").then((m) => m.OwnHomeFoot));
 /** A smart page's view loads when the first one is opened. */
 const SmartPage = lazyNow(() => import("../../smart/SmartPage").then((m) => m.SmartPage));
 /** Tells of a change that came into the open page; it loads with the first one. */
@@ -249,6 +253,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const reloadHere = useCallback<(note: Parameters<LoadedNoteReload>[0], keep?: Parameters<LoadedNoteReload>[1]) => void>((note, keep) => onReload(note, keep ?? null, session), [onReload, session]);
   const panelPage = useMemo(() => ({ client, session, onReload: reloadHere }), [client, session, reloadHere]);
   const showProps = !headless && !compact && !journal;
+  const isHome = useWorkspace((s) => showProps && !peek && isHomePath(s.notes, session.path));
   // What is written on a smart page is on its other side.
   const top = useAtTop(session.path, paneId, showProps && !peek, () => smartOn && setSide("notes"));
   const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text ? note.hash : null);
@@ -341,6 +346,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             {live.kind === "project" && <ProjectHome project={live} />}
           </div>
         )}
+        {isHome && <OwnHomeTop />}
         {!headless && source && <SourceStrip spot={source} />}
         {showProps && blank && live.kind === "project" && (
           <div className="kasten-page-column">
@@ -351,6 +357,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
           <PageEditor body={first.body} onChange={onBody} onArriving={onArriving} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} path={session.path} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           {!compact && !journal && <SubPages note={live} body={typed} />}
+          {isHome && <OwnHomeFoot body={typed} />}
           <div className="kasten-page-tail" aria-hidden="true" />
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} />}

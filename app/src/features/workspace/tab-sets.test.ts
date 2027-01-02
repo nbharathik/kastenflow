@@ -20,6 +20,13 @@ describe("tab sets", () => {
     expect(setOf(focusedPane(layout), " ")).toBeNull();
   });
 
+  it("leaves out Home where it is a page of one's own", () => {
+    const notes = [{ ...note("home.md", "01H"), props: { home: true } }, note("a.md", "01A")];
+    const layout = openTabs(initialLayout(page("home.md")), [page("a.md")]);
+    expect(setOf(focusedPane(layout), "Trip", notes)!.tabs.map((tab) => tab.place.path)).toEqual(["a.md"]);
+    expect(setOfWindow(layout, "Trip", notes, { sidebarOpen: true, sidebarWidth: 240 })!.tabs.map((tab) => tab.place.path)).toEqual(["a.md"]);
+  });
+
   it("keeps a page's id, and the project a set belongs to", () => {
     const layout = openTabs(initialLayout(), [page("a.md"), page("b.md")]);
     const set = setOf(focusedPane(layout), "Trip", [note("a.md", "01A"), note("b.md", null)], "trip")!;

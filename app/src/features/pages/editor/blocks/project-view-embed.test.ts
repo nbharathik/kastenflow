@@ -91,4 +91,24 @@ describe("a project's view in a page", () => {
     }
     crepe = undefined;
   });
+
+  it("has no name of its own over a part of Home, which has it in it", async () => {
+    const { links } = provider();
+    await open("![[#view:Today]]\n\n![[#view:Board]]\n", { ...links, isHomePart: (_project: string, name: string) => name === "Today" });
+    expect(embeds().map((e) => e.classList.contains("is-part"))).toEqual([true, false]);
+    expect(embeds().map((e) => e.querySelector<HTMLElement>(".kasten-embed-head")!.hidden)).toEqual([true, false]);
+  });
+
+  it("has the parts of Home first in the slash menu, and the project's views last", async () => {
+    const { links } = provider();
+    const view = (label: string, home: boolean) => ({ value: `#view:${label}`, label, icon: "icon:home", description: "", keywords: [], home });
+    await open("", { ...links, projectViews: () => [view("Today", true), view("Board", false)] });
+    const editor = crepe!.editor.ctx.get(editorViewCtx);
+    editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1)));
+    startSlash(editor, 1);
+    const keys = [...document.querySelectorAll<HTMLElement>(".kasten-menu-item")].map((item) => item.dataset.key);
+    expect(keys[0]).toBe("home-part-today");
+    expect(keys).not.toContain("project-view-today");
+    expect(keys.indexOf("project-view-board")).toBeGreaterThan(keys.indexOf("text"));
+  });
 });

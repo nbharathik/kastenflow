@@ -5,6 +5,7 @@
 // renamed meanwhile. Pure.
 
 import type { NoteMeta } from "../../lib/vault/types";
+import { isHomePlace } from "./home-page";
 import { MAX_PANES, samePlace, type Layout, type Pane, type Place } from "./layout";
 import { isPagePath } from "../../lib/vault/note-name";
 
@@ -65,7 +66,7 @@ function tabOf(place: Place, pinned: boolean, notes: readonly NoteMeta[]): SetTa
 export function setOf(pane: Pane, name: string, notes: readonly NoteMeta[] = [], project?: string): TabSet | null {
   const tabs: SetTab[] = [];
   for (const tab of pane.tabs) {
-    if (tab.place.view === "home" || tabs.some((t) => samePlace(t.place, tab.place))) continue;
+    if (isHomePlace(notes, tab.place) || tabs.some((t) => samePlace(t.place, tab.place))) continue;
     tabs.push(tabOf(tab.place, tab.pinned, notes));
   }
   const title = cleanName(name);
@@ -88,7 +89,7 @@ export function setOfWindow(layout: Layout, name: string, notes: readonly NoteMe
     const held: number[] = [];
     let front: number | undefined;
     for (const tab of pane.tabs) {
-      if (tab.place.view === "home") continue;
+      if (isHomePlace(notes, tab.place)) continue;
       let at = tabs.findIndex((t) => samePlace(t.place, tab.place));
       if (at < 0) {
         at = tabs.length;

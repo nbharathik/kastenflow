@@ -12,6 +12,7 @@ import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta } from "../../lib/vault
 import { lineIcon } from "../../ui/glyph";
 import { CAPTURES_TAG } from "../extension/captures";
 import { carries } from "../tags/model";
+import { homePage } from "../workspace/home-page";
 import { iconOf, titleOf } from "../workspace/names";
 import { openable } from "../workspace/tree";
 import { NO_PROJECT, type ItemType, type RecentChoice } from "./recent-choice";
@@ -57,9 +58,10 @@ export type Entry =
 
 const shown = (note: NoteMeta) => note.kind !== "journal" && note.kind !== "chat" && note.kind !== "template";
 
-/** Every thing the list may show, one call each. */
+/** Every thing the list may show, one call each: all but Home itself, where it stands. */
 function each(src: Omit<Sources, "openedAt">, visit: (entry: Entry) => void): void {
-  for (const of of openable(src.notes)) if (shown(of)) visit({ kind: "note", of, path: of.path, modified: of.modified, project: of.project, title: of.title });
+  const home = homePage(src.notes);
+  for (const of of openable(src.notes)) if (shown(of) && of !== home) visit({ kind: "note", of, path: of.path, modified: of.modified, project: of.project, title: of.title });
   for (const of of src.boards) visit({ kind: "board", of, path: of.path, modified: of.modified, project: of.project, title: of.title });
   for (const of of src.decks) visit({ kind: "deck", of, path: of.path, modified: of.modified, project: of.project, title: of.title });
   for (const of of src.diagrams) visit({ kind: "diagram", of, path: of.path, modified: of.modified, project: of.project, title: of.title });

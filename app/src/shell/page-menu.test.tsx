@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { COMMANDS } from "../features/workspace/overlays/commands";
 import { useTags } from "../features/tags/store";
 import { usePrefs } from "../features/workspace/prefs";
+import { useWorkspace } from "../features/workspace/store";
 import type { NoteMeta, TagSchema } from "../lib/vault/types";
 import { Menu } from "./Menu";
 import type { MenuEntry } from "./menu-types";
@@ -57,6 +58,7 @@ describe("the page menu's structure", () => {
       "Move to…",
       "Merge into…",
       "Save as template",
+      "Use as Home",
       "Lock for agents",
       "Hide from AI",
       "-",
@@ -96,6 +98,20 @@ describe("the page menu's structure", () => {
     const adds = (n: NoteMeta) => outline(entries(n)).filter((row, i, all) => row === "> Add" || all.slice(0, i).lastIndexOf("> Add") >= 0).slice(1).filter((row, i, all) => row.startsWith("  ") && all.slice(0, i).every((r) => r.startsWith("  ")));
     expect(adds(note({ icon: "🌱", cover: "gradient-1" }))).toEqual(["  Property", "  Tag"]);
     expect(outline(entries(note({ kind: "journal", path: "journal/2026-10-22.md" })))).not.toContain("> Add");
+  });
+
+  it("the page that is Home offers the way back and to have it designed; what is not a page of its own cannot be Home", () => {
+    const own = note({ props: { home: true } });
+    useWorkspace.setState({ notes: [own, note({ path: "library/b.md", id: "b" })] });
+    const rows = outline(entries(own));
+    expect(rows).toContain("Back to the usual Home");
+    expect(rows.slice(rows.indexOf("Ask AI to design Home"))).toEqual(["Ask AI to design Home", "Ask AI about this page", "AI panel beside this page", "Use as an AI skill", "= Move to Trash"]);
+    expect(rows).not.toContain("Use as Home");
+    const other = outline(entries(note({ path: "library/b.md", id: "b" })));
+    expect(other).toContain("Use as Home");
+    expect(other).not.toContain("Ask AI to design Home");
+    for (const kind of ["project", "journal", "card"] as const) expect(outline(entries(note({ path: "library/c.md", id: "c", kind }))).filter((row) => row.includes("Home"))).toEqual([]);
+    useWorkspace.setState({ notes: [] });
   });
 
   it("a locked page offers Unlock", () => {

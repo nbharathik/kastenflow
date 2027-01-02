@@ -15,6 +15,7 @@ use crate::in_use::{self, Patience};
 use crate::note::{AUTOMATION, NoteFile, NoteMeta};
 use crate::ops::{folder_of, free_path, free_path_besides};
 use crate::project_names::project_folder_in;
+use crate::props::not_home;
 use crate::rollback::Rollback;
 use crate::slug::slugify;
 use crate::time::Instant;
@@ -264,7 +265,8 @@ fn set_parent(vault: &Vault, rel: &str, id: Option<&str>) -> Result<()> {
 }
 
 /// Copies a page or card beside itself as "<title> (copy)" with a new id
-/// and times; every other key and the body stay byte for byte.
+/// and times; every other key and the body stay byte for byte, but that a
+/// page is the app's Home.
 pub fn duplicate_note(vault: &Vault, rel: &str, now: Instant) -> Result<NoteFile> {
     let note = vault.read(rel)?;
     let kind = note.meta.kind.as_str();
@@ -292,6 +294,7 @@ pub fn duplicate_note(vault: &Vault, rel: &str, now: Instant) -> Result<NoteFile
     ] {
         prefix = set_key(&prefix, key, Some(&value), eol);
     }
+    prefix = not_home(&prefix, eol)?;
     let path = free_path(vault, folder_of(rel), &slugify(&title));
     create_atomic(
         &vault.path_of(&path)?,

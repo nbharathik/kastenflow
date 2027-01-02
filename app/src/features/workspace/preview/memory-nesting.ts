@@ -10,8 +10,17 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
 import { arranged } from "../tree-order";
 import { relinkBoards } from "./board-extras";
+import { propsBlock, propsOf } from "./memory-extras";
 import { eolOf, folderOf, isCard, MemoryNotes, metaFor } from "./memory-notes";
 import { newId, slugify, stamps } from "./vault-text";
+
+/** The frontmatter of what is made out of a page, a copy or a template: one page of a vault can be Home, and what is made out of it is not (`not_home` in kasten-core's props.rs). */
+export function notHome(prefix: string, eol: "\n" | "\r\n"): string {
+  const { home, ...rest } = propsOf(prefix);
+  if (home !== true) return prefix;
+  const block = propsBlock(rest, eol);
+  return setFrontmatterKey(prefix, "props", block === null ? null : "\u0000", eol, true).replace("props: \u0000", `props:${block}`);
+}
 
 /** Where `fileNote` puts a note that goes back to the inbox. */
 const INBOX = Symbol("inbox");
@@ -182,6 +191,7 @@ export class MemoryNesting extends MemoryNotes {
     const stamp = stamps(this.now()).stamp;
     let next = prefix;
     for (const [key, value] of [["id", newId(this.now())], ["title", title], ["created", stamp], ["updated", stamp]] as const) next = setFrontmatterKey(next, key, value, eol);
+    next = notHome(next, eol);
     return this.put(this.freePath(folderOf(path), slugify(title)), next + body);
   }
 

@@ -7,6 +7,7 @@ import { addDays, dayOf, daysBetween, isDay, isoDay, isRealDate } from "../../li
 import { isDoneIn } from "../../lib/done";
 import type { NoteMeta } from "../../lib/vault/types";
 import { dayOfNote } from "../journal/feed";
+import { saysHome } from "../workspace/home-page";
 import { isArchived } from "../workspace/project-order";
 import { treeOf } from "../workspace/tree";
 
@@ -41,9 +42,9 @@ function noteOf(notes: readonly NoteMeta[], key: string): NoteMeta | undefined {
 }
 
 /** Whether a note may come back at all: written in, not finished, and not
- * a template, a chat, a project's own page or part of an archived project. */
+ * a template, a chat, a project's own page, Home or part of an archived project. */
 export function comesBack(notes: readonly NoteMeta[], note: NoteMeta): boolean {
-  if (note.kind === "template" || note.kind === "chat" || note.kind === "project" || note.path.startsWith("templates/")) return false;
+  if (note.kind === "template" || note.kind === "chat" || note.kind === "project" || note.path.startsWith("templates/") || saysHome(note)) return false;
   if (note.words === 0 && !note.excerpt.trim()) return false;
   if (note.tags.some((t) => t.toLowerCase() === "task") && isDoneIn(note.props)) return false;
   const project = note.project ? treeOf(notes).projectNote.get(note.project) : undefined;

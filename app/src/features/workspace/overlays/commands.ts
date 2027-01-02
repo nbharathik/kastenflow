@@ -23,6 +23,7 @@ import { chatIsOpen, useFront } from "../../chat/front";
 import { newAutomation } from "../../automations/requests";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
+import { designHome, editHome } from "../../home/own-home-menu";
 import { openLibrary, searchLibrary } from "../../library/request";
 import { lettersAfterThis } from "../../letters/start";
 import { replaceInMany } from "../../search/replace/replace-state";
@@ -41,6 +42,7 @@ import { projectOfView } from "../project-place";
 import { leftUnsaved } from "../page/unsaved";
 import { moveStep } from "../reorder";
 import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
+import { homePage } from "../home-page";
 import { useWorkspace } from "../store";
 import { goToLastTyped } from "../go-typed";
 import { showNotices } from "../notices";
@@ -101,6 +103,8 @@ export const COMMANDS: Command[] = [
   { id: "next-day", label: "Journal: next day", words: "tomorrow forward later day after", run: () => stepDay(1) },
   { id: "journal-page", label: "Open today's journal page", words: "daily day today diary", run: () => void workspace().openJournal() },
   { id: "home", label: "Go to Home", words: "start", run: () => workspace().go({ view: "home" }) },
+  { id: "home-edit", label: "Edit Home as a page", words: "customize own start page dashboard design blocks widgets", when: () => homePage(workspace().notes) === null, why: "Home is a page of yours already: change it where it stands", run: editHome },
+  { id: "home-design", label: "Ask AI to design Home", words: "customize own start page dashboard assistant custom layout", run: designHome },
   { id: "inbox", label: "Go to Inbox", run: () => workspace().go({ view: "inbox" }) },
   { id: "captures", label: "Go to Captures", words: "capture clip web pages links saved browser extension table database", run: () => workspace().go(capturesPlace) },
   { id: "library", label: "Go to All notes", words: "card library cards pages table every note", run: () => workspace().go({ view: "library" }) },

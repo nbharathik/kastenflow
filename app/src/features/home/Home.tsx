@@ -60,13 +60,13 @@ export function Home() {
   // Known before the first paint, so that what is read first also comes first for the keys and a screen reader.
   const narrow = useNarrow(page, WIDE);
   const widest = !useNarrow(page, WIDEST);
-  const room = useKeptRoom(page);
+  const { room } = useKeptRoom(page);
   const ownPins = useHomePins((s) => s.paths.length > 0);
   const pins = usePins((s) => pinnedIn(s.pins, HERE).length > 0) || ownPins;
   useHomeKeys(page);
   const aside = useMemo(() => <HomeAside />, []);
   const cell = (id: HomeSection) => (
-    <div key={id} className="kasten-home-cell" data-section={id} style={room[id] ? { minHeight: room[id] } : undefined}>
+    <div key={id} className="kasten-home-cell" data-section={id} data-held={room[id] ? "" : undefined} style={room[id] ? { minHeight: room[id] } : undefined}>
       <HomeSectionView id={id} withToday={withToday} withDates={withDates} />
     </div>
   );

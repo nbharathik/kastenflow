@@ -135,14 +135,28 @@ function without(tab: Tab, keep: (place: Place) => boolean): Tab {
   return last && !last.tab ? { ...next, place: placeOf(last), back: back.slice(0, -1) } : { ...next, place: HOME };
 }
 
-/** Follows a note that moved to a new path in every tab, open or closed. */
-export function renamePath(layout: Layout, from: string, to: string): Layout {
-  const move = <P extends Place>(place: P): P => (place.path === from ? { ...place, path: to } : place);
-  return {
-    ...withTabs(layout, (t) => ({ ...t, place: move(t.place), back: t.back.map(move), forward: t.forward.map(move), from: t.from && move(t.from) })),
-    closed: layout.closed.map((c) => ({ ...move(c), back: c.back?.map(move), forward: c.forward?.map(move) })),
+/** `layout` with every place in it, of the tabs, their steps and the closed ones, as `move` gives it: the same place where it
+ * has nothing to change, and the same layout where that is so for all. `moved` hears of each open tab that shows another place. */
+export function mapPlaces(layout: Layout, move: <P extends Place>(place: P) => P, moved?: (tab: Tab) => void): Layout {
+  let changed = false;
+  const at = <P extends Place>(place: P): P => {
+    const next = move(place);
+    changed ||= next !== place;
+    return next;
   };
+  const next = {
+    ...withTabs(layout, (t) => {
+      const place = at(t.place);
+      if (place !== t.place) moved?.(t);
+      return { ...t, place, back: t.back.map(at), forward: t.forward.map(at), from: t.from && at(t.from) };
+    }),
+    closed: layout.closed.map((c) => ({ ...at(c), back: c.back?.map(at), forward: c.forward?.map(at) })),
+  };
+  return changed ? next : layout;
 }
+
+/** Follows a note that moved to a new path in every tab, open or closed. */
+export const renamePath = (layout: Layout, from: string, to: string): Layout => mapPlaces(layout, (place) => (place.path === from ? { ...place, path: to } : place));
 
 /** Forgets a note that went to the trash: a tab in the background that shows it closes, the one in front of its pane steps back, or
  * goes home, and a tab opened from it goes back to where that page came from. */

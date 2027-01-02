@@ -40,12 +40,13 @@ afterEach(async () => {
 });
 
 describe("a link to a day", () => {
-  it("reads as the day, with the year when it is another one, and keeps words of its own", () => {
-    const body = "[[2026-10-07]] [[2026-10-08]] [[2026-10-06]] [[2026-10-16]] [[2027-01-01]] [[2027-01-01|the launch]]\n";
+  it("reads as the day, with the year when it is another one and not near, and keeps words of its own", () => {
+    const body = "[[2026-10-07]] [[2026-10-08]] [[2026-10-06]] [[2026-10-16]] [[2027-03-01]] [[2027-01-01|the launch]] [[2027-01-01]]\n";
     editor.open(body);
-    expect(words()).toEqual(["Today", "Tomorrow", "Yesterday", mentionDay("2026-10-16", "2026-10-07"), mentionDay("2027-01-01", "2026-10-07"), "the launch"]);
+    expect(words()).toEqual(["Today", "Tomorrow", "Yesterday", mentionDay("2026-10-16", "2026-10-07"), mentionDay("2027-03-01", "2026-10-07"), "the launch", mentionDay("2027-01-01", "2026-10-07")]);
     expect(words()[3]).not.toContain("2026");
     expect(words()[4]).toContain("2027");
+    expect(words()[6]).not.toContain("2027");
     expect(mentions()[5]!.getAttribute("aria-label")).toBe(`the launch, ${longDay("2027-01-01")}`);
     expect(mentions().some((m) => m.classList.contains("is-missing"))).toBe(false);
     expect(editor.save()).toBe(body);

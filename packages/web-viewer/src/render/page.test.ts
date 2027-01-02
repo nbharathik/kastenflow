@@ -80,6 +80,18 @@ describe("links", () => {
     expect(first("![[talk.deck]]")).toMatchObject({ type: "embed", target: { kind: "deck" } });
   });
 
+  it("reads a live view by its name, and as a link to the project it belongs to", () => {
+    const trip = { path: "library/Trip plan.md", title: "Trip plan" };
+    expect(first("![[Trip plan#view:Board]]")).toEqual({ type: "embed", target: { to: "view", view: "Board", page: trip }, heading: "", label: "Trip plan › Board" });
+    expect(first("![[#view:Today]]")).toEqual({ type: "embed", target: { to: "view", view: "Today" }, heading: "", label: "Today" });
+    expect(first("[[Trip plan#View: Board]]")).toEqual({ type: "page", target: { to: "note", ...trip }, label: "Trip plan › Board" });
+    expect(first("See [[#view:Today|my day]].")).toMatchObject({ children: [{ text: "See " }, { type: "mention", target: { to: "view" }, label: "my day" }, { text: "." }] });
+    // A heading that only begins like one.
+    expect(first("[[Trip plan#Viewpoint]]")).toMatchObject({ label: "Trip plan › Viewpoint", target: { heading: "Viewpoint" } });
+    const html = pageToHtml(page("![[Trip plan#view:Board]]\n\n![[#view:Today]]"), { href: (t) => (t.to === "note" ? "trip.html" : null) });
+    expect(html).toBe('<p class="page"><a class="mention" href="trip.html">Trip plan › Board</a></p>\n<p class="page"><span class="mention">Today</span></p>');
+  });
+
   it("reads a bar in a table's link", () => {
     expect(first("| a |\n|---|\n| [[Trip plan\\|plan]] |")).toMatchObject({ rows: [[[{ type: "mention", label: "plan" }]]] });
   });

@@ -57,6 +57,7 @@ function everyCall(): Required<LinkProvider> {
     createDatabase: vi.fn(),
     viewOf: vi.fn(),
     projectViews: vi.fn(() => []),
+    isHomePart: vi.fn(() => false),
     mountProjectView: vi.fn(() => () => {}),
     openProjectView: vi.fn(),
     madeColumns: vi.fn(),

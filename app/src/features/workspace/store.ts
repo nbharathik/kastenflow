@@ -14,6 +14,7 @@ import type { NoteMeta, VaultClient } from "../../lib/vault/types";
 import { isReviewPath } from "../review-screens/place";
 import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
+import { atHome, homePage, isHomePath, withOwnHome } from "./home-page";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
 import { opening, openingAgain, withoutFatal } from "./opening";
@@ -66,7 +67,7 @@ let nextToast = 1;
 /** What keeps the lists the same on every computer, once it is loaded: not before the first screen. */
 let desk: typeof import("./desk") | undefined;
 
-export const useWorkspace = create<WorkspaceState>()((set, get) => {
+export const useWorkspace = create<WorkspaceState>()((set, get, store) => {
   /** Runs a vault call, showing its error instead of throwing. `say` hears it where an undo runs the call (undo.ts); `again` is
    * offered beside it. */
   async function attempt<T>(run: (client: VaultClient) => Promise<T>, say: Say = get().toast, again?: () => unknown): Promise<T | null> {
@@ -109,6 +110,12 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
   }
 
   const { apply, opened, actions } = layoutSlice(set as never, get);
+  /** Home may be a page of the person's own (home-page.ts): known with the list of pages, and told by a change of it, here or on another computer. */
+  const ownHome = (layout: tabs.Layout, notes: readonly NoteMeta[]) => {
+    const next = withOwnHome(layout, notes);
+    if (next !== layout) apply(next);
+  };
+  store.subscribe((now, was) => now.notes !== was.notes && now.ready && ownHome(now.layout, now.notes));
   const noteOps = noteActions(set, get, {
     attempt,
     upsert,
@@ -171,6 +178,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       await listed;
       performance.mark?.("kasten:listed");
       if (kept) keepYesterday(get().layout, get().notes, true);
+      ownHome(get().layout, get().notes);
       for (const path of leftOut) {
         const title = noteAt(get().notes, path)?.title ?? path;
         get().toast(`The window closed while it opened “${title}”, so it starts without it`, { label: "Try again", run: () => (openingAgain(path), get().openPath(path)) });
@@ -262,14 +270,17 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ notes });
     },
 
-    go(place, how = "full") {
+    go(asked, how = "full") {
       if (!get().navigated) set({ navigated: true });
+      // Home is a place like any view, also where it is a page of the person's own: only what is shown in the end is that page.
+      const place = atHome(get().notes, asked);
       // A page's own window shows one place: a link is followed in it.
       if (inOwnWindow) return opened(tabs.navigate(get().layout, place), place);
       const { newTabs, peekMode } = usePrefs.getState();
       const { peek } = usePeek.getState();
-      const { path } = place;
-      const way = wayToOpen(how, place, {
+      const { path } = asked;
+      const home = homePage(get().notes);
+      const way = wayToOpen(how, asked, {
         current: get().place,
         layout: get().layout,
         newTabs,
@@ -278,6 +289,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         beside: Boolean(path && isBeside(path)),
         chosen: path ? (opensChoice(get().notes, path)?.opens ?? null) : null,
         project: Boolean(path && isProjectPage(get().notes, path)),
+        home: home ? { view: "page", path: home.path } : undefined,
       });
       // Another row of the list beside is one more look along it: Back closes the peek rather than going through every row.
       if ("peek" in way) return usePeek.getState().open(path!, way.peek ?? undefined, { along: how === "peek-side" && Boolean(path && isBeside(path)) });
@@ -289,7 +301,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     },
 
     recentVisit(place) {
-      if (!place.path || place.path.startsWith("#") || isDraft(place.path)) return;
+      if (!place.path || place.path.startsWith("#") || isDraft(place.path) || isHomePath(get().notes, place.path)) return;
       const recent = [place.path, ...get().recent.filter((p) => p !== place.path)].slice(0, MAX_RECENT);
       saveRecent(recent);
       openedNow(place.path);

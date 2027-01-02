@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEve
 
 import { useBrowserOn } from "../../features/browser/prefs";
 import { journalOf } from "../../features/journal/day-path";
+import { isHomePlace } from "../../features/workspace/home-page";
 import { howFrom, useWorkspace } from "../../features/workspace/store";
 import { useFlip } from "../../lib/flip";
 import { usePluginsVersion } from "../../plugins/registry";
@@ -18,8 +19,11 @@ import { countWords, useViewCounts } from "./view-counts";
 import { dragView, takesViews } from "./view-drag";
 
 /** The view in the focused tab, as the list names it: a journal page is the journal, and a project's journal is in no list. */
-const openNow = ({ place: { view, path } }: ReturnType<typeof useWorkspace.getState>): string =>
-  view === "page" && path?.startsWith("journal/") ? "journal" : view === "journal" && journalOf(path) !== null ? "" : view === "web" ? "browser" : view;
+const openNow = ({ place, notes }: ReturnType<typeof useWorkspace.getState>): string => {
+  const { view, path } = place;
+  if (isHomePlace(notes, place)) return "home";
+  return view === "page" && path?.startsWith("journal/") ? "journal" : view === "journal" && journalOf(path) !== null ? "" : view === "web" ? "browser" : view;
+};
 
 interface RowProps {
   item: ViewItem;

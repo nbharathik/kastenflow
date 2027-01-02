@@ -105,7 +105,7 @@ export function usePageJumps(path: string, editor: RefObject<PageEditorHandle | 
       if (!handle.showBlock(jump.heading)) useWorkspace.getState().toast("The block this link goes to is no longer on this page");
     } else if (jump.heading) handle.showHeading(jump.heading, jump.nth);
     else if (jump.find?.length) handle.find(jump.find, jump);
-    else if (jump.write) handle.focusStart();
+    else if (jump.write) handle.focusStart(true);
     letGo.current?.();
     letGo.current = holdPlace(body?.current ?? null);
   }, [jump, ready, editor, body]);
