@@ -59,7 +59,8 @@ files they were, and a vault from 1.2.5 or 1.2.6 opens as it is.
   stays sharp and still. A scroll bar never changes the width of the text.
 - **Open beside stands at the left of the name,** everywhere. A page's icon no longer
   turns into a checkbox.
-- **A page opened beside stays open** until you close it, wherever you press.
+- **A page opened beside stays open** until you close it, wherever you press and whatever
+  you change in it.
 - **The tabs are the top of the window** on Windows, with its buttons at their right end.
 - **Find opens only when you ask for it.** A page opened from a to-do or a search goes to
   the line and lights it for a moment.

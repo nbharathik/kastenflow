@@ -210,6 +210,11 @@ pub fn prepare(app: &AppHandle, settings: Option<&Path>) {
     let vault_from_env = std::env::var_os("KASTEN_VAULT").is_some();
     let was = settings.and_then(|dir| left(&dir.join(state_file(vault_from_env))));
     fit_screens(app, &window, was);
+    // Tauri lays its strip for pulling at the top edge over a window without a bar only when it is told so once more:
+    // with `unstable`, making the window leaves it out (`WebviewKind::WindowContent` in tauri-runtime-wry).
+    if OWN_FRAME {
+        let _ = window.set_decorations(false);
+    }
     let app = app.clone();
     let _ = std::thread::Builder::new()
         .name("kasten-show".into())
