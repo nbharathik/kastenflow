@@ -1,0 +1,448 @@
+// Opens the app on Windows with a vault full of pictures and looks at it: what each picture measures once it is loaded, and how the
+// window answers a real mouse. Only for the branch of 1.2.7, before its release. look.mjs <the app> <its name> [own|system: who draws the window's top]
+//
+// It writes what it finds to the log, and the pictures of the screen too, as text: PIC <name> <part>/<parts> <base64>.
+
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+
+const { chromium } = createRequire(join(resolve(process.env.LOOK_TOOLS ?? "."), "x.js"))("playwright-core");
+const [app, name, top = "own"] = process.argv.slice(2);
+const here = import.meta.dirname;
+const work = join(process.env.RUNNER_TEMP ?? homedir(), `look-${name}`);
+const vault = join(homedir(), "My Notes");
+const PORT = 9333;
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+let bad = 0;
+const say = (ok, what, more = "") => {
+  if (ok === false) bad++;
+  console.log(`${ok === false ? "BAD " : ok === true ? "good" : "note"} ${what}${more === "" ? "" : `: ${typeof more === "string" ? more : JSON.stringify(more)}`}`);
+};
+
+/** The desktop, by desk.ps1. */
+function desktop() {
+  const child = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, "desk.ps1")], { stdio: ["pipe", "pipe", "inherit"] });
+  const waiting = [];
+  createInterface({ input: child.stdout }).on("line", (line) => waiting.shift()?.(line));
+  const ask = (line) => new Promise((done) => {
+    waiting.push(done);
+    child.stdin.write(`${line}\n`);
+  });
+  return {
+    ask,
+    json: async (line) => {
+      const answer = await ask(line);
+      try {
+        return JSON.parse(answer);
+      } catch {
+        throw new Error(`${line}: ${answer}`);
+      }
+    },
+    end: () => child.stdin.end(),
+  };
+}
+const desk = desktop();
+
+const shots = [];
+async function shot(what) {
+  const file = join(work, `${what}.jpg`);
+  const answer = await desk.ask(`shot|${file}`);
+  if (answer === "ok" && existsSync(file)) shots.push([`${name}-${what}`, file]);
+  else say(null, `no picture of ${what}`, answer);
+}
+function printShots() {
+  const SIZE = 6000;
+  for (const [what, file] of shots) {
+    const text = readFileSync(file).toString("base64");
+    const parts = Math.ceil(text.length / SIZE);
+    for (let i = 0; i < parts; i++) console.log(`PIC ${what} ${i + 1}/${parts} ${text.slice(i * SIZE, (i + 1) * SIZE)}`);
+  }
+}
+
+// ---------------------------------------------------------------- the app
+let run = null;
+let browser = null;
+function start() {
+  run = spawn(app, [], {
+    stdio: "ignore",
+    env: { ...process.env, KASTEN_VAULT: vault, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --remote-allow-origins=*` },
+  });
+  run.gone = new Promise((done) => run.on("exit", (code) => done(code ?? "stopped")));
+  return run;
+}
+async function connect() {
+  for (let i = 0; i < 90; i++) {
+    try {
+      browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`, { timeout: 5000 });
+      const page = await pageOf((url) => /tauri\.localhost/.test(url) && !/presenter|capture/.test(url), 20);
+      if (page) return page;
+      await browser.close();
+    } catch {
+      // Not there yet.
+    }
+    await wait(1000);
+  }
+  throw new Error("The app's page could not be reached");
+}
+async function pageOf(wanted, tries = 20) {
+  for (let i = 0; i < tries; i++) {
+    for (const context of browser.contexts()) for (const page of context.pages()) if (wanted(page.url())) return page;
+    await wait(500);
+  }
+  return null;
+}
+const mainWindow = async () => {
+  const all = (await desk.json(`windows|${run.pid}`)).filter((w) => w.title !== "" && !/presenter view/i.test(w.title));
+  return all.sort((a, b) => area(b.window) - area(a.window)).sort((a, b) => Number(b.visible) - Number(a.visible))[0] ?? null;
+};
+const area = ([l, t, r, b]) => Math.max(0, r - l) * Math.max(0, b - t);
+
+/** Every picture, film and cover that can be seen on the page, and whether the web view really has it. */
+const PICTURES = async () => {
+  const rooms = [document];
+  for (let i = 0; i < rooms.length; i++)
+    for (const el of rooms[i].querySelectorAll("*")) {
+      if (el.shadowRoot) rooms.push(el.shadowRoot);
+      if (el.tagName === "IFRAME" && el.contentDocument) rooms.push(el.contentDocument);
+    }
+  const every = (selector) => rooms.flatMap((room) => [...room.querySelectorAll(selector)]);
+  const seen = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== "hidden";
+  };
+  const place = (el) => {
+    const r = el.getBoundingClientRect();
+    return [r.x, r.y, r.width, r.height].map(Math.round).join(",");
+  };
+  const short = (src) => {
+    const plain = (() => {
+      try {
+        return decodeURIComponent(src);
+      } catch {
+        return src;
+      }
+    })();
+    return plain.length > 90 ? `${plain.slice(0, 30)}…${plain.slice(-55)}` : plain;
+  };
+  const probe = (src) => new Promise((done) => {
+    const one = new Image();
+    one.onload = () => done([one.naturalWidth, one.naturalHeight]);
+    one.onerror = () => done([0, 0]);
+    setTimeout(() => done([-1, -1]), 5000);
+    one.src = src;
+  });
+  const out = [];
+  for (const img of every("img")) {
+    if (!seen(img)) continue;
+    if (!img.complete) {
+      img.scrollIntoView({ block: "nearest" });
+      await Promise.race([new Promise((done) => ["load", "error"].forEach((e) => img.addEventListener(e, done, { once: true }))), new Promise((done) => setTimeout(done, 5000))]);
+    }
+    out.push({ kind: "img", ok: img.complete && img.naturalWidth > 0, size: `${img.naturalWidth}x${img.naturalHeight}`, at: place(img), src: short(img.currentSrc || img.src) });
+  }
+  for (const image of every("image")) {
+    if (!seen(image)) continue;
+    const src = image.href?.baseVal ?? "";
+    const [w, h] = await probe(src);
+    out.push({ kind: "svg image", ok: w > 0, size: `${w}x${h}`, at: place(image), src: short(src) });
+  }
+  for (const film of every("video")) {
+    if (!seen(film)) continue;
+    for (let i = 0; i < 20 && film.readyState < 1 && !film.error; i++) await new Promise((done) => setTimeout(done, 250));
+    out.push({ kind: "film", ok: film.readyState >= 1 && film.videoWidth > 0, size: `${film.videoWidth}x${film.videoHeight} ${film.duration}s`, at: place(film), src: short(film.currentSrc || film.src) });
+  }
+  for (const el of every("*")) {
+    const src = /url\("((?:https?:\/\/asset|asset:)[^"]+)"\)/.exec(getComputedStyle(el).backgroundImage)?.[1];
+    if (!src || !seen(el)) continue;
+    const [w, h] = await probe(src);
+    out.push({ kind: "cover", ok: w > 0, size: `${w}x${h}`, at: place(el), src: short(src) });
+  }
+  return out;
+};
+async function pictures(page, where, atLeast) {
+  let found = [];
+  for (let i = 0; i < 6; i++) {
+    found = await page.evaluate(PICTURES).catch((err) => [{ kind: "failed", ok: false, src: String(err).slice(0, 200) }]);
+    if (found.length >= atLeast && found.every((one) => one.ok)) break;
+    await wait(1000);
+  }
+  const shown = found.filter((one) => one.ok).length;
+  say(found.length >= atLeast && shown === found.length, `${where}: ${shown} of ${found.length} pictures show`, `at least ${atLeast} expected`);
+  for (const one of found) console.log(`       ${one.ok ? "shows " : "EMPTY "} ${one.kind} ${one.size} at ${one.at} ${one.src}`);
+}
+
+const find = async (page, words, settle = 4000) => {
+  await page.keyboard.press("Control+k");
+  await wait(600);
+  await page.keyboard.type(words, { delay: 15 });
+  await wait(1200);
+  await page.keyboard.press("Enter");
+  await wait(settle);
+};
+const step = async (what, act) => {
+  try {
+    await act();
+  } catch (err) {
+    say(false, `${what} stopped`, String(err?.message ?? err).split("\n")[0].slice(0, 300));
+    await shot(`stopped-${what.replace(/\W+/g, "-")}`);
+  }
+};
+
+// ---------------------------------------------------------------- the window
+const mouse = {
+  move: (x, y) => desk.ask(`move|${Math.round(x)}|${Math.round(y)}`),
+  click: async (x, y) => {
+    await mouse.move(x, y);
+    await wait(150);
+    await desk.ask("down");
+    await wait(60);
+    await desk.ask("up");
+  },
+  drag: async (x, y, dx, dy) => {
+    await mouse.move(x, y);
+    await wait(250);
+    await desk.ask("down");
+    await wait(150);
+    for (let i = 1; i <= 12; i++) {
+      await mouse.move(x + (dx * i) / 12, y + (dy * i) / 12);
+      await wait(30);
+    }
+    await wait(150);
+    await desk.ask("up");
+    await wait(700);
+  },
+};
+/** The middle of what `selector` finds on the page, on the screen. */
+async function onScreen(page, selector) {
+  const at = await page.evaluate((s) => {
+    const r = document.querySelector(s)?.getBoundingClientRect();
+    return r && r.width > 0 ? [r.x + r.width / 2, r.y + r.height / 2, devicePixelRatio] : null;
+  }, selector);
+  if (!at) return null;
+  const { client } = await mainWindow();
+  return [client[0] + at[0] * at[2], client[1] + at[1] * at[2]];
+}
+/** A free place in the row at the top, to hold the window by. */
+async function freePlace(page) {
+  const at = await page.evaluate(() => {
+    for (let x = innerWidth - 150; x > 300; x -= 10) {
+      const el = document.elementFromPoint(x, 14);
+      if (el?.hasAttribute("data-tauri-drag-region")) return [x, 14, devicePixelRatio, el.className];
+    }
+    return null;
+  });
+  if (!at) return null;
+  const { client } = await mainWindow();
+  return [client[0] + at[0] * at[2], client[1] + at[1] * at[2]];
+}
+const same = (a, b, off = 2) => a.every((one, i) => Math.abs(one - b[i]) <= off);
+
+async function theWindow(page) {
+  const { screen, work: room } = await desk.json("screen");
+  const first = await mainWindow();
+  say(null, "window", first);
+  const drawn = await page.evaluate(() => ({
+    frame: document.documentElement.dataset.frame ?? null,
+    size: [innerWidth, innerHeight, devicePixelRatio],
+    buttons: [...document.querySelectorAll(".kasten-window-button")].map((b) => `${b.getAttribute("aria-label")} ${["x", "y", "width", "height"].map((k) => Math.round(b.getBoundingClientRect()[k])).join(",")}`),
+  }));
+  say(drawn.frame === "own" && drawn.buttons.length === 3, "the page draws the window's top", drawn);
+  const edges = first.client.map((v, i) => v - first.window[i]);
+  say(Math.abs(edges[1]) <= 1, "no bar of the system's over the page", `client inside window by ${edges.join(",")}`);
+
+  await step("maximize", async () => {
+    await mouse.click(...(await onScreen(page, ".kasten-window-button.is-maximize")));
+    await wait(1200);
+    const large = await mainWindow();
+    say(large.large, "the button maximizes", large);
+    say(same(large.client, room, 1), "maximized, the page fills the screen without the taskbar, and nothing of it is cut off", `page ${large.client.join(",")} room ${room.join(",")} screen ${screen.join("x")}`);
+    const inner = await page.evaluate(() => [innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, document.querySelector(".kasten-window-button.is-restore") !== null]);
+    say(inner[2] && same(inner.slice(0, 2), [room[2] - room[0], room[3] - room[1]]), "the page knows its new size and offers the one before", inner);
+    await shot("maximized");
+    await mouse.click(...(await onScreen(page, ".kasten-window-button.is-restore")));
+    await wait(1200);
+    const back = await mainWindow();
+    say(!back.large && same(back.window, first.window), "the button gives the size before back", back.window);
+  });
+  await step("double click", async () => {
+    const at = await freePlace(page);
+    say(at !== null, "there is a free place in the row at the top");
+    await mouse.click(...at);
+    await wait(90);
+    await mouse.click(...at);
+    await wait(1200);
+    say((await mainWindow()).large, "a double click on the row at the top maximizes");
+    const again = await freePlace(page);
+    await mouse.click(...again);
+    await wait(90);
+    await mouse.click(...again);
+    await wait(1200);
+    const back = await mainWindow();
+    say(!back.large && same(back.window, first.window), "another one gives the size before back", back.window);
+  });
+  await step("move", async () => {
+    await mouse.drag(...(await freePlace(page)), 60, 40);
+    const moved = await mainWindow();
+    say(same(moved.window, first.window.map((v, i) => v + (i % 2 ? 40 : 60)), 3), "the row at the top moves the window", `${first.window.join(",")} to ${moved.window.join(",")}`);
+  });
+  await step("edges", async () => {
+    for (const [what, pick, side] of [
+      ["right", ({ window: [, t, r, b] }) => [r - 3, (t + b) / 2, -70, 0], 2],
+      ["bottom", ({ window: [l, , r, b] }) => [(l + r) / 2, b - 3, 0, -50], 3],
+      ["left", ({ window: [l, t, , b] }) => [l + 3, (t + b) / 2, 40, 0], 0],
+      ["top", ({ window: [l, t, r] }) => [(l + r) / 2, t + 2, 0, 30], 1],
+    ]) {
+      // From just inside the window's edge, then, where the system keeps an edge outside of it, from there.
+      const before = await mainWindow();
+      const [x, y, dx, dy] = pick(before);
+      await mouse.drag(x, y, dx, dy);
+      const after = await mainWindow();
+      const by = after.window.map((v, i) => v - before.window[i]);
+      say(by[side] !== 0 && by.every((v, i) => i === side || v === 0), `the ${what} edge changes the window's size`, `by ${by.join(",")}`);
+    }
+  });
+  await step("minimize", async () => {
+    await mouse.click(...(await onScreen(page, ".kasten-window-button.is-minimize")));
+    await wait(1200);
+    const small = await mainWindow();
+    say(small.small, "the button minimizes", { small: small.small });
+    await desk.ask(`show|${small.id}|9`);
+    await wait(1200);
+    const back = await mainWindow();
+    say(!back.small && back.visible, "it comes back from the taskbar", back.window);
+  });
+  await shot("after-window");
+}
+
+// ---------------------------------------------------------------- what is looked at
+async function look() {
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  rmSync(vault, { recursive: true, force: true });
+  cpSync(resolve(here, "../../fixtures/dev-vault"), vault, { recursive: true });
+  cpSync(join(here, "vault"), vault, { recursive: true });
+  say(null, "screen", await desk.json("screen"));
+  say(null, "sizes there are", await desk.ask("modes"));
+  for (const size of ["1920|1080", "1600|1200", "1600|900", "1440|900", "1280|1024"]) {
+    const answer = await desk.ask(`resize|${size}`);
+    if (answer === "0") break;
+  }
+  await wait(1500);
+  say(null, "screen now", await desk.json("screen"));
+
+  const from = Date.now();
+  start();
+  const page = await connect();
+  say(null, "the app's page", `${page.url()} after ${Date.now() - from} ms`);
+  page.on("console", (line) => line.type() === "error" && console.log(`       page: ${line.text().slice(0, 300)}`));
+  page.on("requestfailed", (request) => console.log(`       not loaded: ${request.url().slice(0, 200)} ${request.failure()?.errorText}`));
+  page.on("response", (response) => response.status() >= 400 && console.log(`       ${response.status()} ${decodeURIComponent(response.url()).slice(0, 200)}`));
+  await wait(8000);
+  await page.keyboard.press("Escape");
+  await wait(800);
+  say(null, "window", await mainWindow());
+  await shot("first");
+
+  if (top === "own") await step("the window", () => theWindow(page));
+
+  await step("page", async () => {
+    await find(page, "aaa pictures page", 5000);
+    await pictures(page, "a page", 5);
+    await shot("page");
+  });
+  await step("gallery", async () => {
+    await find(page, "aab gallery page", 5000);
+    await pictures(page, "a gallery", 3);
+    await shot("gallery");
+  });
+  await step("whiteboard", async () => {
+    await find(page, "aaa-board", 6000);
+    await pictures(page, "a whiteboard", 3);
+    await shot("board");
+  });
+  await step("slides", async () => {
+    await find(page, "qwertz", 8000);
+    await pictures(page, "slides", 6);
+    await shot("slides");
+  });
+  await step("presenting", async () => {
+    await page.keyboard.press("F5");
+    await wait(6000);
+    await pictures(page, "presenting", 3);
+    const full = await mainWindow();
+    const { screen } = await desk.json("screen");
+    say(same(full.client, [0, 0, ...screen], 1), "the talk fills the whole screen", full.client);
+    await shot("present");
+    const spot = await page.evaluate(() => {
+      const img = [...document.querySelectorAll(".ks-show img")].find((one) => one.getBoundingClientRect().width > 40);
+      const r = img?.getBoundingClientRect();
+      return r ? [r.x + r.width / 2, r.y + r.height / 2, devicePixelRatio] : null;
+    });
+    if (!spot) throw new Error("no picture to press");
+    await mouse.click(full.client[0] + spot[0] * spot[2], full.client[1] + spot[1] * spot[2]);
+    await wait(1500);
+    const zoomed = await page.evaluate(() => {
+      const r = document.querySelector(".ks-show-lightbox img")?.getBoundingClientRect();
+      return r ? [Math.round(r.width), Math.round(r.height)] : null;
+    });
+    say(zoomed !== null && zoomed[0] > 300, "a click makes the picture large", zoomed);
+    await shot("present-large");
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("Escape");
+      await wait(1200);
+    }
+    const after = await mainWindow();
+    say(!same(after.client, [0, 0, ...screen], 1), "after the talk the window has its size again", after.window);
+    await shot("after-present");
+  });
+  await step("presenter's window", async () => {
+    await page.keyboard.press("Alt+F5");
+    const beside = await pageOf((url) => /presenter/.test(url), 30);
+    if (!beside) throw new Error("no window of the presenter's");
+    await wait(6000);
+    await pictures(beside, "the presenter's window", 1);
+    await shot("presenter");
+    await beside.keyboard.press("Escape");
+    await wait(2000);
+    await page.keyboard.press("Escape");
+    await wait(1500);
+  });
+  await step("PowerPoint", async () => {
+    await find(page, "slides", 3500);
+    const field = page.locator('input[type="file"][aria-label="PowerPoint file"]').first();
+    await field.setInputFiles(resolve(here, "../../fixtures/decks/pptx/libreoffice.pptx"), { timeout: 8000 });
+    await wait(9000);
+    await pictures(page, "slides from a PowerPoint file", 1);
+    await shot("powerpoint");
+  });
+  await step("closing", async () => {
+    if (top === "own") await mouse.click(...(await onScreen(page, ".kasten-window-button.is-close")));
+    else await page.keyboard.press("Alt+F4");
+    const gone = await Promise.race([run.gone, wait(9000).then(() => null)]);
+    const left = gone === null ? await mainWindow() : null;
+    say(gone !== null || !left?.visible, "closing the window closes it", gone !== null ? `the app ended with ${gone}` : { visible: left?.visible });
+    await shot("closed");
+  });
+}
+
+const stop = setTimeout(() => {
+  say(false, "it took too long");
+  printShots();
+  process.exit(1);
+}, 9 * 60_000);
+try {
+  await look();
+} catch (err) {
+  say(false, "the look stopped", String(err?.stack ?? err).slice(0, 600));
+  await shot("stopped");
+}
+clearTimeout(stop);
+run?.kill();
+desk.end();
+console.log(`${bad} bad`);
+printShots();
+process.exit(bad ? 1 : 0);

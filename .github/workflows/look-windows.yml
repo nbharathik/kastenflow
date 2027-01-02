@@ -1,0 +1,53 @@
+name: Look at the app on Windows
+
+# Only for this branch and only until 1.2.7 is out: opens the app on Windows
+# with a vault full of pictures (scripts/look) and writes down what shows.
+on:
+  push:
+    branches: [release/1.2.7]
+    paths: [".github/workflows/look-windows.yml", "scripts/look/**"]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: look-windows
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: Look (${{ matrix.version }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: published, top: system }
+    env:
+      LOOK_TOOLS: ${{ github.workspace }}\..\look-tools
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install the published version
+        if: matrix.version == 'published'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.2.6 --repo $env:GITHUB_REPOSITORY --pattern "*x64-setup.exe" --dir "$env:RUNNER_TEMP\setup"
+          Start-Process -Wait -FilePath (Get-ChildItem "$env:RUNNER_TEMP\setup\*.exe").FullName -ArgumentList "/S"
+          $app = Get-ChildItem -Path $env:LOCALAPPDATA, "$env:ProgramFiles" -Filter kasten-app.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
+          "APP=$($app.FullName)" >> $env:GITHUB_ENV
+          $app.FullName
+      - name: Look
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund --prefix $env:LOOK_TOOLS playwright-core@1.63.0
+          node scripts/look/look.mjs $env:APP ${{ matrix.version }} ${{ matrix.top }}
