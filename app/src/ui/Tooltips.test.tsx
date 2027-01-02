@@ -171,6 +171,46 @@ describe("tooltips", () => {
     expect(button.title).toBe("Opens the page");
   });
 
+  it("keep it away after a press too, and whatever else happens until the pointer has left", async () => {
+    const bar = (title: string) => (
+      <>
+        <Tooltips />
+        <div title="The whole row">
+          <button type="button" title={title}>
+            <svg />
+          </button>
+        </div>
+        <input aria-label="Elsewhere" />
+      </>
+    );
+    const { container, rerender } = render(bar("Show the list (Ctrl+L)"));
+    const button = container.querySelector("button")!;
+    const row = button.parentElement!;
+    /** What the browser would show: the nearest title around the pointer. */
+    const box = () => button.closest("[title]")?.getAttribute("title") ?? null;
+    expect(box()).toBe("Show the list (Ctrl+L)");
+    fireEvent.pointerOver(button);
+    expect(box()).toBeNull();
+    fireEvent.pointerDown(button);
+    fireEvent.keyDown(button, { key: "a" });
+    fireEvent.scroll(row);
+    fireEvent.focusOut(button);
+    fireEvent.blur(window);
+    expect(box()).toBeNull();
+    // It does something else now, and says so.
+    rerender(bar("Hide the list (Ctrl+L)"));
+    await act(async () => {});
+    expect(box()).toBeNull();
+    // On to the row around it: that one is quiet, the button has its title again.
+    fireEvent.pointerOut(button, { relatedTarget: row });
+    expect([button.title, row.hasAttribute("title")]).toEqual(["Hide the list (Ctrl+L)", false]);
+    fireEvent.pointerOut(row, { relatedTarget: screen.getByLabelText("Elsewhere") });
+    expect([button.title, row.title]).toEqual(["Hide the list (Ctrl+L)", "The whole row"]);
+    // What comes under a pointer that stands still is pressed without having been gone to.
+    fireEvent.pointerDown(button);
+    expect(box()).toBeNull();
+  });
+
   it("serve the blocks in the editor's text that are drawn by themselves, and leave those that hold text alone", () => {
     render(
       <>

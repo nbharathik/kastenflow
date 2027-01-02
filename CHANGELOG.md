@@ -34,7 +34,7 @@ files they were, and a vault from 1.2.5 or 1.2.6 opens as it is.
 - **The sidebar stands still** while you open and close pages. It unfolds only by a press
   on an arrow there.
 - **The whole path at the top,** each part a link. A database, a whiteboard and a diagram
-  name the page they stand in.
+  name the page they stand in, and a new page the one it will be in.
 - **The headings of a page at its right edge,** as short lines. A press opens the list to
   go from one to the next.
 - **Details are in the panel beside the page,** and sub-pages stand right under the text.
@@ -54,7 +54,7 @@ files they were, and a vault from 1.2.5 or 1.2.6 opens as it is.
 
 - **Nothing appears or lights up in passing.** Handles and tools come with a click, a
   row's ••• and **Open beside** once the mouse rests, and a label only where it says
-  something new.
+  something new. None comes up after a press.
 - **Nothing jumps.** Panels and folds open and close at once, and the text beside them
   stays sharp and still. A scroll bar never changes the width of the text.
 - **Open beside stands at the left of the name,** everywhere. A page's icon no longer
@@ -94,7 +94,8 @@ files they were, and a vault from 1.2.5 or 1.2.6 opens as it is.
   **Allow for this chat** answers a coding agent's question for the whole chat.
 - **Fewer failed steps,** and those that remain are one small grey line that opens.
 - **Terminals go on when their tab closes.** The Terminal page lists what is running, and a
-  split view puts one beside a page.
+  split view puts one beside a page. On Windows they start in your folder by its usual
+  name, which also `cmd` and Git Bash can work in.
 
 ### Also repaired
 

@@ -7,6 +7,7 @@ import { usePeek } from "../features/peek/store";
 import { useTags } from "../features/tags/store";
 import { newPlace, TERMINAL_VIEW } from "../features/terminal/store";
 import { usePrefs } from "../features/workspace/prefs";
+import { newDraft } from "../features/workspace/drafts";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
 import { initialLayout } from "../features/workspace/tabs";
@@ -239,6 +240,17 @@ describe("the breadcrumb", () => {
     render(<TopBar pane={state().layout.panes[0]!} />);
     const where = screen.getByRole("navigation", { name: "Where you are" });
     expect([...where.querySelectorAll("[data-crumb]")].map((c) => c.textContent)).toEqual(["Demo", "Login flow"]);
+  });
+
+  it("says where a page will be before it is made", () => {
+    const names = (path: string) => {
+      const crumbs = [...bar(path).querySelectorAll("[data-crumb]")].map((c) => c.textContent);
+      cleanup();
+      return crumbs;
+    };
+    expect(names(newDraft({ kind: "page", title: "", parent: "projects/demo/pages/one.md" }))).toEqual(["Demo", "One", "New page"]);
+    expect(names(newDraft({ kind: "page", title: "", project: "demo" }))).toEqual(["Demo", "New page"]);
+    expect(names(newDraft({ kind: "page", title: "" }))).toEqual(["Pages", "New page"]);
   });
 
   it("shows no dots when the chain is short", () => {

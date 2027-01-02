@@ -48,12 +48,21 @@ function inText(el: Element): boolean {
   return Boolean(text);
 }
 
+const TITLED = "[title], [data-tip-title]";
+/** Whether a control's title is the app's to show. A frame's is its name for screen readers. */
+const ours = (el: Element) => !el.matches("iframe") && !el.closest(".kasten-tip") && !inText(el);
+
 /** The control a pointer or focus is on, if it has a tooltip to show. */
 function tipped(target: EventTarget | null): HTMLElement | null {
-  if (!(target instanceof Element)) return null;
-  const el = target.closest<HTMLElement>("[title], [data-tip-title]");
-  // A frame's title is its name for screen readers.
-  return !el || el.matches("iframe") || el.closest(".kasten-tip") || inText(el) ? null : el;
+  const el = target instanceof Element ? target.closest<HTMLElement>(TITLED) : null;
+  return el && ours(el) ? el : null;
+}
+
+/** Every control with a title around a place. The browser shows the nearest of them that still has one: over a button in a row, the row's. */
+function around(target: EventTarget | null): HTMLElement[] {
+  const all: HTMLElement[] = [];
+  for (let at = target instanceof Element ? target : null; at; at = at.parentElement) if (at.matches(TITLED) && ours(at)) all.push(at as HTMLElement);
+  return all;
 }
 
 export function Tooltips() {
@@ -63,60 +72,83 @@ export function Tooltips() {
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    /** What says something, or is about to. */
     let target: HTMLElement | null = null;
+    /** What the pointer is on, the innermost first, until it has left it, whatever happens meanwhile: a press, a key, a new title. */
+    let over: HTMLElement[] = [];
+    /** Those without their titles just now: what the pointer is on and what says something. Else the browser would show its own box. */
+    let held: HTMLElement[] = [];
     /** What was just pressed: its name is known, so it says nothing until the pointer has left it. */
     let pressed: Element | null = null;
 
+    const take = (el: HTMLElement) => {
+      el.dataset.tipTitle = el.getAttribute("title") ?? el.dataset.tipTitle ?? "";
+      el.removeAttribute("title");
+    };
+    const changed = new MutationObserver(() => held.filter((el) => el.hasAttribute("title")).forEach(take));
+    const hold = (next: HTMLElement[]) => {
+      if (next.length === held.length && next.every((el, i) => el === held[i])) return;
+      changed.disconnect();
+      for (const el of held) {
+        if (next.includes(el)) continue;
+        // The control keeps a title the app gave it meanwhile.
+        if (el.dataset.tipTitle !== undefined && !el.hasAttribute("title")) el.setAttribute("title", el.dataset.tipTitle);
+        delete el.dataset.tipTitle;
+      }
+      held = next;
+      for (const el of held) {
+        if (el.hasAttribute("title")) take(el);
+        changed.observe(el, { attributes: true, attributeFilter: ["title"] });
+      }
+    };
+    /** The pointer is on `next` now. */
+    const goTo = (next: HTMLElement[]) => hold((over = next));
+
     const hide = () => {
       clearTimeout(timer);
-      if (target) {
-        const title = target.dataset.tipTitle;
-        // The control keeps a title the app gave it meanwhile.
-        if (title !== undefined && !target.hasAttribute("title")) target.setAttribute("title", title);
-        delete target.dataset.tipTitle;
-      }
       target = null;
+      hold(over);
       setTip(null);
       setStyle(null);
     };
-    /** Takes the title off for as long as the pointer is there, so that the browser's own box stays away. */
-    const hold = (el: HTMLElement): string => {
-      const title = el.getAttribute("title") ?? el.dataset.tipTitle ?? "";
-      el.dataset.tipTitle = title;
-      el.removeAttribute("title");
-      return title;
-    };
     const show = (el: HTMLElement) => {
-      const said = el.isConnected ? tipOf(el, hold(el)) : null;
+      const said = el.isConnected ? tipOf(el, el.getAttribute("title") ?? el.dataset.tipTitle ?? "") : null;
       if (!said) return;
+      // Told with the keys, its title stays until now: a screen reader may say it.
+      if (!over.includes(el)) hold([...over, el]);
       setTip({ ...said, at: el.getBoundingClientRect() });
     };
-    const start = (el: HTMLElement, pointer: boolean) => {
+    const start = (el: HTMLElement) => {
       if (el === target || el === pressed) return;
       hide();
       target = el;
-      // With the keys it stays a moment longer: a screen reader may say it.
-      if (pointer) hold(el);
       timer = setTimeout(() => show(el), TIP_DELAY_MS);
     };
 
     const onOver = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
+      goTo(around(event.target));
       const el = tipped(event.target);
-      if (el) start(el, true);
+      if (el) start(el);
       else if (target) hide();
     };
     const onOut = (event: PointerEvent) => {
-      if (pressed && !(event.relatedTarget instanceof Node && pressed.contains(event.relatedTarget))) pressed = null;
-      if (target && !(event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) hide();
+      const to = event.relatedTarget;
+      const left = (el: Element | null) => el !== null && !(to instanceof Node && el.contains(to));
+      if (left(pressed)) pressed = null;
+      if (over.some(left)) goTo(over.filter((el) => !left(el)));
+      if (left(target)) hide();
     };
     const onFocus = (event: FocusEvent) => {
       const el = tipped(event.target);
-      if (el && event.target instanceof Element && event.target.matches(":focus-visible")) start(el, false);
+      if (el && event.target instanceof Element && event.target.matches(":focus-visible")) start(el);
     };
     const onLeave = () => target && hide();
     const onDown = (event: PointerEvent) => {
-      pressed = event.pointerType === "touch" ? null : tipped(event.target);
+      const touched = event.pointerType === "touch";
+      pressed = touched ? null : tipped(event.target);
+      // It may have come under a pointer that stood still.
+      if (!touched) goTo(around(event.target));
       onLeave();
     };
 
@@ -137,6 +169,7 @@ export function Tooltips() {
       document.removeEventListener("keydown", onLeave, true);
       document.removeEventListener("scroll", onLeave, true);
       window.removeEventListener("blur", onLeave);
+      over = [];
       hide();
     };
   }, []);

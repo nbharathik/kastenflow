@@ -11,7 +11,7 @@ import { dayOfPath, pageOfPlace } from "../features/journal/day-path";
 import { isDiagramPath, projectOfPath, titleOfPath } from "../features/diagrams/names";
 import { deckTitle, useDecks } from "../features/slides/store";
 import { useSourceTitle } from "../features/sources/store";
-import { isDraft } from "../features/workspace/drafts";
+import { draftSpec, isDraft } from "../features/workspace/drafts";
 import { isHomePath } from "../features/workspace/home-page";
 import { iconOf, titleOf } from "../features/workspace/names";
 import { projectOfView } from "../features/workspace/project-place";
@@ -88,8 +88,11 @@ function homeCrumb(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb {
   const home = viewCrumb(homeOf(notes, note));
   if (home.id !== "view:library") return home;
   if (inOtherFolder(note.path)) return { ...home, label: note.path.slice(0, note.path.lastIndexOf("/")), icon: <IconOrEmoji icon={lineIcon("folder-open")} /> };
-  return note.kind === "page" || note.kind === "project" ? { ...home, label: "Pages", icon: <IconOrEmoji icon={lineIcon("page")} /> } : home;
+  return note.kind === "page" || note.kind === "project" ? pagesCrumb() : home;
 }
+
+/** The list of pages and projects, as the sidebar names it. */
+const pagesCrumb = (): PaneCrumb => ({ ...viewCrumb("library"), label: "Pages", icon: <IconOrEmoji icon={lineIcon("page")} /> });
 
 /** The pages and projects `note` is in, and itself: the way down to what lies in it. */
 const wayInto = (notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb[] => [...ancestors(notes, note), note].map((n) => noteCrumb(notes, n));
@@ -113,7 +116,11 @@ export function usePath(place: Place, parts: PaneBarParts | undefined, back: rea
   if (view === "page") {
     const note = path ? noteAt(notes, path) : undefined;
     if (note) return pagePath(notes, note);
-    return [{ id: "page", label: isDraft(path) ? "New page" : (withoutPageEnding(path?.split("/").pop() ?? "") || "Page") }];
+    // A page not made yet says where it will be, as it does once it is.
+    const spec = draftSpec(path);
+    const holder = spec?.parent ? noteAt(notes, spec.parent) : spec?.project ? projects(notes).find((p) => p.project === spec.project) : undefined;
+    const label = isDraft(path) ? "New page" : withoutPageEnding(path?.split("/").pop() ?? "") || "Page";
+    return [...(holder ? wayInto(notes, holder) : spec?.kind === "page" ? [pagesCrumb()] : []), { id: "page", label }];
   }
   const top: PaneCrumb = { ...viewCrumb(view), count: parts?.count };
   const here = (label: string, icon?: string): PaneCrumb[] => [
