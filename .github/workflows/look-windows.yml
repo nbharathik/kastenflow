@@ -24,7 +24,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { version: real, top: own, from: v1.2.5, to: 1.2.6 }
+          - { version: new, top: own }
+          - { version: update, top: own }
+          - { version: first, top: own }
     env:
       LOOK_TOOLS: ${{ github.workspace }}\..\look-tools
       LOOK_FROM: ${{ matrix.from || 'v1.2.6' }}
