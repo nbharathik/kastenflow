@@ -8,7 +8,7 @@ import type { PageSpot } from "../../../lib/scroll-back";
 import type { NoteFile } from "../../../lib/vault/types";
 import type { NewPagesView } from "../../pages/editor/pages-view/ops";
 import type { PageHistory } from "../../pages/editor/page-history";
-import { nowAt } from "../drafts";
+import { isDraft, madeOf, nowAt } from "../drafts";
 import { NotSavedError, type NotSaved } from "./not-saved";
 import type { PageSession } from "./page-session";
 import { keepUnsaved, keepWords } from "./unsaved";
@@ -154,19 +154,20 @@ const filesOf = (these: readonly Holder[]): NotSaved[] => [...new Map(these.map(
 const ROUNDS = 5;
 
 /** Saves what waits for `paths` (or for every file), the last typing too, and waits for it; answers what could not be saved. */
-async function save(paths: readonly string[] | null): Promise<NotSaved[]> {
+async function save(paths: readonly string[] | null, which: (one: Holder) => boolean = () => true): Promise<NotSaved[]> {
+  const asks = () => holders(paths).filter(which);
   for (let round = 0; round < ROUNDS; round++) {
     // A merge starts a page again as another session, so what is open is asked for each time.
-    const all = holders(paths);
+    const all = asks();
     for (const one of all) one.pass();
     // An editor's own last typing is known only to itself, so each is asked once whatever it says.
     const asked = round === 0 ? all : all.filter((one) => one.unsaved());
     if (asked.length === 0) break;
     // A save that fails says so itself; what matters here is what is left after it.
     await Promise.all(asked.map((one) => one.flush().catch(() => {})));
-    if (holders(paths).every((one) => !one.unsaved() || one.failed())) break;
+    if (asks().every((one) => !one.unsaved() || one.failed())) break;
   }
-  return filesOf(holders(paths).filter((one) => one.unsaved()));
+  return filesOf(asks().filter((one) => one.unsaved()));
 }
 
 /**
@@ -191,6 +192,19 @@ export const flushOpenPage = (): Promise<NotSaved[]> => save(null);
  */
 export async function flushAllFor(...needed: string[]): Promise<void> {
   const left = (await save(null)).filter((file) => among(file.path, needed));
+  if (left.length > 0) throw new NotSavedError(left);
+}
+
+/** Whether it is a page still to be made: its words have no file yet. */
+const unmade = (one: Holder) => isDraft(one.file().path) && !madeOf(one.file().path);
+
+/**
+ * Saves everything open as `flushAllFor` does, but for the pages still to be
+ * made. The first word of one makes room for it in the page it goes in, so a
+ * change that makes the room would wait for what is waiting for it.
+ */
+export async function flushMadeFor(...needed: string[]): Promise<void> {
+  const left = (await save(null, (one) => !unmade(one))).filter((file) => among(file.path, needed));
   if (left.length > 0) throw new NotSavedError(left);
 }
 

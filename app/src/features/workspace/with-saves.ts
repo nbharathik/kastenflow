@@ -16,7 +16,7 @@ import { nowAt } from "./drafts";
 import { pathsOf, tellOtherWindows } from "./own-window";
 import { forgetAhead } from "./page/ahead";
 import { NotSavedError } from "./page/not-saved";
-import { flushAllFor, flushOpenPage, flushPath, pagesMoved, reloadOpenPage, takeIn, track } from "./page/open-page";
+import { flushAllFor, flushMadeFor, flushOpenPage, flushPath, pagesMoved, reloadOpenPage, takeIn, track } from "./page/open-page";
 import type { MethodName } from "./with-drafts";
 
 /** About the one file their first argument names: what waits in it is saved first. */
@@ -94,6 +94,8 @@ const FIRST = new Map<string, (path: string) => Promise<unknown>>([
   ...MOVES.map((name) => [name, (path: string) => flushAllFor(path)] as const),
   ...ANY.map((name) => [name, () => flushOpenPage()] as const),
   ...WHOLE.map((name) => [name, everything] as const),
+  // A page still to be made asks for this with its first word (with-drafts.ts), so this never waits for one.
+  ["pageToProject", (path: string) => flushMadeFor(path)] as const,
 ]);
 const WAITED = new Set<string>([...FIRST.keys(), ...SAVES]);
 /** The calls that write only the file they name. Any other one here can reach more (links to a page, a batch), so nothing read ahead is trusted after it. */

@@ -2,9 +2,12 @@
 // goes inside it, what is open and what is being written follow it, and Undo
 // makes it the page it was while nothing else is in it.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { homeIn, roomInside, toBeProject } from "./as-project";
+import { newDraft } from "./drafts";
+import { registerPage } from "./page/open-page";
+import { PageSession, type SessionEvents } from "./page/page-session";
 import { putInside } from "./placing";
 import { MemoryVault } from "./preview/memory-vault";
 import { putBeside } from "./put-beside";
@@ -79,6 +82,57 @@ describe("a new page inside a page", () => {
     await roomInside("library/trip.md");
     const { note } = await ws().client!.saveBody(draft, "Oslo first.", "draft");
     expect(note.meta).toMatchObject({ project: "trip", parent: "T" });
+  });
+});
+
+// As the window has it: the page that is written in is open, so whatever saves everything first asks it too.
+describe("a new page inside a page, written in where it is open", () => {
+  const forget: (() => void)[] = [];
+  afterEach(() => forget.splice(0).forEach((done) => done()));
+
+  const events = { onState: vi.fn(), onNote: vi.fn(), onRenamed: vi.fn(), onConflict: vi.fn(), onMerged: vi.fn(), onError: vi.fn() } satisfies SessionEvents;
+  async function open(path: string): Promise<PageSession> {
+    const client = ws().client!;
+    const session = new PageSession(client, path, await client.read(path), events, 10_000);
+    forget.push(registerPage(session, () => {}, () => {}));
+    return session;
+  }
+  const draftIn = (parent: string, title = ""): string => newDraft({ kind: "page", title, parent });
+  /** The work, or the word that it never ended. */
+  const ends = <T,>(work: Promise<T>) => Promise.race([work, new Promise<string>((done) => setTimeout(() => done("still waiting"), 2_000))]);
+
+  it("is saved by its first word, also by its title and while more is typed", async () => {
+    const session = await open(draftIn("library/trip.md"));
+    session.rename("Packing list");
+    const saved = session.flush();
+    session.editBody("Towels and a book.\n");
+    expect(await ends(saved.then(() => session.flush()))).toBeUndefined();
+    expect(session.path).toBe("projects/trip/pages/packing-list.md");
+    expect((await vault.read(session.path)).text).toContain("Towels and a book.");
+    expect(at("Trip")).toMatchObject({ path: "projects/trip/_project.md", kind: "project" });
+  });
+
+  it("is saved beside another one inside the same page, and the words that wait in that page stay", async () => {
+    const trip = await open("library/trip.md");
+    trip.editBody("By train, and back by boat.\n");
+    const [one, two] = [await open(draftIn("library/trip.md", "Oslo")), await open(draftIn("library/trip.md", "Bergen"))];
+    one.editBody("Oslo first.\n");
+    two.editBody("Then Bergen.\n");
+    expect(await ends(Promise.all([one.flush(), two.flush()]))).toHaveLength(2);
+    expect((await vault.read("projects/trip/_project.md")).text).toContain("By train, and back by boat.");
+    expect(trip.path).toBe("projects/trip/_project.md");
+    expect([one.path, two.path]).toEqual(["projects/trip/pages/oslo.md", "projects/trip/pages/bergen.md"]);
+    expect((await vault.read(one.path)).text).toContain("Oslo first.");
+    expect((await vault.read(two.path)).text).toContain("Then Bergen.");
+  });
+
+  it("does not hold up what is put inside the same page meanwhile", async () => {
+    const session = await open(draftIn("library/trip.md"));
+    session.editBody("Oslo first.\n");
+    expect(await ends(putInside("library/packing.md", "library/trip.md"))).not.toBe("still waiting");
+    expect(at("Packing").path).toBe("projects/trip/pages/packing.md");
+    expect(await ends(session.flush())).toBeUndefined();
+    expect(session.path).toMatch(/^projects\/trip\/pages\//);
   });
 });
 
