@@ -48,20 +48,19 @@ function inText(el: Element): boolean {
   return Boolean(text);
 }
 
-const TITLED = "[title], [data-tip-title]";
-/** Whether a control's title is the app's to show. A frame's is its name for screen readers. */
-const ours = (el: Element) => !el.matches("iframe") && !el.closest(".kasten-tip") && !inText(el);
+/** Whether a control's title is the app's to show. A frame's is its name for screen readers, and a terminal's says at the pointer where the link there leads. */
+const ours = (el: Element) => !el.matches("iframe, .kasten-term-host") && !el.closest(".kasten-tip") && !inText(el);
 
 /** The control a pointer or focus is on, if it has a tooltip to show. */
 function tipped(target: EventTarget | null): HTMLElement | null {
-  const el = target instanceof Element ? target.closest<HTMLElement>(TITLED) : null;
+  const el = target instanceof Element ? target.closest<HTMLElement>("[title]") : null;
   return el && ours(el) ? el : null;
 }
 
-/** Every control with a title around a place. The browser shows the nearest of them that still has one: over a button in a row, the row's. */
-function around(target: EventTarget | null): HTMLElement[] {
+/** Every control with a title around a place. The browser shows the nearest of them that says something: over a button in a row, the row's. */
+function around(place: Element | null): HTMLElement[] {
   const all: HTMLElement[] = [];
-  for (let at = target instanceof Element ? target : null; at; at = at.parentElement) if (at.matches(TITLED) && ours(at)) all.push(at as HTMLElement);
+  for (let el = place; el; el = el.parentElement) if (el.hasAttribute("title") && ours(el)) all.push(el as HTMLElement);
   return all;
 }
 
@@ -74,48 +73,55 @@ export function Tooltips() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     /** What says something, or is about to. */
     let target: HTMLElement | null = null;
-    /** What the pointer is on, the innermost first, until it has left it, whatever happens meanwhile: a press, a key, a new title. */
-    let over: HTMLElement[] = [];
-    /** Those without their titles just now: what the pointer is on and what says something. Else the browser would show its own box. */
+    /** What the pointer is on until it has left it, whatever happens meanwhile: a press, a key, a new title. */
+    let at: Element | null = null;
+    /** Those without their titles just now, so that the browser shows no box of its own: all around the pointer, and what says something. */
     let held: HTMLElement[] = [];
     /** What was just pressed: its name is known, so it says nothing until the pointer has left it. */
     let pressed: Element | null = null;
 
+    /** An empty title stands in for its own. So one that the app gives it meanwhile is seen and taken too, and one that it takes away does not come back. */
     const take = (el: HTMLElement) => {
-      el.dataset.tipTitle = el.getAttribute("title") ?? el.dataset.tipTitle ?? "";
-      el.removeAttribute("title");
+      const title = el.getAttribute("title");
+      if (title === null) delete el.dataset.tipTitle;
+      else if (title !== "") {
+        el.dataset.tipTitle = title;
+        el.setAttribute("title", "");
+      }
     };
-    const changed = new MutationObserver(() => held.filter((el) => el.hasAttribute("title")).forEach(take));
     const hold = (next: HTMLElement[]) => {
-      if (next.length === held.length && next.every((el, i) => el === held[i])) return;
-      changed.disconnect();
       for (const el of held) {
         if (next.includes(el)) continue;
-        // The control keeps a title the app gave it meanwhile.
-        if (el.dataset.tipTitle !== undefined && !el.hasAttribute("title")) el.setAttribute("title", el.dataset.tipTitle);
+        if (el.dataset.tipTitle !== undefined && el.getAttribute("title") === "") el.setAttribute("title", el.dataset.tipTitle);
         delete el.dataset.tipTitle;
       }
       held = next;
-      for (const el of held) {
-        if (el.hasAttribute("title")) take(el);
-        changed.observe(el, { attributes: true, attributeFilter: ["title"] });
-      }
+      held.forEach(take);
     };
+    const changed = new MutationObserver(() => hold(around(at)));
     /** The pointer is on `next` now. */
-    const goTo = (next: HTMLElement[]) => hold((over = next));
+    const goTo = (next: EventTarget | null) => {
+      const place = next instanceof Element ? next : null;
+      if (place !== at) {
+        at = place;
+        changed.disconnect();
+        for (let el = at; el; el = el.parentElement) changed.observe(el, { attributes: true, attributeFilter: ["title"] });
+      }
+      hold(around(at));
+    };
 
     const hide = () => {
       clearTimeout(timer);
       target = null;
-      hold(over);
+      hold(around(at));
       setTip(null);
       setStyle(null);
     };
     const show = (el: HTMLElement) => {
-      const said = el.isConnected ? tipOf(el, el.getAttribute("title") ?? el.dataset.tipTitle ?? "") : null;
+      const said = el.isConnected ? tipOf(el, el.getAttribute("title") || (el.dataset.tipTitle ?? "")) : null;
       if (!said) return;
       // Told with the keys, its title stays until now: a screen reader may say it.
-      if (!over.includes(el)) hold([...over, el]);
+      if (!held.includes(el)) hold([...held, el]);
       setTip({ ...said, at: el.getBoundingClientRect() });
     };
     const start = (el: HTMLElement) => {
@@ -127,7 +133,7 @@ export function Tooltips() {
 
     const onOver = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
-      goTo(around(event.target));
+      goTo(event.target);
       const el = tipped(event.target);
       if (el) start(el);
       else if (target) hide();
@@ -136,7 +142,7 @@ export function Tooltips() {
       const to = event.relatedTarget;
       const left = (el: Element | null) => el !== null && !(to instanceof Node && el.contains(to));
       if (left(pressed)) pressed = null;
-      if (over.some(left)) goTo(over.filter((el) => !left(el)));
+      goTo(to);
       if (left(target)) hide();
     };
     const onFocus = (event: FocusEvent) => {
@@ -148,7 +154,7 @@ export function Tooltips() {
       const touched = event.pointerType === "touch";
       pressed = touched ? null : tipped(event.target);
       // It may have come under a pointer that stood still.
-      if (!touched) goTo(around(event.target));
+      if (!touched) goTo(event.target);
       onLeave();
     };
 
@@ -169,7 +175,7 @@ export function Tooltips() {
       document.removeEventListener("keydown", onLeave, true);
       document.removeEventListener("scroll", onLeave, true);
       window.removeEventListener("blur", onLeave);
-      over = [];
+      goTo(null);
       hide();
     };
   }, []);

@@ -44,7 +44,7 @@ describe("tooltips", () => {
     const tip = screen.getByRole("tooltip");
     expect(tip.textContent).toBe("Zoom in+");
     expect(tip.querySelector("kbd")?.textContent).toBe("+");
-    expect(button.hasAttribute("title")).toBe(false);
+    expect(button.title).toBe("");
 
     act(() => void fireEvent.pointerOut(button, { relatedTarget: screen.getByText("Elsewhere") }));
     expect(screen.queryByRole("tooltip")).toBeNull();
@@ -166,10 +166,13 @@ describe("tooltips", () => {
     fireEvent.pointerOver(button);
     act(() => void vi.advanceTimersByTime(TIP_DELAY_MS));
     expect(screen.queryByRole("tooltip")).toBeNull();
-    expect(button.hasAttribute("title")).toBe(false);
+    expect(button.title).toBe("");
     fireEvent.pointerOut(button, { relatedTarget: document.body });
     expect(button.title).toBe("Opens the page");
   });
+
+  /** What the browser would show in a box of its own: the nearest title around the pointer that says something. */
+  const browserBox = (place: Element | null): string | null => (place instanceof HTMLElement ? place.title || browserBox(place.parentElement) : null);
 
   it("keep it away after a press too, and whatever else happens until the pointer has left", async () => {
     const bar = (title: string) => (
@@ -186,8 +189,7 @@ describe("tooltips", () => {
     const { container, rerender } = render(bar("Show the list (Ctrl+L)"));
     const button = container.querySelector("button")!;
     const row = button.parentElement!;
-    /** What the browser would show: the nearest title around the pointer. */
-    const box = () => button.closest("[title]")?.getAttribute("title") ?? null;
+    const box = () => browserBox(button);
     expect(box()).toBe("Show the list (Ctrl+L)");
     fireEvent.pointerOver(button);
     expect(box()).toBeNull();
@@ -203,12 +205,52 @@ describe("tooltips", () => {
     expect(box()).toBeNull();
     // On to the row around it: that one is quiet, the button has its title again.
     fireEvent.pointerOut(button, { relatedTarget: row });
-    expect([button.title, row.hasAttribute("title")]).toEqual(["Hide the list (Ctrl+L)", false]);
+    expect([button.title, row.title]).toEqual(["Hide the list (Ctrl+L)", ""]);
     fireEvent.pointerOut(row, { relatedTarget: screen.getByLabelText("Elsewhere") });
     expect([button.title, row.title]).toEqual(["Hide the list (Ctrl+L)", "The whole row"]);
     // What comes under a pointer that stands still is pressed without having been gone to.
     fireEvent.pointerDown(button);
     expect(box()).toBeNull();
+  });
+
+  it("see a title that comes or goes while the pointer is there", async () => {
+    const card = (title?: string) => (
+      <>
+        <Tooltips />
+        <div data-testid="card" title={title}>
+          <button type="button">
+            <svg />
+          </button>
+        </div>
+      </>
+    );
+    const { container, rerender } = render(card());
+    const button = container.querySelector("button")!;
+    const around = screen.getByTestId("card");
+    const now = async (title?: string) => {
+      rerender(card(title));
+      await act(async () => {});
+    };
+    fireEvent.pointerOver(button);
+    fireEvent.pointerDown(button);
+    // Picked now, and it says what comes next: in the app's own way only.
+    await now("Double-click to use it");
+    expect(browserBox(button)).toBeNull();
+    fireEvent.pointerOver(button);
+    act(() => void vi.advanceTimersByTime(TIP_DELAY_MS));
+    expect(screen.getByRole("tooltip").textContent).toBe("Double-click to use it");
+    // In use: there is nothing to say any more, also once the pointer has left and come back.
+    fireEvent.pointerDown(button);
+    await now();
+    fireEvent.pointerOut(button, { relatedTarget: document.body });
+    expect(around.hasAttribute("title")).toBe(false);
+    fireEvent.pointerOver(button);
+    act(() => void vi.advanceTimersByTime(TIP_DELAY_MS));
+    expect(around.hasAttribute("title")).toBe(false);
+    // Said again after the pointer has left, it stays as the app wrote it.
+    fireEvent.pointerOut(button, { relatedTarget: document.body });
+    await now("Double-click to use it");
+    expect(around.title).toBe("Double-click to use it");
   });
 
   it("serve the blocks in the editor's text that are drawn by themselves, and leave those that hold text alone", () => {
@@ -239,6 +281,27 @@ describe("tooltips", () => {
     const fold = block("toggle", document.body);
     fireEvent.pointerOver(fold);
     expect(fold.title).toBe("Fold this");
+  });
+
+  it("leave it to the browser to say at the pointer where a link in a terminal leads", async () => {
+    render(
+      <>
+        <Tooltips />
+        <div className="kasten-term-host">
+          <span>https://example.com/</span>
+        </div>
+      </>,
+    );
+    const link = screen.getByText("https://example.com/");
+    const host = link.parentElement!;
+    fireEvent.pointerOver(link);
+    // The terminal gives it once it knows that the pointer is on a link.
+    host.title = "https://example.com/\nCtrl+click to open";
+    await act(async () => {});
+    fireEvent.pointerOver(link);
+    act(() => void vi.advanceTimersByTime(TIP_DELAY_MS));
+    expect(host.title).toBe("https://example.com/\nCtrl+click to open");
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
   it("leave the editor's text alone", () => {
