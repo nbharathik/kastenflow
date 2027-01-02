@@ -1,0 +1,80 @@
+name: Windows build to look at
+
+# Only for this branch and only until 1.2.7 is out: the app as Windows runs it,
+# built quickly, for look-windows.yml to open and look at. It is no release.
+on:
+  push:
+    branches: [release/1.2.7]
+    paths: [".github/workflows/look-build.yml"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  NODE_VERSION: "24"
+  PNPM_VERSION: "12.28.0"
+
+jobs:
+  frontend:
+    name: The app's pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - run: npm install --global pnpm@${{ env.PNPM_VERSION }}
+      - name: Install the pinned Rust toolchain
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal --target wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: false
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/build-wasm.mjs --install
+      - run: pnpm -C app exec vite build
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: look-pages
+          path: app/dist
+          retention-days: 2
+
+  # The name is the one of ci.yml's job, whose cache it reads.
+  rust:
+    name: The app for Windows
+    needs: frontend
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal --component rustfmt,clippy
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: look-pages
+          path: app/dist
+      - name: Build the app
+        shell: bash
+        working-directory: app/src-tauri
+        run: cargo build --locked --bin kasten-app --features tauri/custom-protocol
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: look-app
+          path: target/debug/kasten-app.exe
+          retention-days: 2
+          compression-level: 3
