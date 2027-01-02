@@ -1,5 +1,5 @@
 name: Windows build to look at
-# Built again for the names after a press and the folder a terminal starts in.
+# Built again for the final names after a press and the folder a terminal starts in.
 
 # Only for this branch and only until 1.2.7 is out: the app as Windows runs it,
 # built quickly, for look-windows.yml to open and look at. It is no release.

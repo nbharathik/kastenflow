@@ -466,7 +466,7 @@ async function look() {
     }
   });
   await step("terminal", async () => {
-    const said = () => page.evaluate(() => [...document.querySelectorAll(".xterm-rows")].map((rows) => rows.textContent.replace(/\s+/g, " ").trim().slice(-300)));
+    const said = () => page.evaluate(() => [...document.querySelectorAll(".xterm-rows")].map((rows) => rows.textContent.replace(/\s+/g, " ").trim().slice(-900)));
     await find(page, "new terminal", 5000);
     await shot("terminal");
     await page.getByText("Shell", { exact: true }).first().click();
