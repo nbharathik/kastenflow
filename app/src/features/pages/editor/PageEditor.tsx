@@ -5,6 +5,7 @@ import "./styles/notion.css";
 import "./styles/mentions.css";
 import "./styles/blocks.css";
 import "./styles/menus.css";
+import "./styles/tools.css";
 import "./styles/agent.css";
 import "./styles/live.css";
 

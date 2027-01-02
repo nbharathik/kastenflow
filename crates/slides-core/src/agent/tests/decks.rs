@@ -1,6 +1,6 @@
 //! Making a deck from an outline, and looking at decks.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{Kit, OUTLINE, with_picture};
 use crate::canonical;
@@ -247,6 +247,40 @@ fn the_outline_layouts_and_theme_can_be_read_and_the_only_deck_need_not_be_named
         ask.contains("tool-use-in-models.deck") && ask.contains("second.deck"),
         "{ask}"
     );
+}
+
+#[test]
+fn a_title_two_decks_share_is_said_to_name_neither() {
+    let mut kit = Kit::new();
+    let name = kit.make("# First\n\n## A\n- x");
+    let alone = kit.ok("list_decks", json!({}));
+    assert!(alone.get("note").is_none(), "{alone}");
+    let same = canonical::write(&kit.deck(&name)).unwrap();
+    kit.store.put("older.deck", &same);
+    let note = kit.ok("list_decks", json!({}))["note"].to_string();
+    assert!(
+        note.contains("“First”") && note.contains("`name`"),
+        "{note}"
+    );
+}
+
+#[test]
+fn an_empty_slide_is_the_whole_deck_to_a_look_and_no_slide_to_a_change() {
+    let mut kit = Kit::new();
+    let name = kit.make("# D\n\n## A\n- x");
+    let whole = kit.call("lint_deck", json!({ "deck": name })).unwrap();
+    for empty in [json!(""), json!("  "), Value::Null] {
+        let asked = json!({ "deck": name, "slide": empty, "severity": "" });
+        assert_eq!(
+            kit.call("lint_deck", asked).unwrap().text,
+            whole.text,
+            "{empty}"
+        );
+        let asked = json!({ "deck": name, "slide": empty, "status": "" });
+        kit.ok("list_deck_comments", asked);
+    }
+    let why = kit.err("get_slide", json!({ "deck": name, "slide": "" }));
+    assert!(why.starts_with("Name the slide"), "{why}");
 }
 
 #[test]

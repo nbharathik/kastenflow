@@ -2,12 +2,12 @@
 
 .demo-history {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1.35fr) minmax(0, 1fr);
 }
 
 .dh-page {
-  min-height: 440px;
   padding: 28px clamp(20px, 3vw, 36px);
+  overflow-y: auto;
   border-right: 1px solid var(--line);
 }
 
@@ -96,6 +96,7 @@
   align-content: start;
   gap: 14px;
   padding: 24px;
+  overflow-y: auto;
   background: var(--panel);
 }
 

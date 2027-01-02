@@ -37,12 +37,17 @@ export async function readRows(ctx: StillContext, tag: string, name: string, own
   const view = own ?? views.find((v) => v.name.toLowerCase() === name.trim().toLowerCase()) ?? views[0]!;
   const all = notesWith(ctx.notes, called);
   if (!schema && all.length === 0) return null;
-  const carrying = scoped(all, view, projectFolderOf(ctx.from));
+  return rowsAmong(ctx, scoped(all, view, projectFolderOf(ctx.from)), { tag: called, schema, view, views: views.length, schemas });
+}
+
+/** The rows a view shows of the notes it covers. */
+export async function rowsAmong(ctx: StillContext, covered: NoteMeta[], about: Pick<DatabaseRows, "tag" | "schema" | "view" | "views" | "schemas">): Promise<DatabaseRows> {
+  const { tag, schema, view } = about;
   // Without the core's answer the calculated cells stay empty; the rest of the table still says what it says.
-  const fill = formulaDefs(schema).length > 0 ? await ctx.client.tagFormulas(called, ctx.today).catch(() => null) : null;
-  const tagged = withFormulas(carrying, fill);
+  const fill = formulaDefs(schema).length > 0 ? await ctx.client.tagFormulas(tag, ctx.today).catch(() => null) : null;
+  const tagged = withFormulas(covered, fill);
   const shown = applyView(tagged, view, schema, { today: ctx.today, weekStart: usePrefs.getState().weekStart });
-  return { tag: called, schema, view, views: views.length, schemas, tagged, shown: withoutSubItems(shown, tagged, view), problems: fill?.problems ?? NO_PROBLEMS, notes: ctx.notes };
+  return { ...about, tagged, shown: withoutSubItems(shown, tagged, view), problems: fill?.problems ?? NO_PROBLEMS, notes: ctx.notes };
 }
 
 /** "Hide sub-items" of the views that are no table and no calendar. */

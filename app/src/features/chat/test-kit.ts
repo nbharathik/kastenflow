@@ -5,6 +5,7 @@ import type { NoteFile } from "../../lib/vault/types";
 import { DEFAULT_BUDGETS, DEFAULT_CHAT_LIMITS, type AttachKind, type Binding, type ChatBudgets, type ChatLimits, type ChatSnapshot, type ImportedBindings, type LoadedThread, type RequestOutcome, type Said, type ThreadSummary } from "./agent-types";
 import { forgetCapabilities, type ModelCapabilities } from "./capabilities";
 import type { ChatClient } from "./client";
+import { useFront } from "./front";
 import { BUILT_IN_ACTIONS } from "./preview/actions";
 import { useChat } from "./store";
 import type { ActionCatalog, ActionRun, ApplyResult, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderDraft, FoundHere, Recalculated, WriteRequest } from "./types";
@@ -390,12 +391,13 @@ export function scriptedChat(providers: ChatProvider[] = [CLAUDE]): Scripted {
   return client;
 }
 
-/** An empty chat store on `client`. */
+/** An empty chat store on `client`, with the mini chat as the one used last. */
 export function resetChat(client: ChatClient): void {
   forgetCapabilities();
-  useChat.setState({ threads: {}, order: [], active: null, saved: {}, savedLoaded: false });
+  useFront.setState({ front: "popup", sheet: false, over: false });
+  useChat.setState({ threads: {}, order: [], active: null, behind: null, front: "popup", saved: {}, savedLoaded: false, failedOpen: null });
   useChat.getState().connect(client);
 }
 
-/** The button that opens the chat. A page's editor, once loaded, has an "Ask AI" too, on the bar it shows at picked text. */
+/** The round button, which opens the mini chat. A page's editor, once loaded, has an "Ask AI" too, on the bar it shows at picked text. */
 export const chatButton = (name: string, element: Element | null) => name === "Ask AI" && !element?.closest(".milkdown");

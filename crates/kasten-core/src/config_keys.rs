@@ -92,11 +92,12 @@ pub struct AgentsConfig {
     pub extra: Extra,
 }
 
+/// A mode as the app names it.
 fn named(mode: AgentMode) -> &'static str {
     match mode {
-        AgentMode::Review => "Review everything",
+        AgentMode::Review => "Ask first",
         AgentMode::Balanced => "Balanced",
-        AgentMode::Autonomous => "Autonomous",
+        AgentMode::Autonomous => "Auto",
     }
 }
 
@@ -120,7 +121,7 @@ impl Config {
         let mut more = Vec::new();
         let vault = freer(None);
         if let Some((was, is)) = vault {
-            more.push(format!("Agents work in {is} instead of {was}"));
+            more.push(format!("Agents are on {is} instead of {was}"));
         }
         let none = AgentsConfig::default();
         let was = self.agents.as_ref().unwrap_or(&none);

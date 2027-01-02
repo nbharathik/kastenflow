@@ -43,6 +43,7 @@
 
 .ks-pg-way:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 
 .ks-pg-way.is-on {

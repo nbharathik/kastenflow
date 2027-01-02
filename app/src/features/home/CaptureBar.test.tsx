@@ -208,7 +208,6 @@ describe("a slash at the start", () => {
       "Quick note",
       "Today's journal",
       "From a template",
-      "New project",
       "New deck",
       "New whiteboard",
       "New smart page",

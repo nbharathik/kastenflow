@@ -1,10 +1,9 @@
 // The box of a fold: it holds the button that folds and what is folded, and
-// lets what is under it slide when it opens or shuts (fold-glide.ts). Mark
-// what comes and goes `data-fold-body`.
+// keeps the button where it was pressed (fold.ts).
 
 import { createElement, useRef, type HTMLAttributes, type ReactNode, type RefObject } from "react";
 
-import { useFoldGlide } from "./fold-glide";
+import { useFold } from "./fold";
 
 interface FoldBoxProps extends HTMLAttributes<HTMLElement> {
   open: boolean;
@@ -24,6 +23,6 @@ interface FoldBoxProps extends HTMLAttributes<HTMLElement> {
 export function FoldBox({ open, stage, head, as = "div", boxRef, children, ...rest }: FoldBoxProps) {
   const own = useRef<HTMLElement>(null);
   const box = boxRef ?? own;
-  useFoldGlide(box, open, { stage, head });
+  useFold(box, open, { stage, head });
   return createElement(as, { ...rest, ref: box }, children);
 }

@@ -26,7 +26,7 @@ describe("Dialogs", () => {
   });
 
   it("has a dialog for every name the window knows", async () => {
-    const names = ["find", "layouts", "theme", "background", "shortcuts", "insert", "table", "link", "export", "about"] as const;
+    const names = ["find", "layouts", "theme", "background", "shortcuts", "insert", "link", "export", "about"] as const;
     for (const name of names) {
       const kit = await mountDialogs({ dialog: name, elements: [textBox({ x: 10, y: 10, w: 100, h: 40 }, "Hi")] });
       expect(document.querySelector("[role=dialog]"), name).not.toBeNull();

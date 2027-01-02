@@ -25,6 +25,7 @@ interface Props {
   folder: string;
   keys: TaskKeys;
   menu: BarMenu | null;
+  place: "foot" | "under";
   onMenu(menu: BarMenu | null): void;
   onPickAll(): void;
   onClear(): void;
@@ -35,7 +36,7 @@ interface Props {
   onTrash(): void;
 }
 
-export function TasksBar({ picked, total, folder, keys, menu, onMenu, onPickAll, onClear, onStatus, onDay, onMove, onTag, onTrash }: Props) {
+export function TasksBar({ picked, total, folder, keys, menu, place, onMenu, onPickAll, onClear, onStatus, onDay, onMove, onTag, onTrash }: Props) {
   const bar = useRef<HTMLDivElement>(null);
   const notes = useWorkspace((s) => s.notes);
   const weekStart = usePrefs((s) => s.weekStart);
@@ -51,7 +52,7 @@ export function TasksBar({ picked, total, folder, keys, menu, onMenu, onPickAll,
     return tag && !tags.some((t) => t.toLowerCase() === tag.toLowerCase()) ? tag : null;
   };
   return (
-    <PickBar label="Picked tasks" bar={bar} count={picked.length} total={total} onPickAll={onPickAll} onClear={onClear}>
+    <PickBar label="Picked tasks" bar={bar} place={place} count={picked.length} total={total} onPickAll={onPickAll} onClear={onClear}>
       <PickAction label="Status" keys="S" open={menu === "status"} onPress={() => toggle("status")}>
         {menu === "status" && (
           <Picker

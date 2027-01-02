@@ -76,10 +76,10 @@ let listening = false;
 export function agentBadge(mark: AgentMark, actions: () => AgentActions): HTMLElement {
   const anchor = el("div", "kasten-agent-anchor");
   anchor.contentEditable = "false";
-  const badge = el("button", "kasten-agent-badge", { type: "button", title: `Written by ${mark.client}, ${relativeTime(mark.time)}` });
+  const badge = el("button", "kasten-agent-badge", { type: "button" });
   badge.setAttribute("aria-haspopup", "dialog");
   badge.setAttribute("aria-label", `Written by ${mark.client}`);
-  badge.append(withGlyph(el("span", "kasten-agent-star"), "icon:agent", 12), el("span", "kasten-agent-name", { textContent: mark.client }));
+  badge.append(withGlyph(el("span", "kasten-agent-star"), "icon:agent", 12), el("span", "kasten-agent-badge-name", { textContent: mark.client }));
   // Keep the caret where it is.
   badge.addEventListener("mousedown", (event) => event.preventDefault());
   badge.addEventListener("click", () => {
@@ -89,9 +89,9 @@ export function agentBadge(mark: AgentMark, actions: () => AgentActions): HTMLEl
   });
   // Keep and Undo for the writing, shown on hover and focus when the page's tint is on (agent.css).
   const quick = el("span", "kasten-agent-quick");
-  const keep = el("button", "", { type: "button", textContent: "Keep", title: "Keep the agent's writing on this page as it stands" });
+  const keep = el("button", "", { type: "button", textContent: "Keep" });
   keep.addEventListener("click", () => void actions().accept().catch(said("Could not keep the agent's writing")));
-  const undo = el("button", "", { type: "button", textContent: "Undo", title: "Undo what this agent session changed (asks first)" });
+  const undo = el("button", "", { type: "button", textContent: "Undo" });
   undo.addEventListener("click", () => {
     current?.close();
     current = new Card(badge, mark, actions, { kind: "confirm" });

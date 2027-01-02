@@ -1,9 +1,9 @@
 // One line per tool call in an answer: what the chat did, such as "Created
 // card “Hotel ideas”", with links to the notes and boards it touched. A
-// spinner while it works; red when the core refused; a link to Review when
-// the change waits there.
+// spinner while it works; a link to Review when the change waits there. Steps
+// that did not work have a line of their own (FailedSteps.tsx).
 
-import { memo, useState, type MouseEvent } from "react";
+import { memo, type MouseEvent } from "react";
 
 import { useBoards } from "../../boards/store";
 import { howFrom, useWorkspace } from "../../workspace/store";
@@ -15,16 +15,14 @@ import { ToolPictures } from "./ToolPictures";
 import { Icon } from "../../../ui/Icon";
 import { isPagePath } from "../../../lib/vault/note-name";
 
-/** Whether a step must stay in sight when its run is folded: one that failed, did not finish, or waits for review. The one under way is what the run's line says. */
-export const needsEye = (part: ToolPart, live = false): boolean => (part.result ? !part.result.ok || waitsForReview(part) : !live);
+/** Whether a step must stay in sight when its run is folded: one that did not finish, or waits for review. The one under way is what the run's line says. */
+export const needsEye = (part: ToolPart, live = false): boolean => (part.result ? waitsForReview(part) : !live);
 
 export const ToolRow = memo(function ToolRow({ part, live }: { part: ToolPart; live: boolean }) {
   const links = useChatLinks();
   const notes = useWorkspace((s) => s.notes);
   const boards = useBoards((s) => s.list);
   const { result } = part;
-  // A row that appears while the answer streams enters; those of a finished answer opened from the list do not.
-  const [enters] = useState(live);
   const state = result ? (result.ok ? "done" : "failed") : live ? "working" : "unfinished";
   const summary = state === "working" ? stepWords(part, (path) => nameOf(path, { notes, boards })) : summaryOf(part);
   const review = result ? REVIEW.exec(summary) : null;
@@ -36,7 +34,7 @@ export const ToolRow = memo(function ToolRow({ part, live }: { part: ToolPart; l
 
   return (
     <>
-    <div className={enters ? "kasten-chat-tool is-entering" : "kasten-chat-tool"} data-state={state} data-flip={part.call.id || undefined}>
+    <div className="kasten-chat-tool" data-state={state}>
       <span className="kasten-chat-tool-icon" aria-hidden="true">
         {state === "working" ? <span className="kasten-chat-spinner" /> : state === "done" ? <Icon name="check" className="size-3.5" /> : state === "failed" ? <Icon name="alert" className="size-3.5" /> : "–"}
       </span>

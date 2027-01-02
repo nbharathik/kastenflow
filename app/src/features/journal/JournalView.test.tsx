@@ -133,7 +133,7 @@ describe("journal", () => {
     await openJournal();
     const toggle = await screen.findByRole("button", { name: /On this day/ }, { timeout: 20_000 });
     await expect.poll(() => toggle.textContent).toContain("1 due");
-    const footer = screen.getByRole("contentinfo", { name: "About this page" });
+    const footer = screen.getByRole("contentinfo", { name: "About this day" });
     expect(footer.textContent).not.toContain("Ship the release");
     await act(async () => fireEvent.click(toggle));
     const strip = screen.getByLabelText("On this day");

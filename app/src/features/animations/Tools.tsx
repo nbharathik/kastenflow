@@ -1,6 +1,6 @@
-// The small bar of an animation that is pointed at or picked: change it in words, open its panel, and a menu with the rest. A page, a
+// The small bar of an animation that is picked or used: change it in words, open its panel, and a menu with the rest. A page, a
 // deck and a whiteboard show the same one; what only one of them can do comes in as `actions`. The place decides when the bar is seen:
-// it gives `className` its hover and focus rules, and keeps the room for it.
+// it gives `className` its rules, and keeps the room for it.
 
 import "./animations.css";
 

@@ -44,7 +44,12 @@
     background-color var(--motion-fast),
     color var(--motion-fast);
 
-  .kasten-table-row:hover &,
+  /* Once the mouse rests on the row, and always on the one the keys are on. */
+  .kasten-table-row:hover & {
+    opacity: 1;
+    transition-delay: var(--motion-rest), 0s, 0s;
+  }
+  .kasten-table-scroll:focus .kasten-table-cell.is-active &,
   &:focus-visible {
     opacity: 1;
   }
@@ -62,10 +67,9 @@
 /* A picked row. */
 .kasten-table-row.is-picked {
   --row-bg: color-mix(in srgb, var(--color-accent) 8%, var(--color-canvas));
-  --row-hover: color-mix(in srgb, var(--color-accent) 12%, var(--color-canvas));
 }
 
-/* "Open beside" and "…" at the end of a title. The title gives up its end for them, so that they never lie on its words. */
+/* "…" at the end of a title, once the mouse rests on the row, and always on the one the keys are on. The title gives up its end for it as it comes, so that it never lies on its words. */
 .kasten-table-row-tools {
   position: absolute;
   top: 50%;
@@ -79,28 +83,37 @@
     opacity var(--motion-fast),
     visibility var(--motion-fast);
 
-  .kasten-table-row:hover .kasten-table-cell:not(.is-editing) > &,
+  .kasten-table-row:hover .kasten-table-cell:not(.is-editing) > & {
+    visibility: visible;
+    opacity: 1;
+    transition-delay: var(--motion-rest);
+  }
   .kasten-table-scroll:focus .kasten-table-cell.is-active:not(.is-editing) > & {
     visibility: visible;
     opacity: 1;
+    transition-delay: 0s;
   }
 }
 
-.kasten-table-row:hover > .kasten-table-cell.is-title:not(.is-editing),
+.kasten-table-row:hover > .kasten-table-cell.is-title:not(.is-editing) {
+  padding-right: 32px;
+  transition: padding-right 0s var(--motion-rest);
+}
 .kasten-table-scroll:focus .kasten-table-cell.is-title.is-active:not(.is-editing),
 /* Wrapped titles keep the room, or their lines would break anew as the pointer passes. */
 .kasten-table.is-wrap .kasten-table-cell.is-title {
-  padding-right: 58px;
+  padding-right: 32px;
+  transition: none;
 }
 
-/* No pointer to rest on a row: they are always there. */
+/* No pointer to rest on a row: it is always there. */
 @media (hover: none) {
   .kasten-table-row-tools {
     visibility: visible;
     opacity: 1;
   }
   .kasten-table-cell.is-title:not(.is-editing) {
-    padding-right: 58px;
+    padding-right: 32px;
   }
 }
 

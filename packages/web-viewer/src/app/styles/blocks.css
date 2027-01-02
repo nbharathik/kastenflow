@@ -100,13 +100,17 @@
   min-width: 5rem;
   max-width: 20rem;
   padding: 7px 11px;
-  border: 1px solid var(--line-strong);
+  border: 0 solid var(--line);
+  border-bottom-width: 1px;
   text-align: left;
   vertical-align: top;
 }
+.table :is(th, td) + :is(th, td) {
+  border-left-width: 1px;
+}
 .table th {
-  background: var(--panel);
-  font-weight: 600;
+  color: var(--muted);
+  font-weight: 500;
 }
 .table .to-right {
   text-align: right;

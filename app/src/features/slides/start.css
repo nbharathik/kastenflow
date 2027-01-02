@@ -59,6 +59,7 @@
   }
   .st-list:not([data-by-keys]) .st-tile:hover .st-picture::after {
     box-shadow: var(--shadow-ring-strong);
+    transition: box-shadow 0s var(--motion-rest);
   }
   .st-name {
     display: block;
@@ -135,6 +136,7 @@
     flex-direction: column;
     gap: var(--space-5);
     overflow-y: auto;
+    scrollbar-gutter: stable;
     /* Room for the hairlines round the pictures. */
     padding: 1px;
   }

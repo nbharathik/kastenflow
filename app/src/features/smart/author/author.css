@@ -15,6 +15,7 @@
   gap: 6px;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   font-size: var(--text-13);
 }
 
@@ -40,9 +41,11 @@
   cursor: pointer;
 }
 
-.kasten-author-file:hover,
-.kasten-author-file:focus-visible {
+.kasten-author-file:is(:hover, :focus-visible) {
   background: var(--color-hover);
+}
+.kasten-author-file:hover:not(:focus-visible) {
+  transition: background-color 0s var(--motion-rest);
 }
 
 .kasten-author-file[aria-current="true"] {
@@ -125,6 +128,7 @@
 
 .kasten-author-editor .cm-scroller {
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .kasten-author-preview {
@@ -142,6 +146,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(12rem, 1fr) minmax(12rem, 1fr);
     overflow: auto;
+    scrollbar-gutter: stable;
   }
 
   .kasten-author-tree {

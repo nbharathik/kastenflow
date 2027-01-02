@@ -57,6 +57,7 @@ function everyCall(): Required<LinkProvider> {
     createDatabase: vi.fn(),
     viewOf: vi.fn(),
     projectViews: vi.fn(() => []),
+    isHomePart: vi.fn(() => false),
     mountProjectView: vi.fn(() => () => {}),
     openProjectView: vi.fn(),
     madeColumns: vi.fn(),
@@ -91,6 +92,14 @@ describe("forwardLinks", () => {
     expect(page.askAbout).toHaveBeenCalledWith({ text: "a block", heading: "Intro" });
     expect(page.copyText).toHaveBeenCalledWith("a,b", "Copied");
     expect(page.turnTableIntoDatabase).toHaveBeenCalledWith({ tag: "x" }, { index: 0 });
+  });
+
+  it("hands on all a call was given, also what picks a link in its menu", () => {
+    const page = everyCall();
+    const held = forwardLinks(() => page);
+    const [event, select] = [new MouseEvent("contextmenu"), { picked: false, run: vi.fn() }];
+    expect(held.openMenu?.(event, "library/a.md", select)).toBe(true);
+    expect(page.openMenu).toHaveBeenCalledWith(event, "library/a.md", select);
   });
 
   it("leaves the optional calls out when the page has none, so the menus do not offer them", () => {

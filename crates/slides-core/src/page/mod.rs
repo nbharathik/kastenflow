@@ -25,6 +25,7 @@ mod inline;
 mod lines;
 mod made;
 mod parse;
+mod picture;
 mod sections;
 mod slides;
 mod storyboard;
@@ -45,6 +46,7 @@ pub use form::{Form, make};
 pub use inline::page_link;
 pub use made::{is_fingerprint, made_of};
 pub use parse::blocks;
+pub use picture::{picture_at, picture_line, picture_of};
 pub use sections::{fingerprint, plain, section_markdown, sections, strip_frontmatter};
 pub use slides::{Part, parts};
 pub use storyboard::{

@@ -47,21 +47,23 @@ function copyOf(client: VaultClient, path: string): Copy {
 }
 
 /** The cover as a CSS background, or null for none; a plain one until its picture is there. `wanted`: whether the card shows covers. */
-export function useCover(note: NoteMeta, wanted: boolean): string | null {
+export function useCover(note: Pick<NoteMeta, "path" | "cover">, wanted: boolean): string | null {
   const client = useWorkspace((s) => s.client);
   const cover = wanted && note.cover ? note.cover : null;
   const path = cover && isPictureCover(cover) ? resolveLink(note.path, cover) : null;
   const copy = client && path ? copyOf(client, path) : null;
   const [, arrived] = useState<Copy | null>(null);
+  const waits = copy !== null && copy.url === undefined;
   useEffect(() => {
-    if (!copy || copy.url !== undefined) return;
+    // As it was drawn: the copy can have come since, and then nobody else draws the card again.
+    if (!copy || !waits) return;
     let current = true;
     void copy.coming.then(() => current && arrived(copy));
     return () => {
       current = false;
     };
-  }, [copy]);
+  }, [copy, waits]);
   if (!cover) return null;
-  if (copy && copy.url === undefined) return "var(--color-soft)";
+  if (waits) return "var(--color-soft)";
   return coverBackground(cover, (src) => copy?.url ?? ((path && fileUrl(path)) || src));
 }

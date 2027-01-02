@@ -134,10 +134,10 @@ describe("copying", () => {
   });
 
   it("gives links to others as the words they show, and to a page as links", () => {
-    const page = "see [[Page]], [[Page#Part|my words]] and [[sources/paper.pdf]]";
+    const page = "see [[Page]], [[Page#Part|my words]], [[sources/paper.pdf]] and [[#view:Today]]";
     editor.open(`${page}\n`);
     const { dom, text } = copied();
-    expect(dom.textContent).toBe("see Page, my words and paper.pdf");
+    expect(dom.textContent).toBe("see Page, my words, paper.pdf and Today");
     const html = dom.innerHTML;
     expect(paste("^", { html, text })).toBe(page);
   });

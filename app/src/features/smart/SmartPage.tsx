@@ -1,16 +1,14 @@
 import "./smart.css";
 import "./author/print.css";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { lazyNow } from "../../lib/lazy-now";
 import { inTauri } from "../../lib/api";
 import type { MenuEntry } from "../../shell/menu-types";
-import { usePaneBars } from "../../shell/pane-bar";
 import { Icon } from "../../ui/Icon";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
-import { useTabId } from "../workspace/pane-context";
 import { tauriSmartBackend, type SmartBackend } from "./backend";
 import { AllowRun } from "./AllowRun";
 import type { AuthorBackend } from "./author/backend";
@@ -57,15 +55,6 @@ export function SmartPage({ pagePath, pageId, title, side, onSide, backend, auth
   const settings = useSettings(pagePath, info?.settings, asked);
   const [problem, setProblem] = useState<string | null>(null);
   const again = useCallback(() => setReload((n) => n + 1), []);
-
-  // No title stands in the page itself, so the row names it, as it does for a page whose title is out of sight.
-  const tab = useTabId();
-  useEffect(() => {
-    if (!tab) return;
-    const { setTitleAway } = usePaneBars.getState();
-    setTitleAway(tab, true);
-    return () => setTitleAway(tab, false);
-  }, [tab]);
 
   const fix = useCallback(() => void import("./chat").then((m) => m.fixErrors(pagePath, title)), [pagePath, title]);
   const more = useMemo<MenuEntry[]>(

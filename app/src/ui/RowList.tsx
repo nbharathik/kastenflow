@@ -14,11 +14,10 @@
 
 import "./rows.css";
 
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 
-import { useFlip } from "../lib/flip";
-import { useFoldGlide } from "../lib/fold-glide";
-import { useListState, type ListGroup, type ListKeys } from "./useListKeys";
+import { useFlip, useNow } from "../lib/flip";
+import { ROW_OPENED, useListState, type ListGroup, type ListKeys } from "./useListKeys";
 
 /** What the list is to screen readers. */
 export type ListRole = "grid" | "listbox" | "tree";
@@ -60,15 +59,25 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
   const pickable = keys.options.pickable === true;
   const context = useRef<ListContext>({ keys, as });
   if (context.current.keys !== keys || context.current.as !== as) context.current = { keys, as };
-  useFlip(box, keys.options.rows, still);
-  // What stands under the list slides along when a group folds.
+  // Rows that were moved or sorted find their places; those under a group that folds are simply there.
   const { rows } = keys.options;
   const folds = useMemo(() => (typeof rows[0] === "string" ? "" : (rows as readonly ListGroup[]).map((group) => (group.folded ? "-" : "+")).join("")), [rows]);
-  useFoldGlide(box, true, { stage: folds, head: "box", flips: true, only: "slide" });
+  const folded = useNow(folds) !== folds;
+  useFlip(box, rows, still || folded);
   // After every drawing: a row's button that had the focus may have gone with its row.
   useLayoutEffect(() => {
     keys.keepFocus();
   });
+
+  useEffect(() => {
+    const el = box.current;
+    const goOn = (event: Event) => {
+      const id = (event.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row;
+      if (id !== undefined) keys.goTo(id);
+    };
+    el?.addEventListener(ROW_OPENED, goOn);
+    return () => el?.removeEventListener(ROW_OPENED, goOn);
+  }, [keys]);
 
   /** The row an event happened in, and whether it was in the row's own part (not a button in it). */
   const rowOf = (target: EventTarget): { id: string; own: boolean; check: boolean } | null => {

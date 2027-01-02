@@ -11,7 +11,7 @@ import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout, type Place } from "../../workspace/tabs";
-import { ChatDock } from "../ChatDock";
+import { MiniChat } from "../MiniChat";
 import { activePath, activeTarget, targetOf, useActiveTarget } from "../open-pages";
 import { reloadPanelPrefs, usePanelPrefs } from "../panel-prefs";
 import { useChat } from "../store";
@@ -92,7 +92,7 @@ describe("the dock's chip follows every kind of tab", () => {
 
   it("no stale page chip on a deck, whiteboard, diagram or LaTeX tab", async () => {
     useBoards.setState({ list: [{ path: "boards/ideas.canvas", title: "Ideas" } as never] });
-    render(<ChatDock />);
+    render(<MiniChat />);
     await expect.poll(chips).toEqual(["Plan"]);
     await goTo({ view: "slides", path: "library/talk.deck" });
     await expect.poll(chips).toEqual(["talk"]);
@@ -115,7 +115,7 @@ describe("the dock's chip follows every kind of tab", () => {
   });
 
   it("sends the LaTeX chip with the message, tied to the file", async () => {
-    render(<ChatDock />);
+    render(<MiniChat />);
     await goTo({ view: "plugin:latex", path: "paper/main.tex" });
     await expect.poll(chips).toEqual(["main.tex"]);
     await store().send(store().active!, "Why does it not build?");
@@ -124,7 +124,7 @@ describe("the dock's chip follows every kind of tab", () => {
   });
 
   it("sends the deck chip with the message", async () => {
-    render(<ChatDock />);
+    render(<MiniChat />);
     await goTo({ view: "slides", path: "library/talk.deck" });
     await expect.poll(chips).toEqual(["talk"]);
     await store().send(store().active!, "Tighten the titles");
@@ -134,7 +134,7 @@ describe("the dock's chip follows every kind of tab", () => {
 
 /** Runs the hook for the page in front, as the dock does. */
 function Probe() {
-  useSwitchMode(useActiveTarget());
+  useSwitchMode(useActiveTarget(), true);
   return null;
 }
 
@@ -294,7 +294,7 @@ describe("the old deck-to-chat map", () => {
 describe("hooks", () => {
   it("a switch to the same target does not act twice", async () => {
     usePanelPrefs.getState().set({ onSwitch: "bound" });
-    const view = renderHook(() => useSwitchMode({ kind: "page", path: "library/plan.md" }));
+    const view = renderHook(() => useSwitchMode({ kind: "page", path: "library/plan.md" }, true));
     await waitFor(() => expect(store().active).not.toBeNull());
     const only = store().order.length;
     view.rerender();

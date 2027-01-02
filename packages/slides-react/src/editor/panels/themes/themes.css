@@ -31,6 +31,7 @@
 }
 .ks-th-set:hover {
   border-color: var(--ks-line-strong);
+  transition: border-color 0s var(--ks-rest);
 }
 .ks-th-set.is-on {
   border-color: var(--ks-accent);
@@ -63,6 +64,7 @@
 .ks-th-card:hover {
   border-color: var(--ks-line-strong);
   background: var(--ks-hover);
+  transition: border-color 0s var(--ks-rest), background-color 0s var(--ks-rest);
 }
 .ks-th-card.is-on {
   border-color: var(--ks-accent);

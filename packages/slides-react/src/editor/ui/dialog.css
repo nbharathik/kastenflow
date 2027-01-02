@@ -5,6 +5,8 @@
   z-index: 70;
   display: grid;
   place-items: center;
+  /* Below the host's own row at the window's top, where it has one. */
+  padding-top: var(--ks-window-top, 0);
   background: var(--ks-scrim);
   transition: opacity var(--ks-base) var(--ks-ease);
   @starting-style {
@@ -19,15 +21,19 @@
 .ks-scrim.is-clear {
   background: transparent;
 }
+.ks-scrim.is-away {
+  visibility: hidden;
+}
 .ks-dialog {
   outline: none;
   max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - 32px - var(--ks-window-top, 0px));
   overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--ks-raised);
   border-radius: var(--ks-radius-lg);
   box-shadow: var(--ks-shadow-pop);
-  padding: 20px;
+  padding: 20px max(0px, calc(20px - var(--bar, 0px))) 20px 20px;
   transition:
     translate var(--ks-base) var(--ks-ease),
     scale var(--ks-base) var(--ks-ease);

@@ -1,20 +1,25 @@
-// How much agents may do: the words for each mode, the time box for autonomous
-// mode, and the arithmetic of "until" (the core decides what holds; this only
-// says it and builds what the person picked).
+// How much agents may do: the words for each mode, the time box for Auto, and
+// the arithmetic of "until" (the core decides what holds; this only says it and
+// builds what the person picked). The same three words stand in Settings, in
+// the panel at the side and in a chat's message box. The files keep the names
+// they always had: review, balanced and autonomous.
 
 import type { AgentMode, AgentPolicy, AgentPolicyView } from "../../lib/vault/types";
+import type { IconName } from "../../ui/Icon";
 
 export const MODE_NAMES: Record<AgentMode, string> = {
-  review: "Review everything",
+  review: "Ask first",
   balanced: "Balanced",
-  autonomous: "Autonomous",
+  autonomous: "Auto",
 };
+
+export const MODE_ICONS: Record<AgentMode, IconName> = { review: "hand", balanced: "gauge", autonomous: "zap" };
 
 /** One plain sentence for each. */
 export const MODE_SENTENCES: Record<AgentMode, string> = {
-  review: "Every change an agent wants to make waits for you to look at it first.",
-  balanced: "Small changes go straight in. Big or risky ones wait for you.",
-  autonomous: "Agents work freely, and you can undo it all. A restore point is saved before they start.",
+  review: "Every change waits for your OK.",
+  balanced: "Small changes go in by themselves. Big or risky ones wait for you.",
+  autonomous: "Agents work by themselves, and you can undo it all. A restore point is saved first.",
 };
 
 export type TimeBox = "hour" | "eight" | "open";
@@ -104,7 +109,7 @@ export function waitWords(view: AgentPolicyView | null, titleOf: (folder: string
   for (const mode of ["review", "balanced", "autonomous"] as const) {
     if (mode === here) continue;
     const titles = Object.entries(view?.projects ?? {})
-      // Autonomous that does not hold (its time is over) is balanced.
+      // Auto that does not hold (its time is over) is Balanced.
       .filter(([folder, set]) => (set === "autonomous" && !view?.autonomousProjects.includes(folder) ? "balanced" : set) === mode)
       .map(([folder]) => titleOf(folder))
       .filter((title) => title !== null)
@@ -122,7 +127,7 @@ export function turnedOff(policy: AgentPolicy): AgentPolicy {
   return { mode: policy.mode === "autonomous" ? "balanced" : policy.mode, until: null, projects };
 }
 
-/** The policy when the vault's mode is picked. Autonomous brings its time box (an hour until another is chosen). */
+/** The policy when the vault's mode is picked. Auto brings its time box (an hour until another is chosen). */
 export function withMode(policy: AgentPolicy, mode: AgentMode, box: TimeBox, now: number): AgentPolicy {
   return { ...policy, mode, until: mode === "autonomous" ? untilFor(box, now) : null };
 }

@@ -1,19 +1,13 @@
 //! Reading the lines of a note for a deck: pictures, citations, and the plain
 //! words of a line.
 
+use slides_core::page;
+
 /// A picture a line names: the words that describe it and the address as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Picture {
     pub alt: String,
     pub src: String,
-}
-
-const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "svg"];
-
-/// Whether a file name is one of the pictures a deck can show.
-pub(super) fn is_picture(name: &str) -> bool {
-    name.rsplit_once('.')
-        .is_some_and(|(_, ext)| PICTURES.contains(&ext.trim().to_ascii_lowercase().as_str()))
 }
 
 /// The pictures on a line, `![alt](src)` and `![[name.png|alt]]`, and the line without them.
@@ -23,36 +17,13 @@ pub(super) fn pictures_in(line: &str) -> (Vec<Picture>, String) {
     let mut at = 0;
     while at < line.len() {
         let tail = &line[at..];
-        if let Some(after) = tail.strip_prefix("![[")
-            && let Some(end) = after.find("]]")
-        {
-            let (name, alt) = after[..end].split_once('|').unwrap_or((&after[..end], ""));
-            if is_picture(name) {
-                found.push(Picture {
-                    alt: alt.trim().to_owned(),
-                    src: name.trim().to_owned(),
-                });
-                at += 3 + end + 2;
-                continue;
-            }
-        } else if let Some(after) = tail.strip_prefix("![")
-            && let Some(close) = after.find("](")
-            && let Some(end) = after[close + 2..].find(')')
-        {
-            let target = after[close + 2..close + 2 + end].trim();
-            let src = target
-                .split_whitespace()
-                .next()
-                .unwrap_or("")
-                .trim_matches(['<', '>']);
-            if !src.is_empty() {
-                found.push(Picture {
-                    alt: after[..close].trim().to_owned(),
-                    src: src.to_owned(),
-                });
-                at += 2 + close + 2 + end + 1;
-                continue;
-            }
+        if let Some((alt, src, after)) = page::picture_at(tail) {
+            found.push(Picture {
+                alt: alt.trim().to_owned(),
+                src,
+            });
+            at = line.len() - after.len();
+            continue;
         }
         let Some(ch) = tail.chars().next() else { break };
         rest.push(ch);
@@ -286,7 +257,7 @@ mod tests {
                 },
                 Picture {
                     alt: "A chart".into(),
-                    src: "chart.PNG".into()
+                    src: "assets/chart.PNG".into()
                 },
                 Picture {
                     alt: "x".into(),
@@ -295,10 +266,14 @@ mod tests {
             ]
         );
         assert_eq!(rest, "See  and  here ");
+        let (found, rest) =
+            pictures_in("![Plan](<../assets/My plan (2).png> \"T\") and ![](a%20b.png).");
+        let places: Vec<&str> = found.iter().map(|one| one.src.as_str()).collect();
+        assert_eq!(places, ["../assets/My plan (2).png", "a b.png"]);
+        assert_eq!(rest, " and .");
         let (none, same) = pictures_in("![[Some note]] is an embed of a note");
         assert!(none.is_empty());
         assert_eq!(same, "![[Some note]] is an embed of a note");
-        assert!(is_picture("a.jpeg") && !is_picture("a.pdf") && !is_picture("png"));
     }
 
     #[test]

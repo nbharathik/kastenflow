@@ -1,7 +1,7 @@
 // The AI demo: a chat that makes a change you can keep or undo in one step,
 // and a bigger change that waits for your review.
 
-import { h, icon, mark, wait, whenSeen } from "./dom.js";
+import { h, icon, mark, wait } from "./dom.js";
 
 const b = (text) => h("b", {}, text);
 
@@ -13,7 +13,7 @@ const RUNS = {
     reply: () => ["I made ", b("Packing list"), " with twelve things to bring and linked it from ", b("Seaside trip"), ". What I wrote is marked on both pages."],
     card: {
       kind: "session",
-      title: "Claude's session · 2 changes",
+      title: "Claude's session, 2 changes",
       items: [
         ["add", "Packing list", "new page"],
         ["edit", "Seaside trip", "1 line added"],
@@ -113,5 +113,5 @@ export default function aiDemo(root) {
     play("packing");
   });
   drawChips();
-  whenSeen(root, () => play("packing"));
+  play("packing");
 }

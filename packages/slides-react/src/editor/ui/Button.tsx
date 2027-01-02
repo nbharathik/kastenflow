@@ -24,7 +24,7 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
 }
 
 /**
- * The tooltip is drawn by the stylesheet from `data-tip`; the name for
+ * What may pop up over it is the host's matter (its `title`); the name for
  * assistive technology is `aria-label`. `data-ks-keep-focus` stops a text
  * editor from ending its edit when this button takes the focus.
  */
@@ -36,7 +36,7 @@ export function IconButton({ icon, label, keys, on, menu, text, dot, className =
       className={`ks-btn ks-icon-btn${on ? " is-on" : ""}${text ? " has-text" : ""} ${className}`}
       aria-label={label}
       aria-pressed={on === undefined ? undefined : on}
-      data-tip={keys ? `${label} (${keys})` : label}
+      title={keys ? `${label} (${keys})` : label}
       data-ks-keep-focus=""
       onMouseDown={(event) => event.preventDefault()}
       {...rest}

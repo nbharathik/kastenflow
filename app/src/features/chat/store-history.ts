@@ -86,7 +86,8 @@ export function historyActions(api: StoreApi<ChatState>, kept: Persistence): His
         const gone = new Set(result.deleted);
         const threads = Object.fromEntries(Object.entries(s.threads).filter(([id]) => !gone.has(id)));
         const saved = Object.fromEntries(Object.entries(s.saved).filter(([id]) => !gone.has(id)));
-        return { threads, saved, order: s.order.filter((id) => !gone.has(id)), active: s.active && gone.has(s.active) ? null : s.active };
+        const left = (id: string | null) => (id && gone.has(id) ? null : id);
+        return { threads, saved, order: s.order.filter((id) => !gone.has(id)), active: left(s.active), behind: left(s.behind) };
       });
       return result;
     },
@@ -129,7 +130,7 @@ export function historyActions(api: StoreApi<ChatState>, kept: Persistence): His
 
     async retryOpen(id) {
       const there = await kept.retry(id);
-      if (there) set({ active: id, failedOpen: null });
+      if (there) get().open(id);
       return there;
     },
 

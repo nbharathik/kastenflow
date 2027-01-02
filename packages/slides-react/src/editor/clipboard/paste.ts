@@ -84,7 +84,7 @@ export async function pasteContents(context: CommandContext, contents: ClipConte
   // Before the pictures: a spreadsheet puts a picture of the cells on the clipboard too.
   const cells = options.inPlace ? null : tableOf(contents);
   if (cells) {
-    if (!tooLong(session, contents.text)) insertTable(session, cells.length, cells[0]?.length ?? 0, { cells, at: besideSlots(session, at) });
+    if (!tooLong(session, contents.text)) insertTable(session, cells, besideSlots(session, at));
     return;
   }
   const pictures = contents.files.length > 0 ? contents.files : picturesOfHtml(contents.html);

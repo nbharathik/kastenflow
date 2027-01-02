@@ -235,12 +235,12 @@ class ToolbarView {
   }
 
   private build(): HTMLElement {
-    const bar = el("div", "kasten-toolbar");
+    const bar = el("div", "kasten-text-bar");
     bar.dataset.show = "false";
     bar.setAttribute("role", "toolbar");
     bar.setAttribute("aria-label", "Selected text");
     toolbarGroups().forEach((group, i) => {
-      if (i > 0) bar.append(el("span", "kasten-toolbar-line", { ariaHidden: "true" }));
+      if (i > 0) bar.append(el("span", "kasten-text-bar-line", { ariaHidden: "true" }));
       for (const item of group.items) bar.append(this.button(item));
     });
     // The words stay picked, and the text keeps the focus, while the bar is pressed.
@@ -253,7 +253,7 @@ class ToolbarView {
   }
 
   private button(item: ToolbarItem): HTMLButtonElement {
-    const button = el("button", "kasten-toolbar-item", { type: "button", tabIndex: this.buttons.length === 0 ? 0 : -1, innerHTML: item.icon });
+    const button = el("button", "kasten-text-bar-item", { type: "button", tabIndex: this.buttons.length === 0 ? 0 : -1, innerHTML: item.icon });
     button.dataset.toolbarItem = item.key;
     button.title = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
     button.setAttribute("aria-label", item.label);

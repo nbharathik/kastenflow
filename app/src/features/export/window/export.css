@@ -100,6 +100,7 @@
 
 .kasten-export-contents {
   overflow: auto;
+  scrollbar-gutter: stable;
   min-width: 0;
   padding: 20px 24px;
   background: var(--color-panel);
@@ -160,11 +161,12 @@
 .kasten-export-choices {
   display: flex;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   min-height: 0;
   flex: 1;
   flex-direction: column;
   gap: 16px;
-  padding: 8px 18px 16px;
+  padding: 8px max(0px, calc(18px - var(--bar))) 16px 18px;
 }
 
 .kasten-export-legend {

@@ -250,7 +250,7 @@ describe("Position", () => {
 
   it("carries the keys in its tooltips, from the command list", async () => {
     await mount({ elements: [rect(0, 0, 50, 50)] });
-    const tip = screen.getByRole("button", { name: "Bring to front" }).getAttribute("data-tip");
+    const tip = screen.getByRole("button", { name: "Bring to front" }).getAttribute("title");
     expect(tip).toMatch(/^Bring to front \((Ctrl\+Shift\+Up|⌘⇧Up)\)$/);
   });
 });

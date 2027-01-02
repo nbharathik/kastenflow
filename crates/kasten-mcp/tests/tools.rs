@@ -357,3 +357,37 @@ fn templates_are_listed_proposed_and_used() {
     .unwrap_err();
     assert!(unknown.contains("No template"), "{unknown}");
 }
+
+#[test]
+fn a_list_marks_the_page_that_is_home_and_only_that_one() {
+    let (_v, k, s) = open();
+    let page = |title: &str, home: Value| {
+        let made = call(
+            &k,
+            &s,
+            "create_note",
+            json!({"type": "page", "title": title, "body": "![[#view:Today]]\n", "props": {"home": home}}),
+        )
+        .unwrap();
+        made["result"]["path"].clone()
+    };
+    let marked = |args: Value| -> Vec<Value> {
+        let listed = call(&k, &s, "list_notes", args).unwrap();
+        let notes = listed["notes"].as_array().unwrap().iter();
+        notes
+            .filter(|n| n["home"] == json!(true))
+            .map(|n| n["path"].clone())
+            .collect()
+    };
+    page("Said otherwise", json!("yes"));
+    assert!(marked(json!({})).is_empty());
+    let first = page("Start", json!(true));
+    // Two computers can each make one between two syncs: the app shows the first.
+    page("Another start", json!(true));
+    assert_eq!(marked(json!({})), std::slice::from_ref(&first));
+    assert_eq!(
+        marked(json!({"type": "page", "excerpts": true})),
+        std::slice::from_ref(&first)
+    );
+    assert!(marked(json!({"type": "card"})).is_empty());
+}

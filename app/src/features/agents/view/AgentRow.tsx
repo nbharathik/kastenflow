@@ -3,7 +3,7 @@ import { memo, type CSSProperties } from "react";
 import type { AgentNow, NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
 import { Row } from "../../../ui/Row";
-import { ago, agoLong } from "../../home/when";
+import { ago } from "../../home/when";
 import { clientHue, count } from "../../review/words";
 import { MODE_NAMES } from "../policy";
 import { doingWords, iconOf, nameOf, projectWords } from "./words";
@@ -32,7 +32,7 @@ export const AgentRow = memo(function AgentRow({ agent, notes, tick }: { agent: 
         ...(agent.changes > 0 ? [<span key="changes">{count(agent.changes, "change")}</span>] : []),
         ...(agent.waiting > 0 ? [<span key="waiting" className="text-warning">{agent.waiting} waiting</span>] : []),
         agent.lastSeen > 0 ? (
-          <time key="seen" dateTime={new Date(agent.lastSeen).toISOString()} title={live ? undefined : agoLong(agent.lastSeen)}>
+          <time key="seen" dateTime={new Date(agent.lastSeen).toISOString()}>
             {live ? "now" : ago(agent.lastSeen, Math.max(tick, agent.lastSeen))}
           </time>
         ) : (

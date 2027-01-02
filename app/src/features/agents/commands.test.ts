@@ -1,10 +1,11 @@
-// "Agents: Review everything / Balanced / Autonomous" in the palette.
+// "Agents: Ask first / Balanced / Auto" and "Agent settings" in the palette.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COMMANDS } from "../workspace/overlays/commands";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import { useAgentPanel } from "./panel/state";
 import { useAgentMode } from "./store";
 
 let vault: MemoryVault;
@@ -24,25 +25,31 @@ beforeEach(async () => {
 describe("the agent mode commands", () => {
   it("are three, named as the palette words them", () => {
     const labels = COMMANDS.filter((c) => ["agents-review", "agents-balanced", "agents-autonomous"].includes(c.id)).map((c) => c.label);
-    expect(labels).toEqual(["Agents: Review everything", "Agents: Balanced", "Agents: Autonomous"]);
+    expect(labels).toEqual(["Agents: Ask first", "Agents: Balanced", "Agents: Auto"]);
+  });
+
+  it("stand beside the one that opens all of it at the side", async () => {
+    await run("agents-settings");
+    expect(useAgentPanel.getState()).toMatchObject({ open: true, client: null });
+    useAgentPanel.getState().close();
   });
 
   it("set the vault's mode and say so", async () => {
     await run("agents-review");
     expect(await vault.agentPolicy()).toMatchObject({ mode: "review", active: "review" });
-    expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Agents: Review everything");
+    expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Agents: Ask first");
     await run("agents-balanced");
     expect(await vault.agentPolicy()).toMatchObject({ mode: "balanced", until: null });
     expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Agents: Balanced");
   });
 
-  it("start Autonomous for an hour, and say how to stop it", async () => {
+  it("start Auto for an hour, and say how to stop it", async () => {
     const before = Date.now();
     await run("agents-autonomous");
     const policy = await vault.agentPolicy();
     expect(policy.active).toBe("autonomous");
     expect(Date.parse(policy.until!)).toBeGreaterThanOrEqual(before + 3_600_000);
-    expect(useWorkspace.getState().toasts.at(-1)?.text).toMatch(/^Autonomous agents are on until .*Turn them off from the icon in the top bar/);
+    expect(useWorkspace.getState().toasts.at(-1)?.text).toMatch(/^Agents: Auto until .*The icon in the top bar turns it off\.$/);
   });
 
   it("change nothing when what is set cannot be read (a guess would wipe the per-project modes)", async () => {

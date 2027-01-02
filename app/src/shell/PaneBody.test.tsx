@@ -20,8 +20,8 @@ vi.mock("./ViewOutlet", () => ({
 const tab = (id: string, view: string): Tab => ({ id, place: { view: view as Tab["place"]["view"] }, back: [], forward: [], pinned: false });
 const tabs = [tab("a", "tags"), tab("b", "tasks")];
 
-function Harness({ active, fadeOnMount }: { active: string; fadeOnMount: boolean }) {
-  return <KeepAlive items={tabs} active={active} keep={4} canKeep={() => true} render={(t) => <PaneBody tab={t} fadeOnMount={fadeOnMount} />} />;
+function Harness({ active }: { active: string }) {
+  return <KeepAlive items={tabs} active={active} keep={4} canKeep={() => true} render={(t) => <PaneBody tab={t} />} />;
 }
 
 const animate = vi.fn(() => ({ cancel() {} }));
@@ -40,37 +40,29 @@ afterEach(() => {
 });
 
 describe("a tab kept ready", () => {
-  it("fades in only when newly mounted, never when shown again", () => {
-    const { rerender } = render(<Harness active="a" fadeOnMount />);
-    expect(animate).toHaveBeenCalledTimes(1);
-    rerender(<Harness active="b" fadeOnMount />);
-    expect(animate).toHaveBeenCalledTimes(2);
-    rerender(<Harness active="a" fadeOnMount />);
-    expect(animate).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not fade while motion is off", () => {
-    document.documentElement.dataset.motion = "off";
-    const { rerender } = render(<Harness active="a" fadeOnMount />);
-    rerender(<Harness active="b" fadeOnMount />);
+  it("is there at once, the first time and when shown again", () => {
+    document.documentElement.dataset.motion = "on";
+    const { rerender } = render(<Harness active="a" />);
+    rerender(<Harness active="b" />);
+    rerender(<Harness active="a" />);
     expect(animate).not.toHaveBeenCalled();
   });
 
   it("pauses its media when hidden", () => {
-    const { rerender } = render(<Harness active="a" fadeOnMount={false} />);
+    const { rerender } = render(<Harness active="a" />);
     expect(pause).not.toHaveBeenCalled();
-    rerender(<Harness active="b" fadeOnMount={false} />);
+    rerender(<Harness active="b" />);
     expect(pause).toHaveBeenCalled();
   });
 
   it("gives focus back to where it was when shown again", () => {
-    const { rerender, getByLabelText } = render(<Harness active="a" fadeOnMount={false} />);
+    const { rerender, getByLabelText } = render(<Harness active="a" />);
     const field = getByLabelText("field-tags");
     act(() => field.focus());
     expect(document.activeElement).toBe(field);
-    rerender(<Harness active="b" fadeOnMount={false} />);
+    rerender(<Harness active="b" />);
     act(() => (document.activeElement as HTMLElement | null)?.blur());
-    rerender(<Harness active="a" fadeOnMount={false} />);
+    rerender(<Harness active="a" />);
     expect(document.activeElement).toBe(field);
   });
 });

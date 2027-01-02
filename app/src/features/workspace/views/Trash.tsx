@@ -293,7 +293,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
         </button>
       </div>
       {text !== null && (
-        <div data-fold-body="" role="region" aria-label={`${item.title}, in the trash`} className="mt-2 ml-7 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-panel px-3 py-2 text-13 text-muted">
+        <div role="region" aria-label={`${item.title}, in the trash`} className="mt-2 ml-7 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-panel px-3 py-2 text-13 text-muted">
           {text}
         </div>
       )}

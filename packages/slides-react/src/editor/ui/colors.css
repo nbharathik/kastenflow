@@ -42,11 +42,9 @@
   padding: 0;
   cursor: pointer;
   position: relative;
-  transition: transform var(--ks-fast) var(--ks-ease);
 }
-.ks-swatch:hover {
-  transform: scale(1.14);
-  z-index: 1;
+.ks-swatch:hover:not(.is-on, .is-none, .is-preview) {
+  box-shadow: 0 0 0 2px var(--ks-line-strong);
 }
 .ks-swatch.is-on {
   box-shadow: 0 0 0 2px var(--ks-raised), 0 0 0 4px var(--ks-accent);
@@ -63,9 +61,6 @@
   width: 24px;
   height: 24px;
   cursor: default;
-}
-.ks-swatch.is-preview:hover {
-  transform: none;
 }
 .ks-color-custom {
   display: flex;

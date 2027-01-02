@@ -17,9 +17,10 @@ the page as others will see it, and beside it the exact list of what goes out: e
 every picture, the links that become plain text, and what is left out. Nothing is sent until
 you press **Publish**.
 
-In a project you can leave out any page but the first. For a single page, **With its
-sub-pages** takes those along. Search engines are asked not to list a page unless you choose
-**Let search engines find it**.
+**With its sub-pages** takes along what is inside the page; for a project it is on at first. You can
+leave out any page but the first. A page that went out alone stays alone when you put pages inside it
+later, until you choose otherwise. A project that stands inside another one is published by itself.
+Search engines are asked not to list a page unless you choose **Let search engines find it**.
 
 A page has no password. Whoever has the link can read it and pass it on.
 

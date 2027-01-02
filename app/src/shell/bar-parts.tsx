@@ -8,7 +8,7 @@ import { useLocalVoices } from "../features/aloud/local-voices";
 import { lazyNow } from "../lib/lazy-now";
 import { mapKey } from "../features/boards/map-key";
 import { boardTitle, useBoards } from "../features/boards/store";
-import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
+import { panelKey, usePanels } from "../features/chat/panels/state";
 import { useHiddenFromAi } from "../features/hidden-from-ai/store";
 import { hiddenItem } from "../features/hidden-from-ai/switch";
 import { dayOfPath, journalOf } from "../features/journal/day-path";
@@ -105,13 +105,12 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
     // A talk: the page alone, or the page and its slides.
     ...(talk ? [{ id: "talk-slides", label: "Page and slides", icon: "present", active: slidesShown, onSelect: () => toggleSlides(paneId) } as const] : []),
     starAction(path, favourite),
-    { id: "ai", label: "AI panel", icon: "sparkle", active: aiOpen, keys: keyHint("ai-panel"), onSelect: () => (aiOpen ? closeAiPanel(key) : void openAiPanel(note)) },
   ];
   return {
     aside: <PageSaved path={path} />,
     actions,
     panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
-    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, language, hasMap, sourceOpen }) ?? COMING,
+    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, language, hasMap, sourceOpen, aiOpen }) ?? COMING,
     moreLabel: "Page options",
     opened: opensOf === path && <PageOpensMenu path={path} anchor={bar} onClose={close} />,
   };

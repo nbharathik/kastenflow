@@ -14,10 +14,12 @@ import { OpenMenuHost } from "../../shell/open-menu";
 import { useBoards } from "../boards/store";
 import { useDiagrams } from "../diagrams/store";
 import { useDecks } from "../slides/store";
+import { useOpenedAt } from "../workspace/opened-at";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
+import { chooseRecent, NO_CHOICE, recentChoice, useRecentChoice } from "./recent-choice";
 import { RecentList } from "./RecentList";
 
 // As once the window has rested a moment.
@@ -71,7 +73,11 @@ function choices(filter: RegExp) {
   fireEvent.click(screen.getByRole("menuitem", { name: filter }));
   return within(screen.getByRole("dialog")).getAllByRole("option");
 }
-const choose = (filter: RegExp, name: RegExp) => fireEvent.click(choices(filter).find((o) => name.test(o.textContent ?? ""))!);
+/** Turns one choice on or off, and closes its list, which stays open for the next. */
+const choose = (filter: RegExp, name: RegExp) => {
+  fireEvent.click(choices(filter).find((o) => name.test(o.textContent ?? ""))!);
+  fireEvent.click(filterButton());
+};
 /** The chips of the filters that are on. */
 const on = () => within(screen.queryByRole("group", { name: "Filters that are on" }) ?? document.createElement("div")).queryAllByRole("button", { name: /: / }).map((b) => b.getAttribute("aria-label")).filter((l) => !l?.startsWith("Remove"));
 function field() {
@@ -79,11 +85,12 @@ function field() {
   return screen.getByRole("combobox", { name: "Filter by title" }) as HTMLInputElement;
 }
 
-function setup(over: { notes?: NoteMeta[]; boards?: BoardInfo[]; decks?: DeckInfo[]; diagrams?: DiagramInfo[]; recent?: string[]; ready?: boolean } = {}) {
+function setup(over: { notes?: NoteMeta[]; boards?: BoardInfo[]; decks?: DeckInfo[]; diagrams?: DiagramInfo[]; opened?: Record<string, number>; ready?: boolean } = {}) {
   useBoards.setState({ list: over.boards ?? BOARDS, loaded: true });
   useDecks.setState({ list: over.decks ?? DECKS, loaded: true });
   useDiagrams.setState({ list: over.diagrams ?? [], loaded: true });
-  useWorkspace.setState({ client: null, notes: over.notes ?? NOTES, recent: over.recent ?? [], ready: over.ready ?? true, ...derive(initialLayout()), stack: [], stackOpen: false, toasts: [] });
+  useWorkspace.setState({ client: null, notes: over.notes ?? NOTES, ready: over.ready ?? true, ...derive(initialLayout()), stack: [], stackOpen: false, toasts: [] });
+  useOpenedAt.setState({ at: over.opened ?? {}, of: null });
   return render(
     <>
       <RecentList />
@@ -95,6 +102,7 @@ function setup(over: { notes?: NoteMeta[]; boards?: BoardInfo[]; decks?: DeckInf
 beforeEach(() => {
   localStorage.clear();
   usePrefs.setState({ homeFilter: "all", homeProject: null, homeLayout: "list", newTabs: false });
+  useRecentChoice.setState({ ...NO_CHOICE, of: null });
   useShell.setState({ paletteOpen: false, paletteQuery: "" });
 });
 afterEach(cleanup);
@@ -111,9 +119,12 @@ describe("Home's recent list", () => {
     expect(rows()[3]!.textContent).toContain("Card");
   });
 
-  it("leads with what was opened lately", () => {
-    setup({ recent: ["library/ideas.md"] });
-    expect(titles().slice(0, 2)).toEqual(["Ideas", "Roadmap"]);
+  it("puts a thing where it was opened, and says that it was", () => {
+    setup({ opened: { "library/ideas.md": NOW - 7 * MIN } });
+    expect(titles().slice(0, 3)).toEqual(["Roadmap", "Ideas", "Launch plan"]);
+    const times = rows().slice(0, 2).map((r) => r.querySelector("time")!);
+    expect(times.map((t) => t.textContent)).toEqual(["5m", "7m"]);
+    expect(times.map((t) => t.title.split(" ")[0])).toEqual(["Changed", "Opened"]);
   });
 
   it("opens a row where its thing is", () => {
@@ -130,6 +141,42 @@ describe("Home's recent list", () => {
     const labels = within(screen.getByRole("menu", { name: "Open" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
     expect(labels.slice(0, 3)).toEqual(["Open", "Open beside", "Open in"]);
   });
+
+  it("leaves a row out by its menu, which is undone, and the filter's menu brings it back", () => {
+    setup();
+    const leave = (i: number) => {
+      fireEvent.contextMenu(rows()[i]!);
+      fireEvent.click(screen.getByRole("menuitem", { name: "Leave out of Recent" }));
+    };
+    leave(0);
+    expect(titles()).toEqual(["Launch plan", "Pitch", "Call the printer", "Ideas", "Trip"]);
+    const notice = state().toasts.at(-1)!;
+    expect(notice.text).toContain("“Roadmap” is left out of Recent");
+    act(() => void notice.action!.run());
+    expect(titles()[0]).toBe("Roadmap");
+    leave(1);
+    leave(0);
+    expect(recentChoice().out).toEqual(["projects/trip/launch.canvas", "projects/trip/pages/roadmap.md"]);
+    // It says so in its menu, and not with a chip on Home.
+    expect(on()).toEqual([]);
+    expect(choices(/^Left out/).map((o) => o.textContent)).toEqual(["Launch plan", "Roadmap"]);
+    fireEvent.click(screen.getByRole("option", { name: "Roadmap" }));
+    expect(titles()[0]).toBe("Roadmap");
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Launch plan"]);
+    fireEvent.click(screen.getByRole("option", { name: "Launch plan" }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(titles()).toHaveLength(6);
+    // With the last one its entry in the menu goes too, and the button opens the menu as before.
+    fireEvent.click(filterButton());
+    expect(screen.queryByRole("menuitem", { name: /^Left out/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /^Kind/ })).toBeTruthy();
+  });
+
+  it("has a way to all notes", () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "All notes" }));
+    expect(state().place.view).toBe("library");
+  });
 });
 
 describe("the filters", () => {
@@ -140,14 +187,39 @@ describe("the filters", () => {
     choose(/^Kind/, /^Whiteboards/);
     expect(titles()).toEqual(["Launch plan"]);
     expect(on()).toEqual(["Kind: Whiteboards"]);
-    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).homeFilter).toBe("board");
     first.unmount();
     setup();
     expect(on()).toEqual(["Kind: Whiteboards"]);
     expect(titles()).toEqual(["Launch plan"]);
     fireEvent.click(screen.getByRole("button", { name: "Remove filter: Kind" }));
     expect(titles()).toHaveLength(6);
-    expect(usePrefs.getState().homeFilter).toBe("all");
+    expect(recentChoice().kinds).toEqual([]);
+  });
+
+  it("take several kinds, one after the other while the list stays open", () => {
+    setup();
+    const list = choices(/^Kind/);
+    fireEvent.click(list.find((o) => /^Whiteboards/.test(o.textContent!))!);
+    fireEvent.click(screen.getByRole("option", { name: /^Decks/ }));
+    expect(screen.getAllByRole("option", { selected: true }).map((o) => o.textContent)).toEqual(["Whiteboards1", "Decks1"]);
+    expect(titles()).toEqual(["Launch plan", "Pitch"]);
+    expect(on()).toEqual(["Kind: Whiteboards, Decks"]);
+    fireEvent.click(screen.getByRole("option", { name: /^Pages/ }));
+    expect(on()).toEqual(["Kind: Pages and 2 more"]);
+    fireEvent.click(screen.getByRole("option", { name: /^Whiteboards/ }));
+    fireEvent.click(screen.getByRole("option", { name: /^Pages/ }));
+    expect(titles()).toEqual(["Pitch"]);
+  });
+
+  it("narrow to tags, and to what was opened here", () => {
+    setup({ notes: [...NOTES, note("library/work.md", "Work page", { tags: ["work"] }), note("library/home.md", "Home page", { tags: ["home"] })], opened: { "library/home.md": NOW } });
+    choose(/^Tag/, /^#work/);
+    expect(titles()).toEqual(["Work page"]);
+    expect(on()).toEqual(["Tag: #work"]);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(filterButton());
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Only what I opened" }));
+    expect(titles()).toEqual(["Home page"]);
   });
 
   it("leave out a kind there is none of, until there is one", () => {
@@ -162,17 +234,29 @@ describe("the filters", () => {
   });
 
   it("come back as they were, even when what they show is gone, and the empty list says that one is on", () => {
-    usePrefs.getState().set({ homeFilter: "diagram" });
+    chooseRecent({ kinds: ["diagram"] });
     setup();
     expect(on()).toEqual(["Kind: Diagrams"]);
     expect(screen.getByRole("status").textContent).toContain("No diagrams yet. A filter is on.");
     fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
-    expect(usePrefs.getState().homeFilter).toBe("all");
+    expect(recentChoice().kinds).toEqual([]);
     expect(titles()).toHaveLength(6);
   });
 
-  it("ignore a remembered kind they do not know, and a project that is gone", () => {
+  it("start with the one kind and the one project an earlier version kept", () => {
+    usePrefs.setState({ homeFilter: "page", homeProject: "trip" });
+    useRecentChoice.setState({ of: undefined });
+    recentChoice();
+    setup();
+    expect(on()).toEqual(["Kind: Pages", "Project: Trip"]);
+    expect(titles()).toEqual(["Roadmap", "Trip"]);
+  });
+
+  it("ignore a remembered kind they do not know, and a project and a tag that are gone", () => {
     usePrefs.setState({ homeFilter: "sideways", homeProject: "gone" });
+    useRecentChoice.setState({ of: undefined });
+    recentChoice();
+    chooseRecent({ tags: ["gone"] });
     setup();
     expect(on()).toEqual([]);
     expect(titles()).toHaveLength(6);
@@ -182,9 +266,12 @@ describe("the filters", () => {
     setup();
     choose(/^Project/, /^Trip/);
     expect(titles()).toEqual(["Roadmap", "Launch plan", "Trip"]);
-    expect(usePrefs.getState().homeProject).toBe("trip");
+    expect(recentChoice().projects).toEqual(["trip"]);
     expect(on()).toEqual(["Project: Trip"]);
     choose(/^Project/, /^No project/);
+    expect(titles()).toHaveLength(6);
+    choose(/^Project/, /^Trip/);
+    expect(on()).toEqual(["Project: None"]);
     expect(titles()).toEqual(["Pitch", "Call the printer", "Ideas"]);
   });
 
@@ -205,11 +292,12 @@ describe("the filters", () => {
     expect(screen.queryByRole("combobox", { name: "Filter by title" })).toBeNull();
   });
 
-  it("count the rows that show, and search everywhere for the rest", async () => {
+  it("count the rows that show, draw more of them in place, and search everywhere for words", async () => {
     const many = Array.from({ length: 14 }, (_, i) => note(`library/n${i}.md`, `Note ${i}`, { modified: NOW - i * MIN }));
     setup({ notes: many, boards: [], decks: [] });
     expect(titles()).toHaveLength(8);
     expect(screen.getByText("8 of 14")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Search everywhere" })).toBeNull();
     // No row is hidden by its place in the list: the count would be wrong.
     expect(readFileSync(join(process.cwd(), "src/features/home/recent.css"), "utf8")).not.toContain("nth-child");
     fireEvent.change(field(), { target: { value: "note" } });
@@ -217,6 +305,9 @@ describe("the filters", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search everywhere" }));
     expect(useShell.getState().paletteOpen).toBe(true);
     expect(useShell.getState().paletteQuery).toBe("note");
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(titles()).toHaveLength(14);
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 });
 

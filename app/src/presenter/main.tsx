@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { loadTheme, resolveTheme } from "../features/workspace/theme";
 import "../features/widgets/slide/setup-presenter";
 import PresenterApp from "../features/slides/PresenterApp";
+import { quietTitles } from "../ui/quiet-titles";
 import "./window.css";
 
 const pref = loadTheme();
@@ -16,6 +17,9 @@ if (pref === "system" && typeof window.matchMedia === "function") {
     document.documentElement.dataset.theme = resolveTheme("system");
   });
 }
+
+// The browser's own boxes say only what cannot be read.
+quietTitles();
 
 const name = new URLSearchParams(location.search).get("presenter");
 const root = document.getElementById("root");

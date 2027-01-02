@@ -30,7 +30,8 @@ import { BlockTools } from "./BlockTools";
 import { stepFrom, type Entry } from "./entries";
 import { countOf, whenShort, whenText, type Count } from "./entry-words";
 import { VersionName, WhoDot } from "./EntryRow";
-import { lookAt, saidName, scrolledTo, stopLooking, useLooking, type Look } from "./looking";
+import { lookAt, scrolledTo, stopLooking, useLooking, type Look } from "./look-state";
+import { saidName } from "./looking";
 import { NameVersion } from "./NameVersion";
 import { restorePage } from "./put-back";
 import { versionText } from "./version-texts";
@@ -133,7 +134,7 @@ export function LookingLayer({ look, place, page, frame, files, links, pageKey }
   const [asking, setAsking] = useState<"restore" | "name" | null>(null);
   const [busy, setBusy] = useState(false);
   const [older, newer] = useMemo(() => [stepFrom(entries, entry, "older"), stepFrom(entries, entry, "newer")], [entries, entry]);
-  const back = useCallback(() => stopLooking(place), [place]);
+  const back = useCallback(() => void stopLooking(place), [place]);
   const go = (to: Entry | null) => to && lookAt(place, { ...look, entry: to });
 
   useEffect(() => {
@@ -180,8 +181,8 @@ export function LookingLayer({ look, place, page, frame, files, links, pageKey }
   return (
     <section ref={layer} className="history-layer" aria-label={`The page at ${when}`}>
       <div className="history-bar" role="toolbar" aria-label="Earlier version">
-        <IconButton icon="back" size="sm" label="Older version" title="Previous" disabled={!older} onClick={() => go(older)} />
-        <IconButton icon="forward" size="sm" label="Newer version" title="Next" disabled={!newer} onClick={() => go(newer)} />
+        <IconButton icon="chevron-left" size="sm" label="Older version" disabled={!older} onClick={() => go(older)} />
+        <IconButton icon="chevron" size="sm" label="Newer version" disabled={!newer} onClick={() => go(newer)} />
         <span className="history-bar-when">
           <strong title={new Date(entry.version.time).toLocaleString()}>{whenShort(entry.version.time)}</strong>
           <span className="history-bar-who">
@@ -210,8 +211,8 @@ export function LookingLayer({ look, place, page, frame, files, links, pageKey }
           <Button size="sm" tone="quiet" disabled={shown?.body == null || shown.entry.version.id !== entry.version.id} onClick={() => setAsking("restore")}>
             Restore
           </Button>
-          <Button size="sm" tone="primary" title="Back to now (Esc)" onClick={back}>
-            Back to now
+          <Button size="sm" tone="primary" title="Exit history (Esc)" onClick={back}>
+            Exit history
           </Button>
         </span>
       </div>

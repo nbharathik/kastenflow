@@ -36,8 +36,9 @@
   grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
   gap: 20px;
   min-height: 0;
-  padding: 4px 20px 20px;
+  padding: 4px max(0px, calc(20px - var(--bar))) 20px 20px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .kasten-animation-panel-body[data-code] {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

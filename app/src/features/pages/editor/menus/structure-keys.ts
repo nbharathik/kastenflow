@@ -9,6 +9,7 @@ import { liftListItem, splitListItem } from "@milkdown/kit/prose/schema-list";
 import { NodeSelection, TextSelection, type Command, type EditorState } from "@milkdown/kit/prose/state";
 import { $shortcut } from "@milkdown/kit/utils";
 
+import { isBesideEmbed } from "./beside-embed";
 import { tableDepth } from "./places";
 
 const HOLDERS = new Set(["blockquote", "callout"]);
@@ -87,8 +88,8 @@ export const newLine: Command = (state, dispatch) => {
 };
 
 /** Tab in a sentence, and in a list where nothing can move, does nothing: it neither types
- * spaces nor jumps out of the page. With a block selected (Esc) it goes on to the next control. */
-const tabInText: Command = (state) => !(state.selection instanceof NodeSelection) && state.selection.$from.parent.isTextblock && tableDepth(state.selection.$from) === 0;
+ * spaces nor jumps out of the page. With a block selected (Esc), or beside an embed, it goes on to the next control. */
+const tabInText: Command = (state) => !(state.selection instanceof NodeSelection) && state.selection.$from.parent.isTextblock && tableDepth(state.selection.$from) === 0 && !isBesideEmbed(state);
 
 /** Asked last, once lists and tables have had their say. */
 export const tabKeys = $shortcut(() => ({

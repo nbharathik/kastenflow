@@ -53,7 +53,9 @@ describe("motion tokens", () => {
     expect(off?.body).toMatch(/--motion-slow:\s*0ms/);
     // Only the setting being Off does so: the computer's request has its own rules below.
     const stopAll = rules(motion).find((r) => r.selector.startsWith(':root[data-motion="off"]:not([data-motion-reduced]) *:not('));
-    expect(stopAll?.body).toMatch(/transition-duration:\s*0\.01ms !important/);
+    expect(stopAll?.body).toMatch(/transition-duration:\s*0s !important/);
+    // What waits for the pointer to rest still does: nothing lights up as it passes.
+    expect(stopAll?.body).not.toMatch(/transition-delay/);
     expect(stopAll?.selector).toContain("::before");
     expect(stopAll?.selector).toContain("::after");
     for (const spinner of [".ui-spinner", ".kasten-chat-spinner", ".kasten-browser-loading", ".latex-progress", "progress"]) expect(stopAll?.selector).toContain(spinner);
@@ -119,7 +121,7 @@ describe("motion tokens", () => {
   it("keeps durations in seconds in the packages to the budget", () => {
     expect(PACKAGES).toBeDefined();
     const n = PACKAGE_STYLES.reduce(
-      (sum, path) => sum + [...readFileSync(path, "utf8").matchAll(/(?<![\w-])(?:transition|animation)(?:-duration)?\s*:[^;{}]*(?<![\w.-])\d*\.?\d+s\b/g)].length,
+      (sum, path) => sum + [...readFileSync(path, "utf8").matchAll(/(?<![\w-])(?:transition|animation)(?:-duration)?\s*:[^;{}]*(?<![\w.-])(?!0s)\d*\.?\d+s\b/g)].length,
       0,
     );
     expect(n).toBeLessThanOrEqual(PACKAGE_BUDGET.seconds);
@@ -133,7 +135,7 @@ describe("motion tokens", () => {
     expect(n).toBeLessThanOrEqual(PACKAGE_BUDGET.layout);
   });
 
-  it("never animates a grid's rows or columns: a fold slides what is under it (lib/fold-glide.ts)", () => {
+  it("never animates a grid's rows or columns: a fold is there or gone at once (lib/fold.ts)", () => {
     const users = STYLES.filter((path) => /transition[^;]*grid-template-(?:rows|columns)/s.test(readFileSync(path, "utf8"))).map((path) => relative(SRC, path).replaceAll("\\", "/"));
     expect(users).toEqual([]);
   });
@@ -173,7 +175,7 @@ describe("motion tokens", () => {
 
     const surfaces = new Set(entrances().flatMap((e) => e.classes.filter((c) => SURFACE.test(c))));
     // The classes known to be surfaces are really found, so the scan is not blind.
-    for (const name of ["ui-overlay", "ui-modal", "kasten-popup", "kasten-peek-side", "kasten-tip", "kasten-toast", "kasten-palette", "kasten-pop"]) expect(surfaces).toContain(name);
+    for (const name of ["ui-overlay", "ui-modal", "kasten-popup", "kasten-tip", "kasten-toast", "kasten-palette", "kasten-pop"]) expect(surfaces).toContain(name);
 
     // `.kasten-pop` is not `.kasten-popup`.
     const names = (name: string) => closing.some((selector) => new RegExp(`\\.${name}(?![\\w-])`).test(selector));
@@ -193,7 +195,6 @@ describe("motion tokens", () => {
     const source = (path: string) => readFileSync(join(SRC, path), "utf8");
     expect(source("ui/Modal.tsx")).toContain("useLeaveGhost");
     expect(source("features/pages/page/Popup.tsx")).toContain("useLeaveGhost");
-    expect(source("shell/peek/PagePeek.tsx")).toContain("usePresence");
     expect(source("ui/Tooltips.tsx")).toContain("usePresence");
   });
 

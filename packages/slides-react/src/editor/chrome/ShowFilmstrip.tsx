@@ -13,7 +13,7 @@ export function ShowFilmstrip({ ui }: { ui: EditorUi }): JSX.Element {
     ui.toggleFilmstrip();
   };
   return (
-    <button type="button" className="ks-btn ks-show-filmstrip" aria-label="Show the slides" data-tip="Show the slides" onClick={(event) => show(event.currentTarget)}>
+    <button type="button" className="ks-btn ks-show-filmstrip" aria-label="Show the slides" title="Show the slides" onClick={(event) => show(event.currentTarget)}>
       <Icon name="chevron-right" size={14} />
     </button>
   );

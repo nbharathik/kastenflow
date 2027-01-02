@@ -218,8 +218,10 @@ export class MemoryVault extends MemoryHidden implements VaultClient {
     }
   }
 
-  /** Besides a plan, only a version put back can be taken back here, to exactly what the page said before it: other changes can touch more than one file. */
+  /** Besides a plan and a page put inside another, only a version put back can be taken back here, to exactly what the page said before it: other changes can touch more than one file. */
   async undoCommit(commit: string): Promise<Undone> {
+    const step = this.stepBack(commit);
+    if (step) return step;
     if (this.lastPlan?.commit === commit) {
       if (JSON.stringify(this.data.files) !== this.lastPlan.after) throw new Error("A page changed since, so the plan was not taken back");
       this.data = JSON.parse(this.lastPlan.before);

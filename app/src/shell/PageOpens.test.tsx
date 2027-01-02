@@ -127,7 +127,7 @@ describe("Always open in", () => {
   it("is a submenu of the page's menu and of its row in the sidebar, as the vault says when it opens", async () => {
     const note = (path: string) => useWorkspace.getState().notes.find((n) => n.path === path)!;
     const row = { kind: "note", path: PATH, note: note(PATH), title: "A", depth: 1 } as unknown as SideRow;
-    const around = { picked: false, picking: false, projects: [], pick: () => {}, rename: () => {} };
+    const around = { picked: false, picking: false, top: [], pick: () => {}, rename: () => {} };
     for (const items of [pageMenuEntries({ note: note(PATH), smart: false, hasMap: false, sourceOpen: false }), rowMenu(row, around)]) {
       await vaultWith({ project: "right" });
       render(<Menu label="Row" items={items}>…</Menu>);

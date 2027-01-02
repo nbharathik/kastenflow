@@ -14,8 +14,6 @@ import { useOrphanKeys } from "./focus/orphan-keys.ts";
 import { useTakeKeys } from "./focus/take-keys.ts";
 import { watchFullScreen } from "./full-screen.ts";
 import type { SlidesHost } from "./host.ts";
-import { Beside } from "./chrome/Beside.tsx";
-import { useEdgeGlide } from "./chrome/usePassage.ts";
 import { filmstripShown, useRoom } from "./chrome/room.ts";
 import { ShowFilmstrip } from "./chrome/ShowFilmstrip.tsx";
 import { useChromeValue } from "./chrome/chrome.ts";
@@ -199,7 +197,6 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
   const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useRoom(body, ui);
-  useEdgeGlide(root, [view.panel !== null && !view.room.panelOver, view.dock !== null, view.notesOpen && !view.room.foldNotes, filmstripShown(view)].join());
   // The keys of copy, cut and paste make the browser's events only where the page says they may (`beforecopy` and the like).
   useNativeClipboard(root, context);
   // Keys that fall on the page itself go to this editor while the host says it is the one in use; a deck that was just opened has the keys.
@@ -263,13 +260,17 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
         <Toolbar session={session} ui={ui} />
       </header>
       <div ref={body} className={view.room.panelOver ? "ks-body is-panel-over" : "ks-body"}>
-        <Beside open={view.view === "edit" && filmstripShown(view)} edge>
-          <Filmstrip session={session} ui={ui} />
-        </Beside>
+        {view.view === "edit" && filmstripShown(view) ? (
+          <div className="ks-beside">
+            <Filmstrip session={session} ui={ui} />
+          </div>
+        ) : null}
         {view.view === "edit" && view.filmstripOpen && !filmstripShown(view) ? <ShowFilmstrip ui={ui} /> : null}
-        <Beside open={view.galleryOpen && view.view === "edit"}>
-          <Gallery.Part session={session} ui={ui} />
-        </Beside>
+        {view.view === "edit" && view.galleryOpen ? (
+          <div className="ks-beside">
+            <Gallery.Part session={session} ui={ui} />
+          </div>
+        ) : null}
         <main className="ks-center">
           {view.view === "edit" ? <SlideCanvas session={session} ui={ui} /> : null}
           {view.view === "edit" ? <StageFoot session={session} ui={ui} /> : null}

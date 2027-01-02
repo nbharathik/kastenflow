@@ -28,13 +28,17 @@ export interface FolderNode {
 export interface TreeIndex {
   byPath: Map<string, NoteMeta>;
   byId: Map<string, NoteMeta>;
-  /** Sub-pages by their parent's id, by title. */
+  /** Sub-pages by their parent's id, in the order of its page, else by title. */
   children: Map<string, NoteMeta[]>;
-  /** A project's own top-level pages, then cards, by project folder. */
+  /** What is directly inside a project, by its folder: its pages in the order of its page, else by title, then its cards. */
   projectPages: Map<string, NoteMeta[]>;
   /** Project notes by folder. */
   projectNote: Map<string, NoteMeta>;
   projects: NoteMeta[];
+  /** Those of them that are inside no other page. */
+  topProjects: NoteMeta[];
+  /** Notes whose parents lead back to themselves, where each such ring is cut: they are read as if they named none. */
+  cut: ReadonlySet<string>;
   loose: NoteMeta[];
   /** Notes in other folders, by folder. */
   folders: FolderNode;

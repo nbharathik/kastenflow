@@ -5,7 +5,7 @@ import { NOTE_DRAG } from "../../features/workspace/drag";
 import { usePrefs } from "../../features/workspace/prefs";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { useWorkspace } from "../../features/workspace/store";
-import { PROJECT_DRAG } from "./drag";
+import { useShell } from "../../lib/store";
 import { ARCHIVED, BETA, dragAt, freshWindow, GAMMA, line, order, place, renderShell, SEED, transfer } from "./test-shell";
 import { choose, click, current, key, noRow, press, row, section, unfold } from "./test-tree";
 
@@ -34,31 +34,31 @@ describe("organising projects in the sidebar", () => {
     await choose("Beta", /Unpin/);
     await choose("Gamma", /Unpin/);
     expect(order()).toEqual(["alpha", "beta", "gamma"]);
-    expect(within(section("Projects")).queryByRole("img", { name: "Pinned" })).toBeNull();
+    expect(within(section("Pages")).queryByRole("img", { name: "Pinned" })).toBeNull();
   });
 
   it("reorders projects by dragging a row, with one line where it lands, and keeps the order", async () => {
     await renderShell(vault);
     const drag = transfer();
     fireEvent.dragStart(row("Gamma"), { dataTransfer: drag });
-    // The row still carries its note (for whiteboards) and, for the tree only, its project.
+    // The row carries its note, as every other does.
     expect(drag.data.get(NOTE_DRAG)).toBe(GAMMA);
-    expect(drag.data.get(PROJECT_DRAG)).toBe("gamma");
     await waitFor(() => expect(row("Gamma").hasAttribute("data-dragging")).toBe(true));
     place(row("Alpha"), 100);
     place(row("Beta"), 128);
-    // The bottom half of Beta: just above Gamma itself, so no line.
-    dragAt("dragOver", row("Beta"), drag, 150);
+    // The lower edge of Beta: just above Gamma itself, so no line.
+    dragAt("dragOver", row("Beta"), drag, 154);
     expect(line().hidden).toBe(true);
-    // The top half of Alpha: the line shows above it.
-    expect(dragAt("dragOver", row("Alpha"), drag, 105)).toBe(false);
+    // The upper edge of Alpha: the line shows above it.
+    expect(dragAt("dragOver", row("Alpha"), drag, 102)).toBe(false);
     expect(line().hidden).toBe(false);
     expect(line().dataset.dropLine).toBe("before");
-    await act(async () => void dragAt("drop", row("Alpha"), drag, 105));
+    await act(async () => void dragAt("drop", row("Alpha"), drag, 102));
     fireEvent.dragEnd(row("Gamma"));
 
     expect(order()).toEqual(["gamma", "alpha", "beta"]);
-    expect(JSON.parse(localStorage.getItem("kasten.window:Browser preview")!).projectOrder).toEqual(["gamma", "alpha", "beta"]);
+    // The others are still listed by title, so one made later finds its place among them.
+    expect(JSON.parse(localStorage.getItem("kasten.window:Browser preview")!).projectOrder).toEqual(["gamma"]);
     expect(line().hidden).toBe(true);
     expect(row("Gamma").hasAttribute("data-dragging")).toBe(false);
 
@@ -80,12 +80,46 @@ describe("organising projects in the sidebar", () => {
     expect(order()).toEqual(["gamma", "beta", "alpha"]);
   });
 
+  it("puts a project inside another by dropping it on the middle of its row, with Undo, and out again between two rows", async () => {
+    vault = new MemoryVault({ ...SEED, "library/ideas.md": "---\nid: IDEAS\ntitle: Ideas\n---\n" });
+    await renderShell(vault);
+    expect(order()).toEqual(["alpha", "beta", "gamma", "library/ideas.md"]);
+    const holder = async () => (await vault.read(GAMMA)).meta.parent ?? null;
+    const drag = transfer();
+    fireEvent.dragStart(row("Gamma"), { dataTransfer: drag });
+    place(row("Alpha"), 100);
+    expect(dragAt("dragOver", row("Alpha"), drag, 114)).toBe(false);
+    expect(row("Alpha").hasAttribute("data-drop-into")).toBe(true);
+    expect(line().hidden).toBe(true);
+    await act(async () => void dragAt("drop", row("Alpha"), drag, 114));
+    await waitFor(() => expect(order()).toEqual(["alpha", "beta", "library/ideas.md"]));
+    expect(await holder()).toBeTruthy();
+    // Nothing moved on the disk: the project's page names what it is in.
+    expect((await vault.list()).map((n) => n.path)).toContain(GAMMA);
+    const notice = useWorkspace.getState().toasts.find((t) => t.text === "Put “Gamma” in “Alpha”")!;
+    await act(async () => notice.action!.run());
+    await waitFor(() => expect(order()).toEqual(["alpha", "beta", "gamma", "library/ideas.md"]));
+
+    // In a loose page, which makes that a project, and out again to the place its line shows.
+    const into = transfer();
+    fireEvent.dragStart(row("Gamma"), { dataTransfer: into });
+    place(row("Ideas"), 200);
+    await act(async () => void dragAt("drop", row("Ideas"), into, 214));
+    await waitFor(() => expect(order()).toEqual(["alpha", "beta", "ideas"]));
+    await unfold("Ideas");
+    const out = transfer();
+    fireEvent.dragStart(row("Gamma"), { dataTransfer: out });
+    place(row("Beta"), 128);
+    await act(async () => void dragAt("drop", row("Beta"), out, 130));
+    await waitFor(() => expect(order()).toEqual(["alpha", "gamma", "beta", "ideas"]));
+    expect(await holder()).toBeNull();
+  });
+
   it("moves a page dragged onto another project into its pages, and onto Pages back out", async () => {
     await renderShell(vault);
     await unfold("Beta");
     const page = transfer();
     fireEvent.dragStart(row("Plan"), { dataTransfer: page });
-    expect(page.data.has(PROJECT_DRAG)).toBe(false);
     // Its own project has it already; another one takes it, lit up, with no insertion line.
     expect(dragAt("dragOver", row("Beta"), page, 0)).toBe(true);
     expect(dragAt("dragOver", row("Alpha"), page, 0)).toBe(false);
@@ -106,19 +140,13 @@ describe("organising projects in the sidebar", () => {
     expect(section("Pages").hasAttribute("data-drop-into")).toBe(true);
     await act(async () => void dragAt("drop", section("Pages"), back, 0));
     await waitFor(async () => expect((await vault.list()).find((n) => n.title === "Plan")?.path).toBe("library/plan.md"));
-    await waitFor(() => expect(row("Plan", "Pages")).toBeTruthy());
+    await waitFor(() => expect(row("Plan").getAttribute("aria-level")).toBe("2"));
     expect(section("Pages").hasAttribute("data-drop-into")).toBe(false);
   });
 
-  it("leaves projects themselves and whiteboards where they are", async () => {
+  it("leaves whiteboards where they are", async () => {
     await renderShell(vault);
-    // A project row carries its note too, but it reorders; it never moves in.
-    const drag = transfer();
-    fireEvent.dragStart(row("Gamma"), { dataTransfer: drag });
-    dragAt("dragOver", row("Alpha"), drag, 0);
-    expect(row("Alpha").hasAttribute("data-drop-into")).toBe(false);
-    fireEvent.dragEnd(row("Gamma"));
-    // Only notes that live in a project's pages or cards move in.
+    // Only notes that live in a project's pages or cards, and projects, move in.
     const board = transfer();
     board.setData(NOTE_DRAG, "library/plan.canvas");
     await act(async () => void dragAt("drop", row("Alpha"), board, 0));
@@ -141,48 +169,6 @@ describe("organising projects in the sidebar", () => {
     await press("Beta", "More for Beta");
     expect(screen.queryByRole("menuitem", { name: /Move up/ })).toBeNull();
     expect(screen.getByRole("menuitem", { name: /Move down/ })).toBeTruthy();
-  });
-});
-
-describe("naming a new project in the sidebar", () => {
-  const start = () => act(async () => void fireEvent.click(within(section("Projects")).getByRole("button", { name: "New project" })));
-  const field = () => screen.getByRole("textbox", { name: "Project name" });
-  const names = async () => (await vault.list()).filter((n) => n.kind === "project").map((n) => n.title);
-
-  it("keeps the typed name on a click elsewhere, and stays where the person is", async () => {
-    await renderShell(vault);
-    await start();
-    fireEvent.change(field(), { target: { value: "Garden" } });
-    await act(async () => field().blur());
-    await waitFor(async () => expect(await names()).toContain("Garden"));
-    expect(useWorkspace.getState().place).toEqual({ view: "home" });
-    await waitFor(() => expect(row("Garden")).toBeTruthy());
-  });
-
-  it("opens a folded Projects for the name, and keeps it open once there is one", async () => {
-    await renderShell(vault);
-    act(() => usePrefs.setState({ foldedSections: ["Projects"] }));
-    const folded = () => usePrefs.getState().foldedSections;
-    fireEvent.click(within(section("Projects")).getByRole("button", { name: "New project" }));
-    fireEvent.keyDown(screen.getByRole("textbox", { name: "Project name" }), { key: "Escape" });
-    expect(folded()).toEqual(["Projects"]);
-    fireEvent.click(within(section("Projects")).getByRole("button", { name: "New project" }));
-    const field = screen.getByRole("textbox", { name: "Project name" });
-    fireEvent.change(field, { target: { value: "Delta" } });
-    await act(async () => void fireEvent.keyDown(field, { key: "Enter" }));
-    expect(folded()).toEqual([]);
-    await waitFor(() => expect(current()).toBe("Delta"));
-  });
-
-  it("makes none on Escape, or with no name", async () => {
-    await renderShell(vault);
-    await start();
-    fireEvent.change(field(), { target: { value: "Garden" } });
-    await act(async () => void fireEvent.keyDown(field(), { key: "Escape" }));
-    await start();
-    await act(async () => field().blur());
-    expect(screen.queryByRole("textbox", { name: "Project name" })).toBeNull();
-    expect(await names()).toEqual(["Alpha", "Beta", "Gamma"]);
   });
 });
 
@@ -217,6 +203,23 @@ describe("archiving projects in the sidebar", () => {
     await choose("Gamma", /Unarchive/);
     expect(order()).toEqual(["alpha", "beta", "gamma"]);
     expect((await vault.read(GAMMA)).text).toBe(SEED[GAMMA]);
-    expect(await screen.findByText("“Gamma” is back in Projects")).toBeTruthy();
+    expect(await screen.findByText("“Gamma” is no longer archived")).toBeTruthy();
+  });
+
+  it("asks with M where to move a project, and says that an archived one stays", async () => {
+    vault = new MemoryVault(ARCHIVED);
+    await renderShell(vault);
+    await click("Archived (1)");
+    await key("ArrowDown");
+    expect(current()).toBe("Gamma");
+    await key("m");
+    expect(useShell.getState().moving).toBeNull();
+    expect(screen.getByText("“Gamma” stays where it is")).toBeTruthy();
+    await key("ArrowUp");
+    await key("ArrowUp");
+    expect(current()).toBe("Beta");
+    await key("m");
+    expect(useShell.getState().moving).toBe("projects/beta/_project.md");
+    act(() => useShell.getState().setMoving(null));
   });
 });

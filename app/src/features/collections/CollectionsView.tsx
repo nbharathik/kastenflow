@@ -64,7 +64,7 @@ export function CollectionsView({ path }: { path?: string }) {
             <ul className="mt-1 space-y-0.5">
               {examples.map((example) => (
                 <li key={example.id}>
-                  <button type="button" onClick={() => void start(example)} className="w-full rounded px-2 py-1.5 text-left hover:bg-hover" title={example.about}>
+                  <button type="button" onClick={() => void start(example)} className="ui-wakes w-full rounded px-2 py-1.5 text-left" title={example.about}>
                     <span className="block text-13 font-medium">{example.name}</span>
                     <span className="block text-12 text-muted">{example.about}</span>
                   </button>
@@ -117,7 +117,7 @@ function ListEntry({ collection, current }: { collection: Collection; current: b
       title={collection.problem ?? collection.name}
       data-tip={collection.problem ? "" : undefined}
       onClick={() => openCollection(collection.path)}
-      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 hover:bg-hover ${current ? "bg-selected font-medium" : ""}`}
+      className={`ui-wakes flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 ${current ? "bg-selected font-medium" : ""}`}
     >
       <IconOrEmoji icon={collectionIcon(collection.icon)} />
       <span className="min-w-0 flex-1 truncate">{collection.name}</span>

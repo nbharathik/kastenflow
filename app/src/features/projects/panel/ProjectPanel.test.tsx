@@ -83,11 +83,15 @@ describe("the Project tab of the panel", () => {
     const progress = await section("Progress");
     await waitFor(() => expect(within(progress).getByRole("list", { name: "Tasks" }).textContent).toBe("1 done1 left0 overdue0 due this week"));
     const tree = within(await section("Page tree")).getByRole("tree");
-    // The page it is inside of was opened, so that it is in sight.
-    const route = await within(tree).findByRole("treeitem", { name: "Route" });
-    expect(route.getAttribute("aria-current")).toBe("page");
+    // The page it is inside of is marked, and stays closed until the person opens it.
+    const plan = await within(tree).findByRole("treeitem", { name: "Plan" });
+    expect(plan.getAttribute("aria-current")).toBe("location");
+    expect(within(tree).queryByRole("treeitem", { name: "Route" })).toBeNull();
     act(() => tree.focus());
     fireEvent.keyDown(tree, { key: "Home" });
+    fireEvent.keyDown(tree, { key: "ArrowRight" });
+    expect(within(tree).getByRole("treeitem", { name: "Route" }).getAttribute("aria-current")).toBe("page");
+    expect(plan.hasAttribute("aria-current")).toBe(false);
     fireEvent.keyDown(tree, { key: "ArrowLeft" });
     expect(within(tree).queryByRole("treeitem", { name: "Route" })).toBeNull();
     expect(within(tree).getByRole("treeitem", { name: "Plan" }).getAttribute("aria-expanded")).toBe("false");

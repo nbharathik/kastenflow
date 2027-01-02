@@ -55,18 +55,18 @@
   font-weight: 600;
 }
 
-.kasten-auto-facts {
+.kasten-auto-mark-facts {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 2px 10px;
   margin: 0 0 10px;
 }
 
-.kasten-auto-facts dt {
+.kasten-auto-mark-facts dt {
   color: var(--color-muted);
 }
 
-.kasten-auto-facts dd {
+.kasten-auto-mark-facts dd {
   margin: 0;
 }
 
@@ -77,7 +77,7 @@
   gap: 8px;
 }
 
-.kasten-auto-link {
+.kasten-auto-mark-link {
   padding: 0;
   border: 0;
   background: none;

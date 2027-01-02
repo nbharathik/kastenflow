@@ -15,7 +15,7 @@ import { blockUnit } from "../menus/units";
 import { sectionsOf } from "../sections/model";
 import { moveBlockTo } from "../menus/move-block";
 import { caretAt, columnsBlocks, findText, fixture, makeEditor, type Harness } from "./harness";
-import { ratioAfterDrag } from "./drag";
+import { leastShare, ratioAfterDrag, roomFor } from "./drag";
 import { hasNestedColumns } from "./guard";
 import { setColumnsRatio } from "./ops";
 import { formatRatio, openerText, parseRatio } from "./serialize";
@@ -135,6 +135,27 @@ describe("the ratio", () => {
     expect(ratioAfterDrag([50, 50], 0, -70)).toEqual([10, 90]);
     expect(ratioAfterDrag([20, 30, 50], 1, 15)).toEqual([20, 45, 35]);
     expect(ratioAfterDrag([1, 1, 1], 0, 10).reduce((a, b) => a + b, 0)).toBe(100);
+  });
+
+  it("columns stack the sooner the narrower the narrowest is, and never at the width a page usually has", () => {
+    expect(roomFor([50, 50])).toBe(460);
+    expect(roomFor([65, 35])).toBe(560);
+    expect(roomFor([1, 1, 1])).toBe(560);
+    expect(roomFor([1, 1, 1, 1])).toBe(640);
+    expect(roomFor([90, 10])).toBe(640);
+  });
+
+  it("where there is little room, a column is not dragged so narrow that they would stack", () => {
+    for (const width of [470, 520, 560, 600, 639]) {
+      const least = leastShare(width, 2);
+      expect(roomFor([least, 100 - least])).toBeLessThanOrEqual(width);
+      expect(ratioAfterDrag([50, 50], 0, -70, least)).toEqual([least, 100 - least]);
+    }
+    expect(leastShare(700, 2)).toBe(10);
+    expect(ratioAfterDrag([33, 33, 34], 0, -20, leastShare(560, 3))).toEqual([31, 35, 34]);
+    // One that is too narrow already can only grow.
+    expect(ratioAfterDrag([20, 80], 0, -5, 36)).toEqual([20, 80]);
+    expect(ratioAfterDrag([20, 80], 0, 5, 36)).toEqual([25, 75]);
   });
 
   it("rewrites only the opening marker", () => {

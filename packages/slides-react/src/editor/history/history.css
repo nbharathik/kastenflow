@@ -51,6 +51,7 @@
   list-style: none;
   max-height: 46vh;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .ks-hs-row {
   position: relative;

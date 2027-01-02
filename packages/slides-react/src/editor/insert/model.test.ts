@@ -43,14 +43,14 @@ describe("what Insert offers", () => {
   it("puts a chart, a timer, a QR code and emoji in the insert palette, once each, and finds a chart by the words people use", async () => {
     const c = await context();
     const items = paletteItems(c);
-    for (const label of ["Chart", "Line chart", "Pie chart", "Timer", "QR code", "Emoji…"]) {
+    for (const label of ["Chart…", "Line chart…", "Pie chart…", "Timer…", "QR code…", "Emoji…"]) {
       expect(items.filter((item) => item.label === label), label).toHaveLength(1);
     }
     expect(items.filter((item) => item.label === "Web page…")).toHaveLength(1);
-    const chart = items.find((item) => item.label === "Chart");
+    const chart = items.find((item) => item.label === "Chart…");
     expect(chart?.group).toBe("Data");
     expect(chart?.keywords).toEqual(expect.arrayContaining(["graph", "plot"]));
-    expect(items.find((item) => item.label === "Timer")?.group).toBe("Smart parts");
+    expect(items.find((item) => item.label === "Timer…")?.group).toBe("Smart parts");
     // Every shape of the renderer is in the palette too.
     expect(items.filter((item) => item.shape !== undefined)).toHaveLength(35);
   });

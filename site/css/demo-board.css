@@ -44,11 +44,19 @@
 .db-canvas {
   position: relative;
   flex: 1;
-  min-height: 380px;
+  min-height: 0;
   overflow: hidden;
   background-color: var(--bg);
   background-image: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 0);
   background-size: 22px 22px;
+}
+
+/* On a tablet and a phone the board has its own height (hero.css). */
+@media (max-width: 820px) {
+  .db-canvas {
+    flex: none;
+    aspect-ratio: 960 / 540;
+  }
 }
 
 .db-canvas.is-tall {

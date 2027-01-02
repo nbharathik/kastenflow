@@ -16,11 +16,13 @@ describe("what loads at the start", () => {
   });
 
   it("is named by the shell only through a lazy import of the panels' view", () => {
-    const shell = source("..", "..", "..", "shell", "AppShell.tsx");
-    expect(shell).toContain('lazyNow(() => import("../features/chat/panels/AiPanels")');
+    const room = source("..", "..", "..", "shell", "WindowRoom.tsx");
+    expect(room).toContain('lazyNow(() => import("../features/chat/panels/AiPanels")');
     // No other line of the shell imports the view, the thread or the styles.
-    const eager = importsOf(shell).filter((path) => path.includes("chat/panels"));
-    expect(eager).toEqual(["../features/chat/panels/state"]);
+    for (const part of [room, source("..", "..", "..", "shell", "AppShell.tsx")]) {
+      const eager = importsOf(part).filter((path) => path.includes("chat/panels"));
+      expect(eager).toEqual(["../features/chat/panels/state"]);
+    }
   });
 
   it("is named by the page's links, the palette and the top bar only through the list", () => {

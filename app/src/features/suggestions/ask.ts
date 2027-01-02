@@ -3,7 +3,7 @@
 // send. The change stays in the page until the new one comes, and then makes
 // room for it.
 
-import { useShell } from "../../lib/store";
+import { openChat } from "../chat/frame";
 import { useReview } from "../review/store";
 import { nowAt } from "../workspace/drafts";
 import { useWorkspace } from "../workspace/store";
@@ -46,11 +46,11 @@ async function ask(one: Suggestion, words: (title: string) => string, makeRoom: 
   if (!thread) {
     const id = useChat.getState().start({ context: note ? [noteChip(note)] : [], open: true, follow: false });
     prefillMessage(id, text);
-    useShell.getState().toggleChat(true);
+    openChat();
     return;
   }
   useChat.getState().open(thread.id);
-  useShell.getState().toggleChat(true);
+  openChat({ focus: false });
   if (!(await useChat.getState().send(thread.id, text))) {
     const { giveBack } = await import("../chat/message-drafts");
     giveBack(thread.id, text);

@@ -15,7 +15,7 @@ describe("zooming by a factor", () => {
     const state = ui();
     state.zoomBy(1.5, { x: 300, y: 200 });
     expect(state.state.zoom).toBeCloseTo(1.5, 5);
-    expect(state.takeZoomIntent()).toEqual({ about: { x: 300, y: 200 }, to: undefined, instant: true });
+    expect(state.takeZoomIntent()).toEqual({ about: { x: 300, y: 200 }, to: undefined });
     // Read once.
     expect(state.takeZoomIntent()).toEqual({});
   });
@@ -69,10 +69,10 @@ describe("zooming by a factor", () => {
   it("carries the place when it is given where to go", () => {
     const state = ui();
     state.zoomBy(1.2, { x: 10, y: 10 }, { x: 40, y: 30 });
-    expect(state.takeZoomIntent()).toEqual({ about: { x: 10, y: 10 }, to: { x: 40, y: 30 }, instant: true });
+    expect(state.takeZoomIntent()).toEqual({ about: { x: 10, y: 10 }, to: { x: 40, y: 30 } });
   });
 
-  it("glides for the menu's steps and Fit, which ask nothing of the place", () => {
+  it("asks nothing of the place for the menu's steps and Fit", () => {
     const state = ui();
     state.stepZoom(1);
     expect(state.takeZoomIntent()).toEqual({});

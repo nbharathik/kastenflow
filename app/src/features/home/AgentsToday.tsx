@@ -19,7 +19,7 @@ import { showSession } from "../review/session-request";
 import { message, useReview } from "../review/store";
 import { TODAY_BY_AGENTS } from "../review/today-by-agents";
 import { stopTrusting, TrustedMark, trustedWords, useStillTrusted, useTrustedSessions } from "../review/trust";
-import { ClientBadge, Pill } from "../review/ui";
+import { AgentBadge, ClientBadge, Pill } from "../review/ui";
 import { count } from "../review/words";
 import { WaitingLater } from "../automations/WaitingLater";
 import { useWorkspace } from "../workspace/store";
@@ -133,13 +133,13 @@ function AgentRow({ session, trustedUntil, onTrust, onChanged }: AgentRowProps) 
   const waits = session.proposalsWaiting > 0;
   return (
     <li className={`kasten-agent-row${waits ? " is-waiting" : ""}`}>
-      <div className="kasten-agent-head">
-        <ClientBadge client={session.client} />
+      <div className="kasten-agent-row-head">
+        <AgentBadge client={session.client} />
         <span className="kasten-agent-time">since {clock(session.started)}</span>
         {session.mode === "autonomous" && <Pill title="It worked on its own">On its own</Pill>}
         {session.undone && <Pill>Taken back</Pill>}
         {until && (
-          <span className="kasten-agent-trust">
+          <span className="kasten-agent-oneline-trust">
             <TrustedMark until={until} />
             <button type="button" className="kasten-dash-link" aria-label={`Stop trusting ${session.client}`} onClick={() => void stopTrusting(session).then(onTrust)}>
               Stop trusting

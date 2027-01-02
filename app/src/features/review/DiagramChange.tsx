@@ -45,7 +45,7 @@ function InWords({ path, before, after, label, sentences }: ChangeProps & { labe
         {text && <DiffStats lines={lines} />}
       </div>
       {text && (
-        <div data-fold-body="" className="max-h-80 overflow-auto border-t border-line">
+        <div className="max-h-80 overflow-auto border-t border-line">
           <DiffView lines={lines} mode="unified" context={2} limit={200} label={`Changes to ${path}`} />
         </div>
       )}

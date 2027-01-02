@@ -1,6 +1,7 @@
-// "Auto": small, safe changes to the page being worked on are applied when the
-// turn ends; anything larger, riskier or elsewhere stays staged. Review
-// everything and "Ask first" never apply on their own.
+// "Balanced" in a chat: small, safe changes to the page or the deck being
+// worked on are applied when the turn ends; anything larger, riskier or
+// elsewhere stays staged. "Ask first", for the chat or for all agents, never
+// applies anything on its own.
 
 import { waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -69,27 +70,43 @@ describe("what counts as small and safe", () => {
     expect(isSmallAndSafe(view([file({ before: "One\nTwo\n", after: "" })]), scope)).toBe(false);
   });
 
-  it("works on the page chips and the pages selections come from", () => {
+  it("is a few things on a slide of the deck in front, as long as every slide stays", () => {
+    const deck = (slides: string[][]) => `${JSON.stringify({ format: "kasten-deck", slides: slides.map((words, i) => ({ id: `s-${i}`, elements: words.map((t) => ({ type: "text", text: { t } })) })) }, null, 2)}\n`;
+    const DECK = "decks/talk.deck";
+    const here = new Set([DECK]);
+    const edit = (before: string[][], after: string[][], steps = "update elements") => view([file({ path: DECK, kind: "deck", before: deck(before), after: deck(after) })], { steps: [{ summary: steps, paths: [DECK] }] });
+    expect(isSmallAndSafe(edit([["One"], ["Two"]], [["One"], ["Two!", "And more"]]), here)).toBe(true);
+    // Another deck, a slide that goes, a tool that takes away, and a slide's worth of new things.
+    expect(isSmallAndSafe(edit([["One"], ["Two"]], [["One"], ["Two!"]]), scope)).toBe(false);
+    expect(isSmallAndSafe(edit([["One"], ["Two"]], [["One"]]), here)).toBe(false);
+    expect(isSmallAndSafe(edit([["One"], ["Two"]], [["One"], ["Two!"]], "delete elements"), here)).toBe(false);
+    expect(isSmallAndSafe(edit([["One"]], [Array.from({ length: 30 }, (_, i) => `Line ${i}`)]), here)).toBe(false);
+    // One that cannot be read is not small.
+    expect(isSmallAndSafe(view([file({ path: DECK, kind: "deck", after: "not a deck\n" })]), here)).toBe(false);
+  });
+
+  it("works on the page chips, the pages selections come from and the deck whose slide is in front", () => {
     const paths = workingPaths({
       context: [
         { kind: "note", label: "A", ref: ["library/a.md"] },
         { kind: "selection", label: "Selection", ref: [], selection: { source: { kind: "page", path: "library/b.md" }, text: "x", pinned: false } },
         { kind: "selection", label: "Selection", ref: [], selection: { source: { kind: "pdf", path: "library/c.pdf" }, text: "x", pinned: false } },
         { kind: "deck", label: "Deck", ref: ["decks/d.deck"] },
+        { kind: "slide", label: "Slide 2", ref: ["decks/talk.deck", "s-2"] },
       ],
     });
-    expect([...paths].sort()).toEqual(["library/a.md", "library/b.md"]);
+    expect([...paths].sort()).toEqual(["decks/talk.deck", "library/a.md", "library/b.md"]);
   });
 });
 
 describe("a turn that ends with changes staged", () => {
-  it("applies a small change to the page on Auto, with the same call as Apply", async () => {
+  it("applies a small change to the page on Balanced, with the same call as Apply", async () => {
     const id = await turn("auto", view([file()]));
     await waitFor(() => expect(chat.applied).toEqual([id]));
     await waitFor(() => expect(useChat.getState().threads[id]!.changes).toBeUndefined());
   });
 
-  it("leaves a larger change staged on Auto", async () => {
+  it("leaves a larger change staged on Balanced", async () => {
     const id = await turn("auto", view([file({ path: "library/trip.md", new: true, before: null, after: "Day one.\n" })]));
     await waitFor(() => expect(useChat.getState().threads[id]!.streaming).toBe(false));
     expect(chat.applied).toEqual([]);
@@ -102,7 +119,7 @@ describe("a turn that ends with changes staged", () => {
     expect(chat.applied).toEqual([]);
   });
 
-  it("is held by Review everything, whatever the thread chose", async () => {
+  it("is held by Ask first for all agents, whatever the thread chose", async () => {
     const vault = new MemoryVault({});
     await vault.setAgentPolicy({ mode: "review", until: null, projects: {} });
     await useWorkspace.getState().connect({ client: vault });
@@ -113,7 +130,7 @@ describe("a turn that ends with changes staged", () => {
     expect(useChat.getState().threads[id]!.changes).toBeDefined();
   });
 
-  it("is held when one project is on Review", async () => {
+  it("is held when one project is on Ask first", async () => {
     const vault = new MemoryVault({});
     await vault.setAgentPolicy({ mode: "balanced", until: null, projects: { thesis: "review" } });
     await useWorkspace.getState().connect({ client: vault });

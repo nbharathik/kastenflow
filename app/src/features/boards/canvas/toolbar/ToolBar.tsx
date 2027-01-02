@@ -8,7 +8,6 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { ShapeKind } from "../../../../lib/vault/types";
-import { useBoardPrefs } from "../../board-prefs";
 import { useBoard, useBoardState } from "../context";
 import { centredAt, type Point } from "../model/placement";
 import { SHAPES, outlinePath } from "../nodes/outlines";
@@ -61,7 +60,6 @@ export function ToolBar({ centre }: { centre: () => Point }) {
   const board = useBoard();
   const tool = useBoardState((s) => s.tool);
   const pen = useBoardState((s) => s.pen);
-  const solid = useBoardPrefs((s) => s.alwaysToolbar);
   const [shapes, setShapes] = useState(false);
   const [lastShape, setLastShape] = useState<ShapeKind>("rect");
   const root = useRef<HTMLDivElement>(null);
@@ -77,7 +75,7 @@ export function ToolBar({ centre }: { centre: () => Point }) {
     if (tool !== "draw") pick("draw");
   };
   return (
-    <div className="kasten-chrome kasten-tools" role="toolbar" aria-label="Tools" aria-orientation="vertical" data-solid={solid || undefined} onKeyDown={closeOnEscape(shapes, () => backToButton(root.current, () => setShapes(false)))} ref={root}>
+    <div className="kasten-chrome kasten-tools" role="toolbar" aria-label="Tools" aria-orientation="vertical" onKeyDown={closeOnEscape(shapes, () => backToButton(root.current, () => setShapes(false)))} ref={root}>
       <ToolButton word="Select" label="Select" keys="V" pressed={tool === "select"} onClick={() => pick("select")}>
         <Glyph d={SELECT} />
       </ToolButton>

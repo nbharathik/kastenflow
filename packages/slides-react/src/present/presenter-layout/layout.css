@@ -86,14 +86,15 @@
   height: 4px;
 }
 
-.ks-pv-splitter:hover::after,
-.ks-pv-splitter:focus-visible::after,
-.ks-pv-splitter.is-dragging::after {
+.ks-pv-splitter:hover::after {
   background: var(--ks-pv-dim);
   opacity: 1;
+  transition-delay: var(--ks-rest, 200ms);
 }
 
 .ks-pv-splitter:focus-visible::after,
 .ks-pv-splitter.is-dragging::after {
   background: var(--ks-pv-accent);
+  opacity: 1;
+  transition-delay: 0s;
 }

@@ -51,13 +51,22 @@
   }
 }
 
+/* In a narrow pane the values grow shorter, and how many more there are stays in sight. */
 .kasten-props-value {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 6px;
+
+  & > span:last-child {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
 }
 
 .kasten-props-rest {
+  flex: none;
   color: var(--notion-text-3);
 }
 

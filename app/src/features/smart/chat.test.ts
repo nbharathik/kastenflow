@@ -15,7 +15,7 @@ beforeEach(() => vi.clearAllMocks());
 describe("a smart page's chat actions", () => {
   it("start a chat about the page with the page as its context", async () => {
     await improveLayout("library/t.md", "Tracker");
-    expect(run.runInChat).toHaveBeenLastCalledWith("improve-smart-layout", [{ kind: "note", label: "Tracker", ref: ["library/t.md"] }]);
+    expect(run.runInChat).toHaveBeenLastCalledWith("improve-smart-layout", [{ kind: "note", label: "Tracker", ref: ["library/t.md"] }], "", { ask: expect.any(String) });
     await fixErrors("library/t.md", "Tracker");
     expect(run.runInChat).toHaveBeenLastCalledWith("fix-smart-errors", [{ kind: "note", label: "Tracker", ref: ["library/t.md"] }]);
   });

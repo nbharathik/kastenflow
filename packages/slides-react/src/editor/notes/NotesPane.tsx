@@ -5,7 +5,6 @@ import { useUiValue } from "../chrome/useUiValue.ts";
 import { keysOf } from "../commands/index.ts";
 import { useFocusBack } from "../focus/give-back.ts";
 import { editorOf, focusHome } from "../focus/home.ts";
-import { leaveCopy, pass, slowMs } from "../motion.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { Icon } from "../ui/Icon.tsx";
@@ -19,8 +18,6 @@ import "./notes.css";
 export { WRITE_DELAY } from "./NotesEditor.tsx";
 
 const IN_NOTES = ".ks-notes";
-/** The height of the line that is left of folded notes (notes.css). */
-const LINE = 28;
 
 /**
  * The speaker notes under the slide: one quiet line with their first words, which opens into the place they are written in. The slide has
@@ -33,10 +30,7 @@ export function NotesPane({ session, ui }: { session: EditorSession; ui: EditorU
   useFocusBack(ui, notesShown, IN_NOTES, "home");
   const pane = useRef<HTMLElement>(null);
   const size = useNotesHeight(pane);
-  // Only notes that were folded come up: those that are open with their deck are just there.
-  const folded = useRef(false);
-  if (!open) folded.current = true;
-  return open ? <OpenNotes session={session} ui={ui} slideId={slideId} pane={pane} rises={folded} size={size} /> : <FoldedNotes session={session} ui={ui} slideId={slideId} />;
+  return open ? <OpenNotes session={session} ui={ui} slideId={slideId} pane={pane} size={size} /> : <FoldedNotes session={session} ui={ui} slideId={slideId} />;
 }
 
 interface Props {
@@ -51,7 +45,7 @@ const useNotes = (session: EditorSession, slideId: string): string => useEditorV
 function FoldedNotes({ session, ui, slideId }: Props): JSX.Element {
   const words = firstWords(useNotes(session, slideId));
   return (
-    <button type="button" className="ks-btn ks-notes-line" aria-expanded={false} data-tip={keysOf("view.notes")} onClick={() => ui.toggleNotes()}>
+    <button type="button" className="ks-btn ks-notes-line" aria-expanded={false} title={keysOf("view.notes")} onClick={() => ui.toggleNotes()}>
       <Icon name="chevron-up" size={14} />
       {words === "" ? (
         <span>Add notes</span>
@@ -68,21 +62,11 @@ function FoldedNotes({ session, ui, slideId }: Props): JSX.Element {
 }
 
 /** The notes, open: their line, now the way to fold them, over the box they are written in. */
-function OpenNotes({ session, ui, slideId, pane, rises, size }: Props & { pane: RefObject<HTMLElement | null>; rises: RefObject<boolean>; size: ReturnType<typeof useNotesHeight> }): JSX.Element {
+function OpenNotes({ session, ui, slideId, pane, size }: Props & { pane: RefObject<HTMLElement | null>; size: ReturnType<typeof useNotesHeight> }): JSX.Element {
   const stored = useNotes(session, slideId);
   // What is in the box while it is typed, before the slide has it.
   const [typed, setTyped] = useState<{ slideId: string; words: string; over: string } | null>(null);
   const time = timeToSay(typed?.slideId === slideId && typed.over === stored ? typed.words : stored);
-
-  // They come up from their line and go back down to it: folded, a copy goes down while the slide has the room already.
-  useLayoutEffect(() => {
-    const node = pane.current;
-    if (!node) return;
-    const down = () => `0 ${Math.max(0, node.offsetHeight - LINE)}px`;
-    if (rises.current) pass(node, true, down());
-    rises.current = false;
-    return () => leaveCopy(node, node.parentElement, { to: down(), ms: slowMs(node) });
-  }, [pane, rises]);
 
   // Opened by the person: they are about to write, after what is there.
   useLayoutEffect(() => {
@@ -107,7 +91,7 @@ function OpenNotes({ session, ui, slideId, pane, rises, size }: Props & { pane: 
 
   return (
     <section ref={pane} className="ks-notes" aria-label="Speaker notes" style={{ height: size.height }}>
-      <button type="button" className="ks-btn ks-notes-line" aria-expanded data-tip="Fold the notes (Esc)" onClick={(event) => fold(event.currentTarget)}>
+      <button type="button" className="ks-btn ks-notes-line" aria-expanded title="Fold the notes (Esc)" onClick={(event) => fold(event.currentTarget)}>
         <Icon name="chevron-down" size={14} />
         <span>Notes</span>
         {time ? <span className="ks-notes-time">{time}</span> : null}

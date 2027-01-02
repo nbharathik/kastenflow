@@ -73,7 +73,7 @@ pub(crate) use extras::*;
 pub(crate) use figure::{diagram_to_latex_figure, export_png, get_selection};
 pub use finding::unwrapped;
 pub(crate) use finding::{
-    arguments_words, asked_for, find_tools, is_misread, misread, no_such, with_arguments_of,
+    arguments_words, asked_for, find_tools, is_misread, misread, no_such, spec, with_arguments_of,
 };
 pub(crate) use highlights::list_highlights;
 pub(crate) use history_more::*;

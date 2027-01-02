@@ -3,7 +3,7 @@
 @layer theme, base, crepe, components, utilities;
 
 @layer components {
-  .kasten-cards {
+  .kasten-page-cards {
     display: grid;
     /* Room for the cards' own outline. */
     padding: 1px;
@@ -12,7 +12,7 @@
     margin-bottom: var(--space-3);
   }
 
-  .kasten-card {
+  .kasten-page-card {
     position: relative;
     display: flex;
     min-width: 0;
@@ -31,32 +31,38 @@
     -webkit-user-select: none;
     transition: background-color var(--motion-fast) var(--ease-standard);
   }
-  .ui-list:not([data-by-keys]) .kasten-card:not(.is-new, .is-waiting):hover {
+  .ui-list:not([data-by-keys]) .kasten-page-card:not(.is-new, .is-waiting):hover {
     background: var(--color-hover);
+    transition: background-color 0s var(--motion-rest);
   }
-  .kasten-card[data-open] {
+  .kasten-page-card[data-open] {
     background: var(--color-selected);
   }
-  .kasten-card[data-picked],
-  .ui-list:not([data-by-keys]) .kasten-card[data-picked]:hover {
+  .kasten-page-card[data-picked],
+  .ui-list:not([data-by-keys]) .kasten-page-card[data-picked]:hover {
     background: var(--color-soft);
   }
-  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-card[data-current] {
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-page-card[data-current] {
     outline: var(--focus-ring);
     outline-offset: var(--focus-inset);
   }
 
-  .kasten-card-main {
+  .kasten-page-card-main {
     display: flex;
     min-width: 0;
     flex: 1;
     flex-direction: column;
   }
-  .kasten-card-cover {
-    display: block;
+  .kasten-page-card-cover {
+    display: grid;
     flex-shrink: 0;
+    place-items: center;
+    background: var(--color-panel);
+    color: var(--color-faint);
+    font-size: var(--text-20);
+    line-height: 1;
   }
-  .kasten-card-text {
+  .kasten-page-card-text {
     display: block;
     flex-shrink: 0;
     overflow: hidden;
@@ -65,25 +71,25 @@
     font-size: var(--text-12);
     line-height: 18px;
   }
-  .kasten-card-text > span {
+  .kasten-page-card-text > span {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
   }
-  .kasten-card-body {
+  .kasten-page-card-body {
     display: flex;
     min-width: 0;
     flex-direction: column;
     padding: 12px;
   }
-  .kasten-card-body > .kasten-value {
+  .kasten-page-card-body > .kasten-value {
     height: 20px;
     flex-shrink: 0;
   }
-  .kasten-card-title + .kasten-value {
+  .kasten-page-card-title + .kasten-value {
     margin-top: 6px;
   }
-  .kasten-card-title {
+  .kasten-page-card-title {
     display: -webkit-box;
     max-height: 40px;
     flex-shrink: 0;
@@ -93,34 +99,34 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
-  .kasten-card-icon {
+  .kasten-page-card-icon {
     margin-right: 6px;
     color: var(--color-muted);
   }
-  .kasten-card-icon > svg {
+  .kasten-page-card-icon > svg {
     display: inline-block;
     vertical-align: -3px;
   }
-  .kasten-card[data-done] .kasten-card-title {
+  .kasten-page-card[data-done] .kasten-page-card-title {
     color: var(--color-muted);
     font-weight: 400;
   }
 
   /* Both stand in the line of the name, which may lie under a cover or the first lines: the buttons at its end, and the checkbox in the
      place of its icon, on the keyboard's card and on every one once one is picked. */
-  .kasten-card-pick,
-  .kasten-card-actions {
+  .kasten-page-card-pick,
+  .kasten-page-card-actions {
     position: absolute;
     top: calc(var(--name-top) + 10px);
     z-index: 1;
   }
-  .kasten-card-actions {
+  .kasten-page-card-actions {
     right: 8px;
   }
-  .kasten-card-title {
-    --card-more: 52px;
+  .kasten-page-card-title {
+    --card-more: 26px;
   }
-  .kasten-card-pick {
+  .kasten-page-card-pick {
     left: 8px;
     display: grid;
     width: 24px;
@@ -128,30 +134,30 @@
     place-items: center;
     pointer-events: none;
   }
-  .ui-list[data-picking] .kasten-card-pick {
+  .ui-list[data-picking] .kasten-page-card-pick {
     pointer-events: auto;
   }
-  .ui-list[data-picking] .kasten-card-icon,
-  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-card[data-current] .kasten-card-icon {
+  .ui-list[data-picking] .kasten-page-card-icon,
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-page-card[data-current] .kasten-page-card-icon {
     visibility: hidden;
   }
-  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-card[data-current] .ui-row-check {
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-page-card[data-current] .ui-row-check {
     opacity: 1;
   }
 
   /* "New", or the field it turns into. */
-  .kasten-card.is-new,
-  .kasten-card.is-waiting {
+  .kasten-page-card.is-new,
+  .kasten-page-card.is-waiting {
     background: transparent;
   }
-  .kasten-card-new {
+  .kasten-page-card-new {
     display: flex;
     min-width: 0;
     flex: 1;
     flex-direction: column;
     padding: 12px;
   }
-  .kasten-card-new > button {
+  .kasten-page-card-new > button {
     display: flex;
     flex: 1;
     align-items: center;
@@ -165,47 +171,47 @@
       background-color var(--motion-fast) var(--ease-standard),
       color var(--motion-fast) var(--ease-standard);
   }
-  .kasten-card-new > button:hover {
+  .kasten-page-card-new > button:hover {
     background: var(--color-hover);
     color: var(--color-ink);
   }
-  .kasten-card-new > .kasten-newline-field {
+  .kasten-page-card-new > .kasten-newline-field {
     flex: 0 0 24px;
   }
-  .kasten-card-new > .kasten-waiting-title {
+  .kasten-page-card-new > .kasten-waiting-title {
     flex: none;
   }
 
   /* A card lands beside another: the line stands upright, inside the card's edge. */
-  .kasten-card[data-drop="before"]::after,
-  .kasten-card[data-drop="after"]::after {
+  .kasten-page-card[data-drop="before"]::after,
+  .kasten-page-card[data-drop="after"]::after {
     top: 0;
     bottom: 0;
     width: 3px;
     height: auto;
   }
-  .kasten-card[data-drop="before"]::after {
+  .kasten-page-card[data-drop="before"]::after {
     right: auto;
     left: 0;
   }
-  .kasten-card[data-drop="after"]::after {
+  .kasten-page-card[data-drop="after"]::after {
     right: 0;
     left: auto;
   }
 
   @media (hover: none) {
-    .kasten-card-pick {
+    .kasten-page-card-pick {
       pointer-events: auto;
     }
-    .kasten-card-icon {
+    .kasten-page-card-icon {
       visibility: hidden;
     }
   }
   @media (forced-colors: active) {
-    .kasten-card {
+    .kasten-page-card {
       border: 1px solid CanvasText;
     }
-    .kasten-card:is([data-picked], [data-open]) {
+    .kasten-page-card:is([data-picked], [data-open]) {
       border: 3px solid Highlight;
     }
   }

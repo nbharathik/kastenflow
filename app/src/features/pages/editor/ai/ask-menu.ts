@@ -6,7 +6,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 
 import type { Ask, SkillChoice } from "../../../chat/asked/ask";
 import type { AiAction } from "../../../chat/types";
-import { inOwnWindow } from "../../../workspace/own-window";
+import { inOwnWindow } from "../../../workspace/own-page";
 import { openAi } from "./ai";
 import { closesWith } from "../ui/close-with-editor";
 import { Popover, type MenuItem, type MenuSection } from "../ui/popover";

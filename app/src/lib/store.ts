@@ -30,10 +30,10 @@ interface ShellState {
    * of making a new one; `select` is the template shown first. */
   /** The template gallery, open on a template, or on the starter kits. */
   gallery: { onPick?: (template: string) => void; select?: string; kits?: boolean } | null;
-  /** The chat docked at the right, about the pages open. */
+  /** The main chat, a column at the side; the button at the top right opens it. */
   chatOpen: boolean;
-  /** The sidebar's "New project" name field is open. */
-  namingProject: boolean;
+  /** The mini chat, a small window over the page; the round button at the lower right opens it. */
+  miniOpen: boolean;
   toggleSidebar: () => void;
   /** Shows or hides the right panel in a pane. */
   togglePanel: (paneId: string) => void;
@@ -48,8 +48,7 @@ interface ShellState {
   setMoving: (path: string | null, by?: (go: Go) => void) => void;
   openGallery: (gallery: ShellState["gallery"]) => void;
   toggleChat: (open?: boolean) => void;
-  /** Opens the sidebar's field for a new project's name, or closes it. */
-  nameProject: (open: boolean) => void;
+  toggleMini: (open?: boolean) => void;
 }
 
 /** UI state for the shell. Derived and disposable: nothing here is content. */
@@ -68,7 +67,7 @@ export const useShell = create<ShellState>()((set) => ({
   movingBy: null,
   gallery: null,
   chatOpen: false,
-  namingProject: false,
+  miniOpen: false,
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen, focusMode: false })),
   togglePanel: (paneId) => set((s) => ({ panels: s.panels.includes(paneId) ? s.panels.filter((p) => p !== paneId) : [...s.panels, paneId] })),
   openPanel: (paneId) => set((s) => (s.panels.includes(paneId) ? s : { panels: [...s.panels, paneId] })),
@@ -90,5 +89,5 @@ export const useShell = create<ShellState>()((set) => ({
   setMoving: (moving, by) => set({ moving, movingBy: by ?? null }),
   openGallery: (gallery) => set({ gallery }),
   toggleChat: (open) => set((s) => ({ chatOpen: open ?? !s.chatOpen })),
-  nameProject: (open) => set(open ? { namingProject: true, sidebarOpen: true, focusMode: false } : { namingProject: false }),
+  toggleMini: (open) => set((s) => ({ miniOpen: open ?? !s.miniOpen })),
 }));

@@ -8,6 +8,7 @@ import type { AnimationsAs } from "../export/animation-pictures.ts";
 import type { PngOptions } from "../export/png.ts";
 import type { PrintOptions } from "../export/print.tsx";
 import type { Room } from "./chrome/room.ts";
+import type { MakeAsked } from "./make/kinds.ts";
 import type { TextHandle } from "./text-handle.ts";
 import type { IconName } from "./ui/Icon.tsx";
 
@@ -39,7 +40,8 @@ export type DialogName =
   | "emoji"
   | "embed"
   | "video"
-  | "table"
+  // Something new that is chosen, filled in and looked at before it goes on the slide: a chart, a table, a formula and the like (editor/make).
+  | "make"
   | "link"
   // File → Export… and Print…: every kind of file, with a preview (editor/export-dialog opens it at a kind).
   | "export"
@@ -86,9 +88,8 @@ export type DialogName =
   | "animation-film"
   | "header-footer"
   | "guides"
-  // Sound for a slide, Mermaid text drawn as shapes, the deck's fonts, and the check of its spelling.
+  // Sound for a slide, the deck's fonts, and the check of its spelling.
   | "audio"
-  | "mermaid"
   | "fonts"
   | "spelling"
   | "import-markdown"
@@ -186,16 +187,17 @@ export interface UiState {
   readonly newSlides: NewSlides;
   /** The layout the designer is open on (dialog `layout-design`); null when none is. */
   readonly layoutDesign: string | null;
+  /** What the window "Insert a …" makes (dialog `make`); null when it never was open. */
+  readonly make: MakeAsked | null;
   /** The transition being previewed on the canvas, from the Transitions panel; null when none is. */
   readonly transitionPreview: TransitionPreview | null;
 }
 
-/** What a zoom asks of the canvas besides the number: which place in the window stays where it is, and whether it glides. */
+/** What a zoom asks of the canvas besides the number: which place in the window stays where it is. */
 export interface ZoomIntent {
   about?: { x: number; y: number } | undefined;
   /** Where that place goes in the window, when it is carried as well as zoomed (the fingers of a pinch); `about` when left out. */
   to?: { x: number; y: number } | undefined;
-  instant?: boolean;
 }
 
 /** What the host application gives the editor to call: present, export, and leaving. */

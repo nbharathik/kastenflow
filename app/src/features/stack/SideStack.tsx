@@ -2,8 +2,6 @@ import "./stack.css";
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { useLeaveGhost } from "../../lib/presence";
-import { useTakesRoom } from "../../lib/room-glide";
 import { Icon } from "../../ui/Icon";
 import { placeOf, returnTo } from "../../ui/place";
 import { ResizeHandle } from "../../ui/ResizeHandle";
@@ -39,8 +37,6 @@ export function SideStack() {
   const [width, setWidth] = useState(savedWidth);
   const ws = useWorkspace.getState();
   const column = useRef<HTMLElement>(null);
-  useTakesRoom(column);
-  useLeaveGhost(column, 140, true);
   // Closed with the keyboard in it, the keys go back to where they were before.
   const [before] = useState(() => placeOf(document.activeElement));
   useLayoutEffect(() => {
@@ -67,7 +63,7 @@ export function SideStack() {
       <div className="px-3 pb-2">
         <NoteFinder onPick={(path) => ws.openInStack(path)} placeholder="Find a page to keep here…" autoFocus={stack.length === 0} />
       </div>
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-auto px-3 pb-6">
+      <div className="kasten-stack-list min-h-0 flex-1 space-y-2.5 overflow-auto">
         {stack.length === 0 ? (
           <p className="px-1 pt-6 text-center text-13 leading-relaxed text-muted">
             Find a page above, or Shift+click any link, page or card to open it here. Keep several pages beside the one you are working on.

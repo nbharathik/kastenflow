@@ -74,7 +74,7 @@ export function FirstValues({ note, defs }: { note: NoteMeta; defs: readonly Pro
       {values.map(({ key, text }) => (
         <span key={key} className="kasten-props-value">
           <Dot def={defs.find((d) => d.key === key)} value={text} />
-          {text}
+          <span>{text}</span>
         </span>
       ))}
       {rest && <span className="kasten-props-rest">{rest}</span>}

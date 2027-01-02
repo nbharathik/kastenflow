@@ -95,6 +95,7 @@
   padding-left: 16px;
   max-height: 140px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   font-size: 12px;
 }
 .ks-brand-go {

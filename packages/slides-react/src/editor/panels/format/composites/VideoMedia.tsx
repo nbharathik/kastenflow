@@ -59,7 +59,7 @@ export function VideoMedia({ session, videos }: VideoMediaProps) {
         <span className="ks-sp-plain">
           <NumberField label="Take the still at" unit="s" min={0} max={86400} decimals={1} width={72} value={at} onCommit={setAt} />
         </span>
-        <TextButton disabled={!only || busy} onClick={() => void poster()} data-tip={only ? `The picture at ${clock(at)} becomes the poster` : "Select one video"}>
+        <TextButton disabled={!only || busy} onClick={() => void poster()} title={only ? `The picture at ${clock(at)} becomes the poster` : "Select one video"}>
           Use as poster
         </TextButton>
       </Row>

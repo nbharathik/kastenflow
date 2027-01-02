@@ -7,7 +7,8 @@ import { Popup } from "../features/pages/page/Popup";
 import { usePrefs } from "../features/workspace/prefs";
 import { titleOf } from "../features/workspace/names";
 import { useWorkspace } from "../features/workspace/store";
-import { setOf, setOfWindow, type TabSet } from "../features/workspace/tab-sets";
+import { setOf, setOfWindow } from "../features/workspace/gather-tabs";
+import type { TabSet } from "../features/workspace/tab-sets";
 import type { Pane } from "../features/workspace/tabs";
 import { projects } from "../features/workspace/tree";
 import { currentArrangement, forgetSet, resumeSet, saveSet } from "../features/workspace/workspaces";
@@ -134,7 +135,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
       ) : (
         <ul className="border-t border-line pt-1">
           {sets.map((set) => (
-            <li key={set.name} className="flex items-center rounded-[5px] hover:bg-hover">
+            <li key={set.name} className="ui-wakes flex items-center rounded-[5px]">
               <button type="button" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left" onClick={() => openSet(set)} title={set.name}>
                 <Icon name="layers" className="size-[15px] shrink-0 text-muted" />
                 <span className="min-w-0 flex-1">
@@ -168,7 +169,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
             {earlier.map(({ when, set }) => {
               const names = set.tabs.map((tab) => faceOf(tab.place).title);
               return (
-                <li key={when} className="rounded-[5px] hover:bg-hover">
+                <li key={when} className="ui-wakes rounded-[5px]">
                   <button type="button" className="flex w-full min-w-0 items-center gap-2 px-2 py-1.5 text-left" onClick={() => openSet(set)}>
                     <Icon name="history" className="size-[15px] text-muted" />
                     <span className="min-w-0 flex-1 truncate">{names.join(", ")}</span>

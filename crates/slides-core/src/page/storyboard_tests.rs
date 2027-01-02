@@ -181,7 +181,7 @@ fn a_picture_from_the_web_is_left_out_and_named() {
             _ => None,
         })
         .collect();
-    assert_eq!(sources, ["assets/a.png", "inline.png"]);
+    assert_eq!(sources, ["assets/a.png", "assets/inline.png"]);
 }
 
 #[test]

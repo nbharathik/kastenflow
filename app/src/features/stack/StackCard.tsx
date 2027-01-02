@@ -51,7 +51,7 @@ export function StackCard({ path, first, last }: { path: string; first: boolean;
         </button>
       </header>
       {open && (
-        <div data-fold-body="" className="kasten-stack-card-body">
+        <div className="kasten-stack-card-body">
           {/* A link followed from a card opens in a new tab, keeping the page beside it. */}
           <LazyNotePage client={client} path={path} compact linksOpen="tab" />
         </div>

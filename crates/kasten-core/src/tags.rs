@@ -28,6 +28,7 @@ pub const KINDS: [&str; 9] = [
 
 pub mod chart;
 pub(crate) mod convert;
+pub mod entries;
 pub(crate) mod follow;
 pub mod formula;
 pub mod sub_items;
@@ -270,6 +271,7 @@ fn check_timelines(schema: &Map<String, Value>) -> std::result::Result<(), Strin
     let kind_of = |key: &str| kinds.iter().find(|(k, _)| *k == key).map(|(_, kind)| *kind);
     for view in list("views") {
         sub_items::check_view(&view)?;
+        entries::check_view(&view)?;
         view_order::check_view(&view)?;
         table_options::check_view(&view, &kind_of)?;
         if view.get("type").and_then(Value::as_str) == Some("timeline") {

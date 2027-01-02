@@ -93,8 +93,9 @@
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 6px;
+  padding: 6px max(0px, calc(6px - var(--bar))) 6px 6px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 

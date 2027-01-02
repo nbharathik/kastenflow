@@ -10,6 +10,7 @@ import "../pages/editor/styles/notion.css";
 import "../pages/editor/styles/mentions.css";
 import "../pages/editor/styles/blocks.css";
 import "../pages/editor/styles/menus.css";
+import "../pages/editor/styles/tools.css";
 
 import type { CrepeBuilder as Crepe } from "@milkdown/crepe/builder";
 import { editorViewCtx } from "@milkdown/kit/core";

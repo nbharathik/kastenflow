@@ -16,7 +16,7 @@ const PATH = "library/plan.md";
 const TEXT = "---\ntitle: Plan\n---\nMine.\n";
 const OTHER = "library/other.md";
 
-const seen = vi.hoisted(() => ({ editor: undefined as undefined | ((body: string) => void), footer: 0, mentions: 0, header: 0 }));
+const seen = vi.hoisted(() => ({ editor: undefined as undefined | ((body: string) => void), subPages: 0, mentions: 0, header: 0 }));
 
 vi.mock("../../pages/editor/PageEditor", () => ({
   PageEditor: (props: PageEditorProps) => {
@@ -25,9 +25,9 @@ vi.mock("../../pages/editor/PageEditor", () => ({
   },
 }));
 vi.mock("../../pages/editor/blocks/wikilink-view", async (orig) => ({ ...(await orig<object>()), refreshMentions: () => void seen.mentions++ }));
-vi.mock("./PageFooter", () => ({
-  PageFooter: () => {
-    seen.footer++;
+vi.mock("./SubPages", () => ({
+  SubPages: () => {
+    seen.subPages++;
     return null;
   },
 }));
@@ -52,23 +52,23 @@ beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 describe("a page's drawing while typing", () => {
-  it("draws the header and footer again only when something they show changes", async () => {
+  it("draws the header and the sub-pages again only when something they show changes", async () => {
     await open();
-    const footer = seen.footer;
+    const subPages = seen.subPages;
     const header = seen.header;
     for (let i = 1; i <= 5; i++) act(() => seen.editor!(`Mine, and ${"more ".repeat(i)}`));
-    expect(seen.footer - footer).toBe(0);
+    expect(seen.subPages - subPages).toBe(0);
     expect(seen.header - header).toBe(0);
   });
 
-  it("draws the header and footer again only when something they show changes, with the right panel open", async () => {
+  it("draws the header and the sub-pages again only when something they show changes, with the right panel open", async () => {
     useShell.setState({ panels: [useWorkspace.getState().layout.focus] });
     await open();
     expect(screen.getByRole("complementary", { name: "Page details" })).toBeTruthy();
-    const footer = seen.footer;
+    const subPages = seen.subPages;
     const header = seen.header;
     for (let i = 1; i <= 5; i++) act(() => seen.editor!(`Mine, and ${"more ".repeat(i)}`));
-    expect(seen.footer - footer).toBe(0);
+    expect(seen.subPages - subPages).toBe(0);
     expect(seen.header - header).toBe(0);
     useShell.setState({ panels: [] });
   });
@@ -77,12 +77,12 @@ describe("a page's drawing while typing", () => {
     await open();
     const other = noteAt(useWorkspace.getState().notes, OTHER)!;
     const header = seen.header;
-    const footer = seen.footer;
+    const subPages = seen.subPages;
     // A new title goes into the list (a save's counts are held apart from it), so this changes `notes`.
     for (let i = 1; i <= 3; i++) act(() => useWorkspace.getState().noteChanged({ ...other, title: `Other ${i}` }));
     expect(noteAt(useWorkspace.getState().notes, OTHER)!.title).toBe("Other 3");
-    // The footer is not given the whole list: it reads what it needs itself, so a save elsewhere does not draw the page.
-    expect(seen.footer - footer).toBe(0);
+    // The sub-pages are not given the whole list: they read what they need themselves, so a save elsewhere does not draw the page.
+    expect(seen.subPages - subPages).toBe(0);
     expect(seen.header - header).toBe(0);
     // Its own note changing still draws it.
     const own = noteAt(useWorkspace.getState().notes, PATH)!;

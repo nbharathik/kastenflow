@@ -72,7 +72,6 @@ export const ENTRIES: SettingEntry[] = [
       ["spellcheck", "Check spelling", "Underline words the spell checker does not know.", "spell typos"],
       ["language", "Language of this vault", "What your pages are written in, for spelling, screen readers and exports. A page can name its own in its menu, and a deck in its Page setup.", "danish english spelling screen reader sprog lang"],
       ["propsFold", "Properties on pages", "Whether a page's properties show under its title or fold into one line. A page you fold or unfold yourself keeps your choice.", "fold unfold collapse hide show tags properties"],
-      ["comeBack", "Pages that may belong here", "Under a page, up to three pages that share its telling words and are not linked yet, each with Link and Not this one. Never while you type.", "related similar suggest suggestions connect links come back"],
       ["aloudRate", "Reading aloud, speed", "How fast Read aloud speaks; 1× is the voice's own speed. The voice is one of this computer's, so nothing is sent anywhere.", "read aloud speak voice listen speech tts fast slow accessibility", { when: canReadAloud }],
     ],
   ),
@@ -83,7 +82,7 @@ export const ENTRIES: SettingEntry[] = [
       ["peek", "Pages in views", "A page picked in the calendar, a table, a board of cards or Tasks.", "open peek center side full page beside list"],
       ["sidebar", "Pages in the sidebar", "Where a click on a page in the sidebar opens it.", "open peek center side full page same tab right new tab"],
       ["project", "Project overview", "What Project overview in a project's menu and in the palette opens. Each place has buttons for the others.", "open project home dashboard panel tab side peek full size status progress"],
-      ["openButton", "Open button on pages", "A small button to open beside, on pages and links under the pointer.", "hover peek side point show hide"],
+      ["openButton", "Open button on pages", "A small button to open beside, in the place of the icon of a page or a link under the pointer.", "hover peek side point show hide"],
       ["right", "Open to the right", "What a page opened to the right does to the pane there.", "side split replace add tab"],
       ["newTabs", "Pages open in new tabs", "What you click opens in its own tab, so the page you are on stays open, Home included.", "open click tabs"],
       ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and the undo of whiteboards, decks, diagrams and code. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off", { group: "advanced", card: "Speed and memory" }],
@@ -118,12 +117,6 @@ export const ENTRIES: SettingEntry[] = [
     ["smartQuotes", "Curly quotes", "Straight quotes become curly ones as you type.", "slides deck text quotation marks typography typing"],
   ]),
   ...make("boards", [
-    [
-      "toolbar",
-      "Always show the toolbar",
-      "Off, the strip of tools on a board's left edge rests faintly until the pointer comes to it, so it stays out of the way while you work. Every tool is also a key (V, H, D, R, O, L), and every action is in the palette.",
-      "tools strip left edge canvas hide",
-    ],
     ["minimap", "Show the minimap", "A small map of the board in a corner, for large boards. M turns it on and off on a board.", "overview map corner large"],
     ["doubleClick", "Double-click on empty space makes", "What a double-click on an empty part of a board makes. More, on a board, sets it too.", "card sticky note create empty"],
   ]),
@@ -139,12 +132,11 @@ export const ENTRIES: SettingEntry[] = [
   ...make(
     "ai",
     [
-      ["button", "Show the AI button", "A round button at the lower right of the window that opens the chat over your page. Off, the chat has its button at the top right.", "ai button chat pop-up icon corner hide floating assistant"],
       [
-        "form",
-        "Open the chat",
-        "Over the page: a small window in a corner that leaves the page as it is. At the side: a column beside the page. You can change it in the chat too; in a narrow window it is always over the page.",
-        "pop-up popup side dock column floating panel chat size",
+        "button",
+        "Show the AI button",
+        "The round button at the lower right opens the mini chat, a small window over your page. Off, there is only the main chat, which opens at the side with its button at the top right.",
+        "ai button mini chat main chat pop-up popup icon corner hide floating assistant side dock column panel",
       ],
       [
         "selectedText",
@@ -206,11 +198,11 @@ export const ENTRIES: SettingEntry[] = [
     [
       "mode",
       "How much agents may do",
-      "Review everything holds every change for your review. Balanced lets small changes through and holds big or risky ones. Autonomous lets agents work freely for a time you choose; a restore point is saved first, and everything can be undone.",
-      "review everything balanced autonomous permission approve trust free hands off unattended",
+      "Ask first holds every change for your OK. Balanced lets small changes through and holds big or risky ones. Auto lets agents work by themselves for a time you choose; a restore point is saved first, and everything can be undone.",
+      "ask first balanced auto review everything autonomous permission approve approval trust free hands off unattended",
     ],
-    ["modeUntil", "How long Autonomous lasts", "1 hour, 8 hours, or until you turn it off. When the time is up, agents are on Balanced again.", "autonomous time box hour duration expire end", { quiet: true }],
-    ["modeProjects", "Projects with a mode of their own", "A project can be stricter or looser than everything else. Agents working in it follow its mode.", "project override per project autonomous review"],
+    ["modeUntil", "How long Auto lasts", "1 hour, 8 hours, or until you turn it off. When the time is up, agents are on Balanced again.", "auto autonomous time box hour duration expire end", { quiet: true }],
+    ["modeProjects", "Projects with a mode of their own", "A project can be stricter or looser than everything else. Agents working in it follow its mode.", "project override per project auto autonomous review ask first"],
     [
       "cli",
       "Coding agents",

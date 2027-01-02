@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useInterval } from "../lib/use-interval";
 import { autonomousOn, ended, scopeWords, untilWords } from "../features/agents/policy";
 import { useAgentMode } from "../features/agents/store";
-import { openSettingsAt } from "../features/workspace/views/settings/jump";
+import { openAgentSettings } from "../features/agents/panel/state";
 import { useWorkspace } from "../features/workspace/store";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
@@ -19,7 +19,9 @@ const TICK_MS = 30_000;
 /** The sentence for where, with a capital: "All your notes", "note taking, thesis". */
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
-/** A small mark in the top bar while any scope is autonomous, and nothing
+const ON = "Agents are on Auto";
+
+/** A small mark in the top bar while any scope is on Auto, and nothing
  * otherwise. A press on it opens what is on: where,
  * until when, a button that turns it off and a way to the settings. The core
  * says what holds; this reads it when the vault opens and when the window
@@ -50,7 +52,7 @@ export function AutonomousMark() {
   // The time ran out while the mark stood here: said once, since what agents may do changed by itself.
   const wasShown = useRef(false);
   useEffect(() => {
-    if (wasShown.current && !shown && view && ended(view.until, now)) useWorkspace.getState().toast("The time for autonomous agents is up. They are on Balanced again.");
+    if (wasShown.current && !shown && view && ended(view.until, now)) useWorkspace.getState().toast("The time for Auto is up. Agents are on Balanced again.");
     wasShown.current = shown;
   }, [shown, view, now]);
   // What was just read is held against the time now, not against the last tick.
@@ -83,14 +85,14 @@ export function AutonomousMark() {
         box.current?.querySelector("button")?.focus();
       }}
     >
-      <button type="button" className="ui-icon-btn kasten-auto-button" aria-label="Autonomous agents are on" aria-expanded={open} aria-controls={open ? id : undefined} title="Autonomous agents are on" onClick={() => setOpen((was) => !was)}>
+      <button type="button" className="ui-icon-btn kasten-auto-button" aria-label={ON} aria-expanded={open} aria-controls={open ? id : undefined} title={ON} onClick={() => setOpen((was) => !was)}>
         <Icon name="agent" />
         <span className="kasten-auto-dot" aria-hidden="true" />
       </button>
       {open && (
-        <div id={id} role="group" aria-label="Autonomous agents" className="kasten-auto-pop">
-          <p className="kasten-auto-title">Autonomous agents are on</p>
-          <dl className="kasten-auto-facts">
+        <div id={id} role="group" aria-label={ON} className="kasten-auto-pop">
+          <p className="kasten-auto-title">{ON}</p>
+          <dl className="kasten-auto-mark-facts">
             <dt>Where</dt>
             <dd>{capital(scopeWords(view, titleOf))}</dd>
             <dt>For</dt>
@@ -102,7 +104,7 @@ export function AutonomousMark() {
             </Button>
             <button
               type="button"
-              className="kasten-auto-link"
+              className="kasten-auto-mark-link"
               onClick={() => {
                 close();
                 useWorkspace.getState().go({ view: "agents" });
@@ -112,10 +114,10 @@ export function AutonomousMark() {
             </button>
             <button
               type="button"
-              className="kasten-auto-link"
+              className="kasten-auto-mark-link"
               onClick={() => {
                 close();
-                openSettingsAt({ group: "agents", row: "agents.mode" });
+                openAgentSettings();
               }}
             >
               Agent settings

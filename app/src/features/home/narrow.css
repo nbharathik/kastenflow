@@ -1,0 +1,44 @@
+/* Home's parts in a narrow column of a page (HomePart.tsx): a name comes first
+   and has the line to itself, and what else its row says stands under it. */
+
+@container (max-width: 260px) {
+  .kasten-home-part :is(.kasten-part-row, .kasten-dash-row) {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: 5px;
+  }
+  /* Beside the icon there is no room left for anything else. */
+  .kasten-home-part :is(.kasten-part-row-text, .kasten-dash-row-title) {
+    flex: 1 1 calc(100% - 40px);
+  }
+  .kasten-home-part :is(.kasten-part-row-text, .kasten-dash-row-title) + :is(.kasten-part-row-fact, .kasten-part-row-act, .kasten-dash-row-detail) {
+    margin-left: 24px;
+  }
+
+  /* The days of a week by their first letter. */
+  .kasten-home-part .kasten-week-name {
+    font-size: 0;
+
+    &::before {
+      content: attr(data-letter);
+      font-size: var(--text-12);
+    }
+  }
+}
+
+/* The figures go on in the next line; each begins at the edge, and nothing stands between them. */
+@container (max-width: 320px) {
+  .kasten-home-part .kasten-figures {
+    height: auto;
+    flex-wrap: wrap;
+    padding-block: 5px;
+
+    & > button {
+      margin: 0 12px 0 -8px;
+    }
+    & > i {
+      display: none;
+    }
+  }
+}

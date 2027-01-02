@@ -49,12 +49,6 @@
   }
 }
 
-/* A message or step that appears while the thread is open: a short fade and rise. */
-.is-entering {
-  animation: kasten-enter var(--motion-fast) var(--ease-standard);
-}
-
-:root[data-motion="off"] .is-entering,
 :root[data-motion="off"] .kasten-chat-jump {
   animation: none;
 }
@@ -92,11 +86,17 @@
   }
 }
 
-.kasten-chat-run-words {
+.kasten-chat-run-words,
+.kasten-chat-run-looks {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* In a narrow chat what was read and done is cut first: what needs a look stays readable. */
+.kasten-chat-run-words {
+  flex-shrink: 1000;
 }
 
 .kasten-chat-run-time {
@@ -107,8 +107,8 @@
 }
 
 /* Rows of a run stand under its words. The steps that need a look stay when it is folded, so they sit as ordinary rows. */
-.kasten-chat-run > .kasten-chat-tool,
-.kasten-chat-run-rows > .kasten-chat-tool {
+.kasten-chat-run > :is(.kasten-chat-tool, .kasten-chat-missed),
+.kasten-chat-run-rows > :is(.kasten-chat-tool, .kasten-chat-missed) {
   margin: 2px 0 2px 16px;
 }
 

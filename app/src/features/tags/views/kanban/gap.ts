@@ -57,10 +57,10 @@ const shift = (el: HTMLElement, by: number) => {
   if (el.style.translate !== to) el.style.translate = to;
 };
 
-/** How far the line under the cards goes when they grow by `by`: under a long column it sticks to the bottom, and stays there. */
+/** How far the line under the cards goes when they grow by `by`: under a long column it sticks to the bottom, and stays there. In a page a column is as high as its cards, and the line goes along. */
 function footShift(list: HTMLElement, foot: HTMLElement, by: number): number {
   const last = foot.previousElementSibling;
-  if (by === 0 || !(last instanceof HTMLElement)) return by;
+  if (by === 0 || !(last instanceof HTMLElement) || list.closest(".is-in-page")) return by;
   const under = last.offsetTop + last.offsetHeight;
   const stuck = list.scrollTop + list.clientHeight - foot.offsetHeight;
   return Math.min(under + by, stuck) - Math.min(under, stuck);

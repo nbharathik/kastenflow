@@ -10,7 +10,6 @@ import { KeepAlive } from "./KeepAlive";
 import { PaneBody } from "./PaneBody";
 import { PaneDivider } from "./PaneDivider";
 import { useFocusOnPane } from "./page-focus";
-import { usePaneGlide } from "./pane-glide";
 import { useSettled } from "./settled-place";
 import { useFocusAfterPane } from "./pane-focus";
 import { useTabDrop } from "./tab-drag";
@@ -26,9 +25,7 @@ export function Panes() {
   const panes = useWorkspace((s) => s.layout.panes);
   const focus = useWorkspace((s) => s.layout.focus);
   const focusMode = useShell((s) => s.focusMode);
-  const shown = focusMode ? panes.filter((p) => p.id === focus) : panes;
   const row = useRef<HTMLDivElement>(null);
-  usePaneGlide(row, shown.map((p) => p.id).join(" "));
   useFocusAfterPane(row, panes.map((p) => p.id).join(" "), focus);
   const ids = panes.map((p) => p.id).join(" ");
   useFocusOnPane(focus, ids);
@@ -78,7 +75,6 @@ function Pane({ pane, first, last, focused, bare, added }: PaneProps) {
   const wanted = activeTab(pane);
   const settled = useSettled(wanted, pane.tabs);
   const tabs = settled === wanted ? pane.tabs : pane.tabs.map((tab) => (tab.id === settled.id ? settled : tab));
-  // Tabs that mount after the pane first showed fade in; the first view shows at once.
   const section = useRef<HTMLElement>(null);
   useHeldPlace(section, bare);
   const begun = useRef(false);
@@ -91,14 +87,13 @@ function Pane({ pane, first, last, focused, bare, added }: PaneProps) {
       ref={section}
       aria-label="Pane"
       data-pane-id={pane.id}
-      data-glide={canKeep(activeTab(pane)) ? undefined : "still"}
       className={`kasten-pane relative flex min-w-0 flex-col ${focused ? "is-focused" : ""} ${bare ? "is-bare" : ""}`}
       style={{ flex: `${bare ? 1 : (pane.size ?? 1)} 1 0%` }}
       onMouseDownCapture={() => ws.focusPane(pane.id)}
       onFocusCapture={() => ws.focusPane(pane.id)}
     >
       <PaneContext.Provider value={pane.id}>
-        {!bare && !noTabs && <TabStrip pane={pane} first={first} actions={last} />}
+        {!bare && !noTabs && <TabStrip pane={pane} first={first} last={last} />}
         {/* A deck's own row has the way back and its name (what else stands here is in the row of tabs then). */}
         {!bare && (noTabs || !isDeckPlace(activeTab(pane).place)) && <TopBar pane={pane} alone={noTabs} />}
         <KeepAlive
@@ -106,7 +101,7 @@ function Pane({ pane, first, last, focused, bare, added }: PaneProps) {
           active={settled.id}
           keep={keep}
           canKeep={canKeep}
-          render={(tab) => <PaneBody tab={tab} fadeOnMount={begun.current} opened={begun.current || wasAdded.current} />}
+          render={(tab) => <PaneBody tab={tab} opened={begun.current || wasAdded.current} />}
         />
         {/* Where a tab dropped now would open as a pane. */}
         {dropping && <div className="kasten-pane-drop pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-l-xl border-2 border-accent/50 bg-accent/10" aria-hidden="true" />}

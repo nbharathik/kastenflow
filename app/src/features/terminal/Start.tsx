@@ -1,7 +1,8 @@
-// Where a terminal begins: Claude Code, Codex or a shell, one under the
-// other. What is missing says so and how to get it.
+// The terminal's main page: what runs, in a tab or without one, and below it
+// what can be started: Claude Code, Codex or a shell. What is missing says so
+// and how to get it.
 
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { openUrl } from "../../lib/api";
 import { focusIsFree } from "../../lib/focus";
@@ -13,12 +14,16 @@ import { Row } from "../../ui/Row";
 import { RowList } from "../../ui/RowList";
 import { ErrorState } from "../../ui/States";
 import { useListKeys } from "../../ui/useListKeys";
+import { useTabId } from "../workspace/pane-context";
 import { useVaultStatus } from "../workspace/status";
-import { useWorkspace } from "../workspace/store";
-import { canStart, launch, openWith } from "./actions";
+import { howFrom, useWorkspace, type OpenHow } from "../workspace/store";
+import { canStart, launch, openWith, showTerminal, startBeside } from "./actions";
 import { terminalBackend } from "./backend";
 import { leftToSee } from "./guard/words";
 import { useTerminalPrefs } from "./prefs";
+import { endRun } from "./registry";
+import { RunningRow } from "./RunningRow";
+import { isLive, useTerminals } from "./store";
 import type { GuardSession, TerminalAgent, TerminalInfo, TerminalKind } from "./types";
 
 const LatelyRows = lazy(() => import("./guard/Lately").then((m) => ({ default: m.LatelyRows })));
@@ -60,14 +65,25 @@ function Choices({ id, before, problem, info, onChanged }: Props & { info: Termi
   const [inCopy, setInCopy] = useState(safe);
   const agents = ORDER.flatMap((kind) => info.agents.find((agent) => agent.id === kind) ?? []);
   const missing = agents.filter((agent) => agent.id !== "shell" && !agent.found);
-  const [rows] = useState<readonly string[]>(ORDER);
+  const tab = useTabId();
+  const of = useTerminals((s) => s.of);
+  const running = useMemo(() => Object.values(of).filter(isLive), [of]);
+  const names = running.map((terminal) => terminal.id).join(" ");
+  const rows = useMemo<readonly string[]>(() => [...names.split(" ").filter(Boolean), ...ORDER], [names]);
 
-  const begin = (kind: TerminalKind) => {
+  const begin = (kind: TerminalKind, how: OpenHow = "here") => {
     setAsked(kind);
-    if (canStart(info, kind)) void launch(id, kind, inCopy).catch(said("Could not start it"));
-    else say(info.history ? `${agents.find((a) => a.id === kind)?.label} is not installed` : "Agents need history");
+    if (!canStart(info, kind)) return say(info.history ? `${agents.find((a) => a.id === kind)?.label} is not installed` : "Agents need history");
+    const beside = tab !== null && (how === "right" || how === "split");
+    void (beside ? startBeside(kind, tab, inCopy) : launch(id, kind, inCopy)).catch(said("Could not start it"));
   };
-  const keys = useListKeys({ rows, main: true, onOpen: (kind) => begin(kind as TerminalKind) });
+  const show = useCallback((terminal: string, how?: OpenHow) => tab !== null && showTerminal(terminal, tab, how), [tab]);
+  const showBeside = useCallback((terminal: string) => show(terminal, "right"), [show]);
+  const keys = useListKeys({
+    rows,
+    main: true,
+    onOpen: (row, event) => (ORDER.includes(row as TerminalKind) ? begin(row as TerminalKind, howFrom(event)) : show(row, howFrom(event))),
+  });
   useEffect(() => {
     if (keys.state.current === null) keys.goTo(before ?? ORDER[0]!, false);
     if (focusIsFree()) keys.focus();
@@ -77,22 +93,34 @@ function Choices({ id, before, problem, info, onChanged }: Props & { info: Termi
   const get = missing.find((agent) => agent.id === asked) ?? (missing.length === agents.length - 1 ? missing[0] : undefined);
   return (
     <div className="kasten-term-start">
-      <h2>{before ? "Start again" : "Start a terminal"}</h2>
       {problem && (
         <p role="alert" className="kasten-term-problem">
           Could not start: {problem}
         </p>
       )}
-      <RowList label="What to start" keys={keys}>
-        {agents.map((agent) => (
-          <Row
-            key={agent.id}
-            id={agent.id}
-            title={agent.id === "shell" ? "Shell" : agent.label}
-            mark={<Icon name={agent.id === "shell" ? "terminal" : "code"} className="size-4 text-muted" />}
-            facts={agent.id !== "shell" && !agent.found ? "Not installed" : undefined}
-          />
-        ))}
+      <RowList label="Terminals" keys={keys}>
+        {running.length > 0 && (
+          <Group name="Running">
+            {running.map((terminal) => (
+              <RunningRow key={terminal.id} terminal={terminal} onBeside={showBeside} onEnd={endRun} />
+            ))}
+          </Group>
+        )}
+        <Group name={before ? "Start again" : "Start a terminal"}>
+          {agents.map((agent) => {
+            const name = agent.id === "shell" ? "Shell" : agent.label;
+            return (
+              <Row
+                key={agent.id}
+                id={agent.id}
+                title={name}
+                mark={<Icon name={agent.id === "shell" ? "terminal" : "code"} className="size-4 text-muted" />}
+                facts={agent.id !== "shell" && !agent.found ? "Not installed" : undefined}
+                actions={tab !== null && canStart(info, agent.id) ? <IconButton icon="split" size="sm" label={`Start ${name} to the right`} onClick={() => begin(agent.id, "right")} /> : undefined}
+              />
+            );
+          })}
+        </Group>
       </RowList>
       {info.history ? (
         missing.length < agents.length - 1 && (
@@ -109,6 +137,16 @@ function Choices({ id, before, problem, info, onChanged }: Props & { info: Termi
       )}
       {get && <Get agent={get} />}
       <LeftToSee />
+    </div>
+  );
+}
+
+/** Rows under a name of their own. The list names them for screen readers. */
+function Group({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div role="rowgroup" aria-label={name} className="kasten-term-group">
+      <p aria-hidden="true">{name}</p>
+      {children}
     </div>
   );
 }

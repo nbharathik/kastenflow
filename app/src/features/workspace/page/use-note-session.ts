@@ -202,7 +202,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       }
       // A file from an old program is read as what it is; the first change to it writes it anew, which is said once.
       let other = note.encoding ?? null;
-      const next = new PageSession(client, note.meta.path, note, {
+      const next: PageSession = new PageSession(client, note.meta.path, note, {
         onState: (state) => {
           if (state === "saved") {
             told = null;

@@ -65,7 +65,7 @@ export function DiagramPicker() {
       <ul aria-label="Diagrams" className="mt-3 flex max-h-[min(360px,50vh)] flex-col gap-1 overflow-auto">
         {shown.map((d) => (
           <li key={d.path}>
-            <button type="button" aria-label={`Use ${d.title}`} disabled={Boolean(d.problem)} onClick={() => answer({ path: d.path, created: false })} className="flex w-full items-center gap-3 rounded-lg p-1.5 text-left hover:bg-hover focus-visible:bg-hover disabled:opacity-50">
+            <button type="button" aria-label={`Use ${d.title}`} disabled={Boolean(d.problem)} onClick={() => answer({ path: d.path, created: false })} className="ui-wakes flex w-full items-center gap-3 rounded-lg p-1.5 text-left focus-visible:bg-hover disabled:opacity-50">
               <span className="kasten-diagram-thumb w-20 shrink-0 border border-line">
                 <DiagramImage path={d.path} alt="" fallback={<Icon name="diagram" className="size-5 text-muted" />} />
               </span>

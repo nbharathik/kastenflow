@@ -48,8 +48,8 @@ export const LibraryCard = memo(function LibraryCard({ row, stats, snippet, word
       data-current={current ? "" : undefined}
       data-open={open ? "" : undefined}
       draggable
-      className={`ui-own-row kasten-library-item group relative flex min-h-[176px] cursor-pointer select-none [contain-intrinsic-block-size:auto_176px] [content-visibility:auto] flex-col rounded-xl border bg-raised p-4 text-left shadow-card transition ease-standard motion-reduce:transition-none ${
-        picked ? "border-accent/60 ring-1 ring-accent/40" : "border-line hover:border-line-hover hover:shadow-hover"
+      className={`ui-own-row kasten-library-item relative flex min-h-[176px] cursor-pointer select-none [contain-intrinsic-block-size:auto_176px] [content-visibility:auto] flex-col rounded-xl bg-raised p-4 text-left ${
+        picked ? "border border-accent/60 shadow-card ring-1 ring-accent/40" : "ui-lifts"
       }`}
     >
       <span role="gridcell" className="ui-card-more absolute right-2.5 top-[15px]">

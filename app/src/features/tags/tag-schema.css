@@ -9,7 +9,8 @@
   width: min(720px, calc(100vw - 32px));
   max-height: 76vh;
   overflow-y: auto;
-  padding: 22px 24px;
+  scrollbar-gutter: stable;
+  padding: 22px max(0px, calc(24px - var(--bar))) 22px 24px;
   border-radius: var(--radius-2xl);
   background: var(--color-canvas);
   box-shadow: var(--shadow-modal);

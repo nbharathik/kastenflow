@@ -15,13 +15,13 @@ const PAGE = { path: "library/trip.md", title: "Trip", kind: "page" } as NoteMet
 
 beforeEach(() => {
   resetChat(scriptedChat());
-  useShell.setState({ chatOpen: false });
+  useShell.setState({ miniOpen: false });
 });
 
 describe("asking AI about a page", () => {
   it("starts a chat in the dock with the page attached", async () => {
     await askAboutPage(PAGE);
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     const { active, threads } = useChat.getState();
     expect(threads[active!]!.context.map((chip) => chip.ref)).toEqual([["library/trip.md"]]);
   });
@@ -30,8 +30,8 @@ describe("asking AI about a page", () => {
     expect(DEFAULT_KEYS["chat-dock"]).toEqual(["Mod+Shift+A"]);
     const command = COMMANDS.find((c) => c.id === "chat-dock")!;
     command.run();
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     command.run();
-    expect(useShell.getState().chatOpen).toBe(false);
+    expect(useShell.getState().miniOpen).toBe(false);
   });
 });

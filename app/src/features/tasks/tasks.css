@@ -40,6 +40,7 @@
   /* The last row can be scrolled clear of the AI button. */
   padding-bottom: 52px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   /* Its headers stick over its rows, and under the page beside. */
   isolation: isolate;
 }
@@ -193,6 +194,7 @@ button.kasten-tasks-due {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .kasten-task-peek-title {

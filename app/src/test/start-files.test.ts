@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { startFileOf, type ModuleInfo } from "../../start-files";
+import config from "../../vite.config.ts?raw";
 
 /** `imports` by module: what it loads at once, and after `later` what it loads on demand. */
 const graph =
@@ -75,5 +76,14 @@ describe("the files the views come in", () => {
   it("puts a module's imports in the same file or in one that comes before it", () => {
     for (const [id, { file: own, needs }] of at)
       for (const next of info(id)?.importedIds ?? []) expect(at.get(next)!.file === own || at.get(next)!.needs > needs).toBe(true);
+  });
+});
+
+describe("the views named in vite.config.ts", () => {
+  it("are all there, so that the app can be built", () => {
+    const files = Object.keys(import.meta.glob("../features/**/*.tsx"));
+    const named = [...config.matchAll(/: at\(([^)]*)\)/g)].flatMap(([, names]) => [...names!.matchAll(/"([^"]+)"/g)].map(([, name]) => name!));
+    expect(named.length).toBeGreaterThan(15);
+    expect(named.filter((name) => !files.includes(`../features/${name}.tsx`))).toEqual([]);
   });
 });
