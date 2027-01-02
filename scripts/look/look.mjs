@@ -1,11 +1,13 @@
 // Opens the app on Windows with a vault full of pictures and looks at it: what each picture measures once it is loaded, and how the
 // window answers a real mouse. Only for the branch of 1.2.7, before its release. look.mjs <the app> <its name> [own|system: who draws the window's top]
 // With the name "update" and the published app after it: first that one with its settings, tabs and notes, then the new one over it, as a person updates.
+// With an installer after that, the new one comes by the installer, started as the app's own updater starts it.
+// With the name "real": the published app finds the next version, and is told to install it, as a person does it in the app.
 // With the name "first": the app as somebody meets it who never had it.
 //
 // It writes what it finds to the log, and the pictures of the screen too, as text: PIC <name> <part>/<parts> <base64>.
 
-import { spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -14,7 +16,7 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 const { chromium } = createRequire(join(resolve(process.env.LOOK_TOOLS ?? "."), "x.js"))("playwright-core");
-const [app, name, top = "own", published = ""] = process.argv.slice(2);
+const [app, name, top = "own", published = "", setup = ""] = process.argv.slice(2);
 /** Which app is started, and whether it is told its vault or finds it in its own settings. */
 const program = { file: app, told: true };
 const here = import.meta.dirname;
@@ -79,6 +81,69 @@ function start() {
   });
   run.gone = new Promise((done) => run.on("exit", (code) => done(code ?? "stopped")));
   return run;
+}
+const pidOf = () => Number(execFileSync("tasklist", ["/FI", "IMAGENAME eq kasten-app.exe", "/FO", "CSV", "/NH"], { encoding: "utf8" }).match(/"kasten-app\.exe","(\d+)"/)?.[1] ?? 0);
+/** The app that runs now, whoever started it: another one than `not`. */
+async function adopt(seconds, not = 0) {
+  for (let i = 0; i < seconds; i++) {
+    const pid = pidOf();
+    if (pid && pid !== not) {
+      const gone = (async () => {
+        while (pidOf() === pid) await wait(700);
+        return "ended";
+      })();
+      run = { pid, gone, kill: () => spawnSync("taskkill", ["/PID", String(pid), "/F"]) };
+      return true;
+    }
+    await wait(1000);
+  }
+  return false;
+}
+const ps = (command) => execFileSync("powershell", ["-NoProfile", "-Command", command], { encoding: "utf8" }).trim();
+/** What Windows says is installed. */
+function installed(version) {
+  const there = ps(`(Get-Item '${published || app}').VersionInfo.ProductVersion`);
+  say(there.startsWith(version), `the app in its place is ${version}`, `${published || app} ${there}`);
+  const listed = ps("Get-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*, HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'KastenFlow*' | ForEach-Object { $_.DisplayName + ' ' + $_.DisplayVersion + ' in ' + $_.InstallLocation }").split(/\r?\n/).filter(Boolean);
+  say(listed.length === 1 && listed[0].includes(version), "Windows lists one KastenFlow, this one", listed);
+  say(null, "its links", ps("Get-ChildItem -Path ($env:APPDATA + '\\Microsoft\\Windows\\Start Menu\\Programs'), ($env:USERPROFILE + '\\Desktop') -Recurse -Filter 'KastenFlow*.lnk' -ErrorAction SilentlyContinue | ForEach-Object FullName").split(/\r?\n/));
+}
+/** The real installer over what is there, with the words the app's own updater gives it; it opens the app again by itself. */
+async function install() {
+  const from = Date.now();
+  const done = spawnSync(setup, ["/P", "/UPDATE", "/R", "/ARGS"], { timeout: 5 * 60_000 });
+  say(done.status === 0, "the installer ran through", `${done.status} ${done.error ?? ""} after ${Math.round((Date.now() - from) / 1000)} s`);
+  const again = await adopt(40);
+  say(again, "it opened the app again by itself");
+  if (!again) start();
+}
+/** As a person does it in the app: Settings, About, Check now, What's new, Install and restart. */
+async function updateInApp(page) {
+  const old = run.pid;
+  await page.keyboard.press("Control+,");
+  await wait(3000);
+  await page.locator(".kasten-set-nav .kasten-set-item", { hasText: "About" }).click({ timeout: 8000 });
+  await wait(1500);
+  await page.getByRole("button", { name: "Check now" }).click({ timeout: 8000 });
+  await wait(6000);
+  await shot("check-now");
+  await page.getByRole("button", { name: /What.s new/ }).first().click({ timeout: 8000 });
+  await wait(2500);
+  await shot("whats-new");
+  say(null, "it offers", await page.evaluate(() => document.querySelector(".kasten-whatsnew")?.textContent.replace(/\s+/g, " ").slice(0, 1200) ?? null));
+  const files = filesNow();
+  const from = Date.now();
+  await page.getByRole("button", { name: "Install and restart" }).click({ timeout: 8000 });
+  for (let i = 0; i < 60 && pidOf() === old; i++) {
+    const words = await page.evaluate(() => document.querySelector(".kasten-whatsnew-foot")?.textContent.replace(/\s+/g, " ") ?? null).catch(() => "the page is gone");
+    if (i % 5 === 0) say(null, `after ${Math.round((Date.now() - from) / 1000)} s`, words);
+    await wait(2000);
+  }
+  await browser.close().catch(() => {});
+  const again = await adopt(180, old);
+  say(again, "the new version opened by itself", `after ${Math.round((Date.now() - from) / 1000)} s`);
+  if (!again) start();
+  return files;
 }
 async function connect() {
   for (let i = 0; i < 90; i++) {
@@ -608,19 +673,25 @@ async function update() {
   say(null, "its tabs", then.tabs);
   say(null, "what its window keeps", then.kept);
   await shot("published");
-  await page.evaluate(() => void window.__TAURI_INTERNALS__.invoke("quit_app")).catch(() => {});
-  const gone = await Promise.race([run.gone, wait(20000).then(() => null)]);
-  say(gone !== null, "1.2.6 quits", String(gone));
-  if (gone === null) run.kill();
-  await browser.close().catch(() => {});
-  await wait(4000);
-  const files = filesNow();
+  let files;
+  Object.assign(program, { file: app });
+  let from = Date.now();
+  if (name === "real") files = await updateInApp(page);
+  else {
+    await page.evaluate(() => void window.__TAURI_INTERNALS__.invoke("quit_app")).catch(() => {});
+    const gone = await Promise.race([run.gone, wait(20000).then(() => null)]);
+    say(gone !== null, "1.2.6 quits", String(gone));
+    if (gone === null) run.kill();
+    await browser.close().catch(() => {});
+    await wait(4000);
+    files = filesNow();
+    from = Date.now();
+    if (setup) await install();
+    else start();
+  }
   say(null, "files of the vault", files.size);
   say(null, "the app's settings", readFileSync(join(config, "settings.json"), "utf8").replace(/\s+/g, " ").slice(0, 600));
-
-  Object.assign(program, { file: app });
-  const from = Date.now();
-  start();
+  if (setup || name === "real") installed(process.env.LOOK_TO ?? "1.2.7");
   page = await connect();
   listen(page);
   say(null, "1.2.7's page", `after ${Date.now() - from} ms`);
@@ -748,8 +819,8 @@ const stop = setTimeout(() => {
   process.exit(1);
 }, 15 * 60_000);
 try {
-  await { update, first: firstStart }[name]?.();
-  if (name !== "update" && name !== "first") await look();
+  await { update, real: update, first: firstStart }[name]?.();
+  if (!["update", "real", "first"].includes(name)) await look();
 } catch (err) {
   say(false, "the look stopped", String(err?.stack ?? err).slice(0, 600));
   await shot("stopped");

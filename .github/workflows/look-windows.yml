@@ -24,11 +24,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { version: new, top: own }
-          - { version: update, top: own }
-          - { version: first, top: own }
+          - { version: real, top: own, from: v1.2.5, to: 1.2.6 }
     env:
       LOOK_TOOLS: ${{ github.workspace }}\..\look-tools
+      LOOK_FROM: ${{ matrix.from || 'v1.2.6' }}
+      LOOK_TO: ${{ matrix.to || '1.2.7' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -38,32 +38,46 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - name: Install the published version
-        if: matrix.version == 'published' || matrix.version == 'update'
+        if: matrix.version == 'update' || matrix.version == 'real'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.2.6 --repo $env:GITHUB_REPOSITORY --pattern "*x64-setup.exe" --dir "$env:RUNNER_TEMP\setup"
+          gh release download $env:LOOK_FROM --repo $env:GITHUB_REPOSITORY --pattern "*x64-setup.exe" --dir "$env:RUNNER_TEMP\setup"
           Start-Process -Wait -FilePath (Get-ChildItem "$env:RUNNER_TEMP\setup\*.exe").FullName -ArgumentList "/S"
           $app = Get-ChildItem -Path $env:LOCALAPPDATA, "$env:ProgramFiles" -Filter kasten-app.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
           "APP=$($app.FullName)" >> $env:GITHUB_ENV
           "PUBLISHED=$($app.FullName)" >> $env:GITHUB_ENV
           $app.FullName
-      # Built by look-build.yml, from the commit that goes into main.
+      # The very files of the release, from its build.
       - name: Fetch the new version
-        if: matrix.version != 'published'
+        if: matrix.version != 'real'
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
-          name: look-app
-          path: ${{ runner.temp }}/app
-          run-id: 53290092673
+          name: release-windows-x64
+          path: ${{ runner.temp }}/release
+          run-id: 53299738240
           github-token: ${{ github.token }}
-      - name: Say where it is
-        if: matrix.version != 'published'
+      - name: Say what came
+        if: matrix.version != 'real'
         shell: pwsh
         run: |
-          "APP=$env:RUNNER_TEMP\app\kasten-app.exe" >> $env:GITHUB_ENV
-          Get-Item "$env:RUNNER_TEMP\app\kasten-app.exe"
+          Get-ChildItem "$env:RUNNER_TEMP\release" -Recurse -File | ForEach-Object { "$($_.Length) $((Get-FileHash $_.FullName).Hash.ToLower()) $($_.Name)" }
+          $setup = (Get-ChildItem "$env:RUNNER_TEMP\release" -Recurse -Filter "*x64-setup.exe" | Select-Object -First 1).FullName
+          if ("${{ matrix.version }}" -eq "update") {
+            "SETUP=$setup" >> $env:GITHUB_ENV
+          } else {
+            Start-Process -Wait -FilePath $setup -ArgumentList "/S"
+            $app = Get-ChildItem -Path $env:LOCALAPPDATA, "$env:ProgramFiles" -Filter kasten-app.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
+            "APP=$($app.FullName)" >> $env:GITHUB_ENV
+            "$($app.FullName) $($app.VersionInfo.ProductVersion)"
+          }
+      - name: Try the command-line tools
+        if: matrix.version == 'first'
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-ChildItem "$env:RUNNER_TEMP\release" -Recurse -Filter "kasten-cli*.zip" | Select-Object -First 1).FullName "$env:RUNNER_TEMP\cli"
+          Get-ChildItem "$env:RUNNER_TEMP\cli" -Recurse -Filter "*.exe" | ForEach-Object { "$($_.Name): $(& $_.FullName --version)" }
       - name: Look
         shell: pwsh
         run: |
@@ -71,4 +85,4 @@ jobs:
           New-Item -Path $key -Force | Out-Null
           New-ItemProperty -Path $key -Name "kasten-app.exe" -Value "--remote-debugging-port=9333 --remote-allow-origins=*" -PropertyType String -Force | Out-Null
           npm install --no-audit --no-fund --prefix $env:LOOK_TOOLS playwright-core@1.63.0
-          node scripts/look/look.mjs $env:APP ${{ matrix.version }} ${{ matrix.top }} "$env:PUBLISHED"
+          node scripts/look/look.mjs $env:APP ${{ matrix.version }} ${{ matrix.top }} "$env:PUBLISHED" "$env:SETUP"
