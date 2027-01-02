@@ -1,56 +1,37 @@
-<section class="hero" id="tour" aria-labelledby="hero-title" data-hero>
+<section class="hero" aria-labelledby="hero-title" data-hero>
         <div class="wrap hero-copy">
-          <a class="chip rise" href="https://github.com/__REPO__">
-            Open source, early release
-            <svg class="i" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-          </a>
-          <h1 id="hero-title" class="rise" style="--d: 1">Notes, projects and talks <span class="hl">in one app</span></h1>
-          <p class="lead rise" style="--d: 2">
-            KastenFlow keeps your notes, your projects and your slides together, as plain files on your own computer.
-          </p>
-          <div class="cta-row rise" style="--d: 3">
-            <a class="cta cta-solid" href="demo/">
-              Try the demo
-              <svg class="i" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-            </a>
-            <a class="cta cta-line" href="#download">
-              <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>
-              <span data-os-label>Download</span>
-            </a>
+          <h1 id="hero-title">Notes, projects and talks <span class="hl">in one app</span></h1>
+          <p class="lead">Write pages, plan your work and build your slides side by side. Everything is a plain file on your own computer.</p>
+          <div class="cta-row">
+            <a class="cta cta-solid" href="#download"><svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download</a>
+            <a class="cta cta-line" href="demo/">Try it in your browser</a>
           </div>
-          <p class="hero-note rise" style="--d: 4">Free and open source. Works offline, with no account.</p>
+          <p class="hero-note">For Windows, macOS and Linux. Free and open source.</p>
         </div>
 
-        <div class="wrap hero-live" id="app" style="--views: 7" data-track>
-          <div class="tour-tabs" role="tablist" aria-label="Explore KastenFlow">
-            <button type="button" role="tab" id="tab-pages" data-window-title="Seaside trip" aria-controls="view-pages" aria-selected="true"><svg class="i" aria-hidden="true"><use href="#i-page" /></svg><span class="tab-label">Pages</span></button>
-            <button type="button" role="tab" id="tab-projects" data-window-title="Note-taking study" aria-controls="view-projects" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-project" /></svg><span class="tab-label">Projects</span></button>
-            <button type="button" role="tab" id="tab-board" data-window-title="brainstorm" aria-controls="view-board" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-board" /></svg><span class="tab-label">Whiteboards</span></button>
-            <button type="button" role="tab" id="tab-slides" data-window-title="What keeps a pendulum in time" aria-controls="view-slides" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-present" /></svg><span class="tab-label">Slides</span></button>
-            <button type="button" role="tab" id="tab-library" data-window-title="All notes" aria-controls="view-library" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-library" /></svg><span class="tab-label">All notes</span></button>
-            <span class="tab-rule" aria-hidden="true"></span>
-            <button type="button" role="tab" id="tab-history" data-window-title="Seaside trip, history" aria-controls="view-history" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-history" /></svg><span class="tab-label">History</span></button>
-            <button type="button" role="tab" id="tab-ai" data-window-title="Chat" aria-controls="view-ai" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-sparkle" /></svg><span class="tab-label">AI chat</span></button>
+        <div class="wrap views">
+          <div class="tabs" role="tablist" aria-label="Parts of KastenFlow">
+            <button type="button" role="tab" id="tab-pages" aria-controls="view-pages" aria-selected="true"><svg class="i" aria-hidden="true"><use href="#i-page" /></svg>Pages</button>
+            <button type="button" role="tab" id="tab-home" aria-controls="view-home" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-home" /></svg>Home</button>
+            <button type="button" role="tab" id="tab-projects" aria-controls="view-projects" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-project" /></svg>Projects</button>
+            <button type="button" role="tab" id="tab-board" aria-controls="view-board" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-board" /></svg>Whiteboards</button>
+            <button type="button" role="tab" id="tab-slides" aria-controls="view-slides" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-present" /></svg>Slides</button>
+            <button type="button" role="tab" id="tab-history" aria-controls="view-history" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-history" /></svg>History</button>
+            <button type="button" role="tab" id="tab-ai" aria-controls="view-ai" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-sparkle" /></svg>AI chat</button>
           </div>
 
-          <div class="tour-pin">
-          <div class="window app-window">
-            <div class="window-bar"><i></i><i></i><i></i><span data-app-title>Seaside trip</span></div>
-            <div class="app-stage">
-              <!-- include partials/demo-files.html -->
-              <!-- include partials/flow.html -->
-              <!-- include partials/demo-board.html -->
-              <!-- include partials/demo-history.html -->
-              <!-- include partials/demo-ai.html -->
-            </div>
+          <div class="panels">
+            <!-- include partials/demo-files.html -->
+            <!-- include partials/views.html -->
+            <!-- include partials/demo-board.html -->
+            <!-- include partials/demo-history.html -->
+            <!-- include partials/demo-ai.html -->
           </div>
 
+          <!-- Where scripts do not run, this picture stands in for the views (index.html). -->
           <picture class="hero-static">
             <source srcset="img/page-dark.webp" media="(prefers-color-scheme: dark)" data-dark />
             <img src="img/page.webp" width="1600" height="1000" alt="A page in KastenFlow: a trip plan with tags, properties and an itinerary" />
           </picture>
-
-          <p class="hero-fine"><span class="fine-scroll">Scroll, or pick a part from the list.</span> The page, the whiteboard, the history and the chat work right here, on sample notes.</p>
-          </div>
         </div>
       </section>

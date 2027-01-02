@@ -48,8 +48,8 @@ const layout = (place) => ({
   stackOpen: false,
 });
 
-/** The app on its samples, with one place open. */
-async function openApp(page, url, place, theme) {
+/** The app on its samples, or on the example vault, with one place open. */
+async function openApp(page, url, { place, example }, theme) {
   await page.addInitScript(([saved, theme]) => {
     if (sessionStorage.getItem("shot")) return;
     sessionStorage.setItem("shot", "1");
@@ -60,7 +60,7 @@ async function openApp(page, url, place, theme) {
     localStorage.setItem("kasten.theme", theme);
     localStorage.setItem("kasten.recent", JSON.stringify(["library/seaside-trip.md", "projects/photo-organiser/boards/brainstorm.canvas", "library/zettelkasten-method.md"]));
   }, [layout(place), theme]);
-  await page.goto(`${url}/?samples=dev`);
+  await page.goto(example ? `${url}/` : `${url}/?samples=dev`);
   await page.getByRole("navigation", { name: "Sidebar" }).waitFor({ timeout: 30000 });
 }
 
@@ -79,12 +79,12 @@ const browser = await openBrowser();
 const writer = await browser.newPage();
 const problems = [];
 for (const shot of wanted) {
-  for (const theme of ["light", "dark"]) {
+  for (const theme of shot.themes) {
     const context = await browser.newContext({ viewport: shot.size, deviceScaleFactor: 2, colorScheme: theme, reducedMotion: "reduce", serviceWorkers: "block" });
     const page = await context.newPage();
     page.on("pageerror", (e) => problems.push(`${shot.name} ${theme}: ${e}`));
     try {
-      if (shot.place) await openApp(page, servers.app.url, shot.place, theme);
+      if (shot.place) await openApp(page, servers.app.url, shot, theme);
       else await openViewer(page, servers.viewer.url);
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(800);
@@ -93,15 +93,14 @@ for (const shot of wanted) {
       const shown = (await shot.then?.(page)) ?? page;
       await page.waitForTimeout(700);
       const name = `${shot.name}${theme === "dark" ? "-dark" : ""}.webp`;
-      const picture = await shown.screenshot();
-      console.log(await writeWebp(writer, picture, join(to ?? join(root, shot.folder), name), { width: shot.width }));
+      let picture = await shown.screenshot({ clip: await shot.part?.(shown) });
       if (shot.wide) {
         await writer.setViewportSize({ width: 1600, height: 1000 });
         await writer.setContent(wide(picture, theme));
         await writer.waitForFunction(() => document.images[0].complete);
-        const file = join(to ?? join(root, "docs/screenshots"), name.replace(shot.name, shot.wide));
-        console.log(await writeWebp(writer, await writer.screenshot(), file, { width: 1600 }));
+        picture = await writer.screenshot();
       }
+      console.log(await writeWebp(writer, picture, join(to ?? join(root, shot.folder), name), { width: shot.width }));
     } catch (e) {
       problems.push(`${shot.name} ${theme}: ${e.message.split("\n")[0]}`);
     }
