@@ -59,10 +59,11 @@ describe("a part of Home in a page", () => {
     expect(await screen.findByText("Pack the bags")).toBeTruthy();
     alone.unmount();
     await open(files, "schedule", "todo");
-    const todos = document.querySelector<HTMLElement>('[data-section="todo"]')!;
-    expect(await within(todos).findByText("Some day")).toBeTruthy();
-    expect(within(todos).queryByText("Pack the bags")).toBeNull();
-    expect(within(document.querySelector<HTMLElement>('[data-section="schedule"]')!).getByText("Pack the bags")).toBeTruthy();
+    // Each part draws once it has read its own: neither waits for the other.
+    const [day, todos] = ["schedule", "todo"].map((id) => within(document.querySelector<HTMLElement>(`[data-section="${id}"]`)!)) as [ReturnType<typeof within>, ReturnType<typeof within>];
+    expect(await day.findByText("Pack the bags")).toBeTruthy();
+    expect(await todos.findByText("Some day")).toBeTruthy();
+    expect(todos.queryByText("Pack the bags")).toBeNull();
   });
 
   it("goes with the arrows from one part to the next and back into the line at the top", async () => {
