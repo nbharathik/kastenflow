@@ -1,6 +1,6 @@
 // What stands beside each part of a pane's path, for the list the part opens:
-// a project's siblings are the other projects, a page's the pages it is
-// among, a view's the other views.
+// of a page or a project what it is among in the sidebar, of a view the other
+// views.
 
 import { boardTitle, useBoards } from "../features/boards/store";
 import { isDiagramPath } from "../features/diagrams/names";
@@ -9,9 +9,11 @@ import { journalOf } from "../features/journal/day-path";
 import { sourceTitle, useSources } from "../features/sources/store";
 import { deckTitle, useDecks } from "../features/slides/store";
 import { iconOf, titleOf } from "../features/workspace/names";
+import { besideAtTop } from "../features/workspace/project-actions";
+import { isArchived } from "../features/workspace/project-order";
 import { useWorkspace } from "../features/workspace/store";
 import type { Place, ViewId } from "../features/workspace/tabs";
-import { holderOf, inboxCards, journalDays, loosePages, noteAt, projects, rowsUnder, tagCounts } from "../features/workspace/tree";
+import { holderOf, inboxCards, journalDays, noteAt, projects, rowsUnder, tagCounts } from "../features/workspace/tree";
 import type { NoteMeta } from "../lib/vault/types";
 import { lineIcon } from "../ui/glyph";
 import { availableNav, placeOfNav } from "./nav";
@@ -32,14 +34,14 @@ export const viewsBeside = (): Beside[] => [
   ...availableNav().map((item) => ({ id: item.id, icon: lineIcon(item.icon), title: item.label, target: placeOfNav(item.id) })),
 ];
 
-/** The notes a note is among: those in the page or project it is in, or the others of its kind. */
+/** The notes a note is among: those in the page or project it is in, or the pages and projects at the top. */
 export function notesBeside(notes: readonly NoteMeta[], note: NoteMeta): Beside[] {
   if (note.kind === "journal") return ofNotes(journalDays(notes, journalOf(note.path)));
   const holder = holderOf(notes, note);
   if (holder) return ofNotes(rowsUnder(notes, holder));
-  if (note.kind === "project") return ofNotes(projects(notes));
+  if (note.kind === "project" && isArchived(note)) return ofNotes(projects(notes).filter(isArchived));
   const inbox = inboxCards(notes);
-  return ofNotes(inbox.some((n) => n.path === note.path) ? inbox : loosePages(notes));
+  return ofNotes(inbox.some((n) => n.path === note.path) ? inbox : besideAtTop(notes, note));
 }
 
 /** What a view opens one of, besides the one at `place`. */

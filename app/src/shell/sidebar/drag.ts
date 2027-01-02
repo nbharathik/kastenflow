@@ -11,7 +11,7 @@ import type { DragEvent } from "react";
 import { carriesNotes, draggedNotes, dragNotes, droppedNotes } from "../../features/workspace/drag";
 import { titleOf } from "../../features/workspace/names";
 import { makeRoom } from "../../features/workspace/as-project";
-import { nestable, putInside } from "../../features/workspace/placing";
+import { backToPage, nestable, putInside } from "../../features/workspace/placing";
 import { arrangement, moveInto, putAtTop } from "../../features/workspace/project-actions";
 import { placeMany, putBeside } from "../../features/workspace/put-beside";
 import { moveBeside } from "../../features/workspace/reorder";
@@ -47,9 +47,10 @@ async function land(at: Landing, paths: readonly string[]): Promise<void> {
     const going = nestable(ws.notes, topmost(ws.notes, paths.flatMap((path) => noteAt(ws.notes, path) ?? [])).map((n) => n.path), into);
     if (going.length === 1) return void (await putInside(going[0]!.path, into.path));
     if (going.length === 0) return;
-    const moved = new Map((await makeRoom(into.path))?.moves);
+    const room = await makeRoom(into.path);
+    const moved = new Map(room?.moves);
     const now = (path: string) => moved.get(path) ?? path;
-    await placeMany(going.map((n) => ({ kind: "set_parent", path: now(n.path), parent: now(into.path) })), `into “${titleOf(into)}”`);
+    await placeMany(going.map((n) => ({ kind: "set_parent", path: now(n.path), parent: now(into.path) })), `into “${titleOf(into)}”`, () => backToPage(room));
     return;
   }
   const { target, after, holder } = at;

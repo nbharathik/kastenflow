@@ -159,6 +159,13 @@
       vertical-align: -0.15em;
     }
   }
+
+  /* Its words begin where the icons above do. */
+  & .kasten-sub-pages-more {
+    padding-left: 8px;
+    color: var(--notion-text-2);
+    font-weight: 400;
+  }
 }
 
 .kasten-page-source-bar {

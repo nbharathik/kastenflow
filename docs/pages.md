@@ -196,9 +196,12 @@ A page can hold other pages.
 
 - **In the text:** type `/page`, then the title. The sub-page stands where you typed.
 - **In the page's ••• menu:** **Add → Sub-page**.
-- **In the sidebar:** the **•••** of a page has **Add a sub-page**.
+- **In the sidebar:** the **•••** of a page has **Add a sub-page**, and a page dropped on the middle of
+  another goes inside it.
 
-Sub-pages that the text does not name are listed under it.
+Sub-pages that the text does not name are listed under it. A page with pages inside it is a
+[project](projects.md): tabs with its tasks, a board, a timeline, its pages and a journal stand above
+your text.
 
 ### Order of sub-pages
 

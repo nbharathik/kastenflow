@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { meetingDraft } from "./meeting-note";
+import type { NoteMeta } from "../../../lib/vault/types";
+import { meetingDraft, meetingNoteOf } from "./meeting-note";
 import type { ExternalEvent } from "./types";
 
 const event = (over: Partial<ExternalEvent> = {}): ExternalEvent => ({
@@ -17,6 +18,15 @@ const event = (over: Partial<ExternalEvent> = {}): ExternalEvent => ({
   tentative: false,
   zoneGuess: false,
   ...over,
+});
+
+describe("the note made for an event", () => {
+  it("is found again, also once it holds pages and is a project", () => {
+    const made = { path: "library/team-standup.md", kind: "page", title: "Team standup", tags: ["meeting"], props: { date: "2026-10-12" } } as unknown as NoteMeta;
+    const grown = { ...made, path: "projects/team-standup/_project.md", kind: "project" } as NoteMeta;
+    expect([meetingNoteOf([made], event()), meetingNoteOf([grown], event())]).toEqual([made, grown]);
+    expect(meetingNoteOf([{ ...made, kind: "template", path: "templates/meeting.md" } as NoteMeta], event())).toBeNull();
+  });
 });
 
 describe("a meeting note for an event", () => {

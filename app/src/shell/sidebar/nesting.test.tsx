@@ -121,6 +121,21 @@ describe("pages inside pages in the sidebar", () => {
     expect((await pathOf("Stops"))?.path).toBe("library/stops.md");
   });
 
+  it("moves several dropped on a page as one, and one Undo makes that page a page again", async () => {
+    vault = new MemoryVault({ ...VAULT, "library/aims.md": "---\nid: AIMS\ntitle: Aims\n---\nWhat for.\n" });
+    const before = (await vault.list()).map((n) => n.path).sort();
+    await renderShell(vault);
+    const drag = transfer();
+    act(() => void fireEvent.dragStart(row("Route"), { dataTransfer: drag }));
+    drag.setData(NOTE_DRAG, "library/route.md\nlibrary/stops.md");
+    useWorkspace.setState({ toasts: [] });
+    await act(async () => void dragAt("drop", row("Aims"), drag, 0));
+    await waitFor(() => expect(useWorkspace.getState().toasts.map((t) => t.text)).toEqual(["Moved 2 pages into “Aims”"]));
+    expect([(await pathOf("Aims"))?.path, (await pathOf("Route"))?.path, (await pathOf("Stops"))?.path]).toEqual(["projects/aims/_project.md", "projects/aims/pages/route.md", "projects/aims/pages/stops.md"]);
+    await act(async () => void (await undoLast()));
+    await waitFor(async () => expect((await vault.list()).map((n) => n.path).sort()).toEqual(before));
+  });
+
   it("offers a sub-page only on rows that hold pages", async () => {
     // Quick notes are left out of the sidebar unless asked for: a card is here to show it holds none.
     usePrefs.setState({ sidebarShowCards: true });
@@ -132,7 +147,7 @@ describe("pages inside pages in the sidebar", () => {
       await press(title, `More for ${title}`);
       return found;
     };
-    expect(await offers("Beta")).toEqual(["Add a page"]);
+    expect(await offers("Beta")).toEqual(["Add a sub-page"]);
     expect(await offers("Plan")).toEqual(["Add a sub-page"]);
     expect(await offers("Idea")).toEqual([]);
   });

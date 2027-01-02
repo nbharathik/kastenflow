@@ -136,10 +136,10 @@ is not picked.
 | **Status** | `S` | Sets the property called "status" |
 | **Date** | `D` | Sets the date called "due", or else the first date. Type it as you say it: "fri", "in 3 weeks" |
 | **Tag** | `T` | Adds a tag, or takes one off |
-| **Move** | `M` | Moves the pages to a project, or to Pages |
+| **Move** | `M` | Moves the pages into a page or a project, or to the top of Pages |
 | **Set property** | | Sets or clears any other property |
 | **Move to Trash** (the bin) | `Del` | Asks first when there are more than five pages, or a project among them |
-| **All** | `Ctrl+K` | Everything in one list you can search, also **Put inside a page**, **Add to a whiteboard**, **Duplicate** and **Open in tabs** |
+| **All** | `Ctrl+K` | Everything in one list you can search, also **Add to a whiteboard**, **Duplicate** and **Open in tabs** |
 
 The same bar shows when you pick pages in the sidebar (**Select** in a page's menu) or in **All
 notes**. One notice has one **Undo** for all the pages. When a page was changed since, Undo names

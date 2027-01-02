@@ -43,9 +43,6 @@ Press `Ctrl+Shift+N`, give the page a title and write. There is nothing to save.
 - Type `@friday` to link a day.
 - **Add property** under the title gives the page a status, a date or anything else.
 
-A page can hold other pages: type `/page` where you want one, or choose **Add → Sub-page** in the
-page's ••• menu.
-
 More: [Pages](pages.md), [Keys while you write](writing-keys.md), [Widgets](widgets.md).
 
 ## Catch a thought
@@ -65,9 +62,9 @@ More: [Your day](day.md) for the Inbox, the journal, tasks and the calendar, and
 
 ## Plan a project
 
-Press **+** beside **Projects** in the sidebar. A project is a page with a home of its own:
-its pages, whiteboards and to-dos in one place, with a board and a timeline of its tasks as
-tabs.
+Make a page and put pages inside it: type `/page` where you want one. A page with pages inside it
+is a project, with its whiteboards and to-dos in one place, and a board and a timeline of its tasks
+as tabs above your text.
 
 More: [Projects](projects.md).
 

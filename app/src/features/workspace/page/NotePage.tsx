@@ -40,6 +40,7 @@ import { usePrefs, type PageFont } from "../prefs";
 import { useWorkspace } from "../store";
 import { usePaneId, useTabId } from "../pane-context";
 import { isArchived } from "../project-order";
+import { isLikeProject } from "../as-project";
 import { noteAt } from "../tree";
 import { ArchivedBanner } from "./ArchivedBanner";
 import { ConflictBanner } from "./ConflictBanner";
@@ -214,6 +215,8 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   // The sections layout (`layout: sections`) and the page being presented.
   const smart = own.layout === "sections";
   const pageKey = live.id || session.path;
+  // A page with pages in it is a project, or is shown as one.
+  const tabbed = useWorkspace((s) => !compact && !headless && !peek && (live.kind === "project" ? !!live.project : own.layout !== "smart" && own.layout !== "talk" && isLikeProject(s.notes, live)));
   // A smart page (`layout: smart`): its smart view, its notes (this page) or the history of its code.
   const smartOn = own.layout === "smart" && !compact && !headless && !journal;
   // A talk (`layout: talk`): its slides stand beside the page, where it is a page of its own.
@@ -301,7 +304,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
     <div ref={frame} data-page={session.path} tabIndex={presenting ? -1 : undefined} className={`kasten-page${layout.width === "full" ? " is-full-width" : layout.width === "wide" ? " is-wide" : ""}${compact ? " is-compact" : ""}${headless ? " is-headless" : ""}${smart ? " is-sections" : ""}${presenting ? " is-presenting" : ""}`} style={style} lang={language}>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <SectionStrip editor={editor} body={text} ready={editorReady} />}</WithBody>}
       <div className="kasten-page-main" onScroll={onScroll}>
-        {!headless && !compact && !peek && live.kind === "project" && !!live.project && (
+        {tabbed && (
           <ProjectTabs waiting={<div className="kasten-project-tabs-wait" />} project={live} current="page" />
         )}
         {/* The panel's Details have the same headings. */}

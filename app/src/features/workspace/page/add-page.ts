@@ -6,10 +6,10 @@ import { useWorkspace } from "../store";
 
 type Holder = Pick<NoteMeta, "kind" | "path" | "project">;
 
-/** What the menus call it. */
-export const addPageLabel = (note: Holder): string => (note.kind === "project" ? "Add a page" : "Add a sub-page");
+/** What the menus call it, of a page and of a project. */
+export const ADD_PAGE = "Add a sub-page";
 
-/** Opens an empty page in the project `note`, or as a sub-page of it. */
+/** Opens an empty page inside `note`. */
 export function addPageIn(note: Holder): void {
   useWorkspace.getState().newPage(note.kind === "project" ? { project: note.project } : { parent: note.path });
 }

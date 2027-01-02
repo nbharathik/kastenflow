@@ -11,7 +11,7 @@ import { wholeProjectItem } from "../../features/projects/whole-menu";
 import { startNewDeck } from "../../features/slides/store";
 import { editorKeys } from "../../features/shortcuts/editor-keys";
 import { titleOf } from "../../features/workspace/names";
-import { addPageIn, addPageLabel } from "../../features/workspace/page/add-page";
+import { ADD_PAGE, addPageIn } from "../../features/workspace/page/add-page";
 import { HOLDS_PAGES } from "../../features/workspace/page/new-page-home";
 import { nestNote } from "../../features/workspace/placing";
 import { arrangement, setArchived, stepAtTop, togglePinned } from "../../features/workspace/project-actions";
@@ -106,7 +106,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
     ...(archived ? [] : placeItems(note, row, around)),
     "divider",
     ...(note.kind === "journal" ? [] : [{ label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename }]),
-    ...(holdsPages ? [{ label: addPageLabel(note), icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),
+    ...(holdsPages ? [{ label: ADD_PAGE, icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),
     ...(project
       ? [
           { label: "Add a whiteboard", icon: icon("board"), onSelect: () => startNewBoard(note.project) },

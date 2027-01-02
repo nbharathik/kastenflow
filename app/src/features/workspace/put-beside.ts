@@ -38,8 +38,8 @@ export async function putBeside(path: string, target: string, after: boolean, ho
   return true;
 }
 
-/** Makes changes to where several pages sit as one, with one notice; `where` follows "Moved 3 pages". */
-export async function placeMany(changes: BatchChange[], where: string): Promise<void> {
+/** Makes changes to where several pages sit as one, with one notice; `where` follows "Moved 3 pages", and `also` is taken back with them. */
+export async function placeMany(changes: BatchChange[], where: string, also?: () => Promise<void>): Promise<void> {
   const { runAll, tellAll } = await import("../pick/run-all");
-  tellAll(await runAll(changes, { reason: `Move ${changes.length} pages ${where}` }), { noun: "page", did: (these) => `Moved ${these} ${where}`, undone: "Moved back" });
+  tellAll(await runAll(changes, { reason: `Move ${changes.length} pages ${where}` }), { noun: "page", did: (these) => `Moved ${these} ${where}`, undone: "Moved back", also });
 }

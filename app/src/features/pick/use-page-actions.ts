@@ -13,8 +13,8 @@ import type { PropDef } from "../../lib/vault/types";
 import type { ListAction } from "../../ui/list-core";
 import { dateDef, statusDef } from "./page-props";
 
-/** The panels of the bar: "view" is "Put in a view", "page" is "Put inside a page", "all" is everything (Ctrl+K). */
-export type PickMenu = "view" | "status" | "date" | "tag" | "untag" | "move" | "set" | "page" | "board" | "all" | "trash";
+/** The panels of the bar: "view" is "Put in a view", "move" is where they go, "all" is everything (Ctrl+K). */
+export type PickMenu = "view" | "status" | "date" | "tag" | "untag" | "move" | "set" | "board" | "all" | "trash";
 
 /** What is open, and the paths of the pages it was asked for. Null `paths`: the picked ones (a button of the bar). */
 export interface Asking {

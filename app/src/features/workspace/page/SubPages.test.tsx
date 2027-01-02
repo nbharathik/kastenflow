@@ -86,6 +86,30 @@ describe("the sub-pages under a text", () => {
   });
 });
 
+describe("the pages of a project under its text", () => {
+  const project = (props: Record<string, unknown>) => note("projects/demo/_project.md", "Demo", { kind: "project", project: "demo", props });
+  const inside = Array.from({ length: 20 }, (_, i) => note(`projects/demo/pages/p${i}.md`, `Page ${i}`, { project: "demo" }));
+  const archived = note("projects/old/_project.md", "Old", { kind: "project", project: "old", parent: "Demo", props: { archived: true } });
+  const rows = () => within(screen.getByRole("region", { name: "Sub-pages" })).getAllByRole("button").map((b) => b.textContent?.trim());
+
+  it("are all of them where its home is off, the first of many with a button for the rest", () => {
+    const demo = project({ home: false });
+    useWorkspace.setState({ notes: [demo, ...inside, archived] });
+    render(<SubPages note={demo} />);
+    expect(rows()).toHaveLength(16);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 20" }));
+    expect(rows()).toHaveLength(20);
+    expect(rows()).not.toContain("Old");
+  });
+
+  it("are not said twice where its home shows them", () => {
+    const demo = project({});
+    useWorkspace.setState({ notes: [demo, ...inside] });
+    render(<SubPages note={demo} />);
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+});
+
 describe("their rows", () => {
   it("opens a sub-page in place on a plain click", async () => {
     const { child } = show();

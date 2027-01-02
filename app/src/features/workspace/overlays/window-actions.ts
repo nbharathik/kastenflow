@@ -4,14 +4,12 @@
 
 import { useShell } from "../../../lib/store";
 import { toggleSidebar } from "../../../shell/sidebar/shown";
-import { useStudios } from "../../studio/studios";
 import { usePrefs } from "../prefs";
 import { isHomePlace } from "../home-page";
 import { titleOf } from "../names";
-import { arrangement, stepAtTop, togglePinned } from "../project-actions";
+import { arrangement, besideAtTop, stepAtTop, togglePinned } from "../project-actions";
 import { keyOfPath, projectKey } from "../project-order";
 import { moveStep } from "../reorder";
-import { pagesAtTop, studiosAtTop } from "../sidebar-rows";
 import { useWorkspace } from "../store";
 import { activeTab, focusedPane } from "../tabs";
 import { holderOf, noteAt } from "../tree";
@@ -60,9 +58,7 @@ export function stepPage(path: string, step: -1 | 1): void {
   const { notes, toast } = workspace();
   const note = noteAt(notes, path);
   if (!note) return;
-  const { folders } = useStudios.getState();
-  const { kept, rest } = (folders.has(note.project ?? "") ? studiosAtTop : pagesAtTop)(notes, folders, arrangement());
-  const shown = [...kept, ...rest].map(projectKey);
+  const shown = besideAtTop(notes, note).map(projectKey);
   const key = projectKey(note);
   if (holderOf(notes, note) || !shown.includes(key)) return void moveStep(path, step);
   const way = step < 0 ? "up" : "down";

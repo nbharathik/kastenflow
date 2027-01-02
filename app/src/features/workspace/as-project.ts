@@ -6,14 +6,19 @@
 
 import type { NoteMeta, Placed } from "../../lib/vault/types";
 import { saysHome } from "./home-page";
+import { titleOf } from "./names";
 import { newPageHome } from "./page/new-page-home";
 import { isArchived } from "./project-order";
 import { useWorkspace } from "./store";
-import { ancestors, noteAt } from "./tree";
+import { ancestors, childrenOf, noteAt } from "./tree";
 
 /** Whether the page can become a project, as far as the list of notes says; the core looks at its file too. */
 export const canBecomeProject = (notes: readonly NoteMeta[], note: NoteMeta): boolean =>
   note.kind === "page" && /^library\/[^/]+$/.test(note.path) && ancestors(notes, note).length === 0 && !saysHome(note) && !isArchived(note);
+
+/** Whether the page holds pages and is no project yet, as one from before the two were one thing: it is shown as a project all the same. */
+export const isLikeProject = (notes: readonly NoteMeta[], note: NoteMeta): boolean =>
+  canBecomeProject(notes, note) && childrenOf(notes, note).some((n) => n.kind === "page");
 
 /** The page that becomes a project when something goes inside the page at `path`: the one all of them are in. Null when it is in a project already, or stays a page. */
 export function toBeProject(notes: readonly NoteMeta[], path: string): NoteMeta | null {
@@ -25,6 +30,8 @@ export function toBeProject(notes: readonly NoteMeta[], path: string): NoteMeta 
 
 /** Pages on their way to being projects: two things put inside one page at once make one project. */
 const underWay = new Map<string, Promise<Placed | null>>();
+/** Why a page stays a page, in the words of the last answer. */
+const refused = new Map<string, string>();
 
 /** Makes the page at `path` the project it is the page of from now on; null when it stays a page. */
 async function become(path: string): Promise<Placed | null> {
@@ -34,8 +41,9 @@ async function become(path: string): Promise<Placed | null> {
     const placed = await client.pageToProject(path);
     await renamed(path, { note: placed, relinked: placed.relinked }, placed.moves);
     return placed;
-  } catch {
+  } catch (err) {
     // Nothing was written, and the page holds pages as it is.
+    refused.set(path, err instanceof Error ? err.message : String(err));
     return null;
   }
 }
@@ -54,6 +62,16 @@ export async function makeRoom(path: string): Promise<Placed | null> {
 
 /** Makes room for a page inside the page at `path`, and says where that page is then. */
 export const roomInside = async (path: string): Promise<string> => new Map((await makeRoom(path))?.moves).get(path) ?? path;
+
+/** Runs `then` with the project that `note` is the page of. A page that is no project yet is made one first; where it stays a page, that is said. */
+export function asProject(note: NoteMeta, then: (project: NoteMeta) => void): void {
+  if (note.project) return then(note);
+  void roomInside(note.path).then((path) => {
+    const made = noteAt(useWorkspace.getState().notes, path);
+    if (made?.project) then(made);
+    else useWorkspace.getState().toast(refused.get(note.path) ?? `“${titleOf(note)}” stays a page`, "failed");
+  });
+}
 
 /** Where a page made in `note` goes (page/new-page-home.ts), once there is room for it. */
 export async function homeIn(note: NoteMeta | undefined): Promise<ReturnType<typeof newPageHome>> {

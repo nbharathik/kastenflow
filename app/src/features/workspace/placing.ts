@@ -93,11 +93,15 @@ export async function placeInside(path: string, parent: string, say: Say = useWo
   if (!note || !spot) return null;
   const back = async (say: Say) => {
     if (!(await takeBackPlaced(note, spot, say))) return false;
-    // What was put in it since keeps it a project.
-    if (room && (await onlyRoom(room))) await takeBackMoves(room.commit, room.moves).catch(() => false);
+    await backToPage(room);
     return true;
   };
   return { note, at, back };
+}
+
+/** Makes the project that `room` made for what was put inside it the page it was, once that is out again. What was put in it since keeps it a project. */
+export async function backToPage(room: Placed | null): Promise<void> {
+  if (room && (await onlyRoom(room))) await takeBackMoves(room.commit, room.moves).catch(() => false);
 }
 
 /** Puts the page at `path` inside the page at `parent`, which is a project from then on. One Undo takes both back. */

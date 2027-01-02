@@ -108,6 +108,13 @@ describe("comesBack", () => {
   });
 });
 
+describe("a project's page", () => {
+  it("comes back once its home is off: then it is a page to read", () => {
+    const own = page("_project", { path: "projects/trip/_project.md", kind: "project", project: "trip", props: { home: false } });
+    expect(comesBack([own], own)).toBe(true);
+  });
+});
+
 describe("the day's choice", () => {
   it("goes round with Another, past what was opened or trashed meanwhile", () => {
     const notes = many(3);

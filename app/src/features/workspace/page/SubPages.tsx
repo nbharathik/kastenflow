@@ -1,5 +1,5 @@
-// The sub-pages of a page that its text does not name, right under the text:
-// those it names are in it already.
+// The pages inside a page that its text does not name, right under the text:
+// those it names are in it already. A project that shows its home has them there.
 
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 
@@ -7,21 +7,40 @@ import type { NoteMeta } from "../../../lib/vault/types";
 import { openMenuHandlers } from "../../../shell/open-menu";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { linksOut } from "../../panel/links/links-out";
+import { projectHome } from "../../projects/home";
 import { iconOf, titleOf } from "../names";
 import { howFromPage } from "../open-how";
+import { isArchived } from "../project-order";
 import { useWorkspace } from "../store";
-import { childrenOf } from "../tree";
+import { childrenOf, pagesIn } from "../tree";
 import { SubPageLinks } from "./SubPageLinks";
 import type { BodyStore } from "./use-page-editor";
+
+/** As many as are shown at first: a page can hold hundreds. */
+const FIRST = 15;
+
+/** The pages inside `note` that are listed on its page. */
+function listedIn(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta[] {
+  const inside = note.kind === "project" && !projectHome(note.props).shown ? pagesIn(notes, note) : childrenOf(notes, note);
+  const apart = (n: NoteMeta) => n.kind === "project" && isArchived(n);
+  return inside.some(apart) ? inside.filter((n) => !apart(n)) : inside;
+}
 
 export function SubPages({ note, body }: { note: NoteMeta; body?: BodyStore }) {
   // It reads the list itself, so that a save elsewhere draws these rows and not the whole page around them.
   const notes = useWorkspace((s) => s.notes);
-  const pages = useUnnamed(childrenOf(notes, note), note, notes, body);
+  const pages = useUnnamed(listedIn(notes, note), note, notes, body);
+  const [all, setAll] = useState(false);
   if (pages.length === 0) return null;
+  const shown = all || pages.length <= FIRST + 1 ? pages : pages.slice(0, FIRST);
   return (
     <section className="kasten-sub-pages" aria-label="Sub-pages">
-      <SubPageLinks pages={pages}>{(page) => <SubPage note={page} from={note.path} />}</SubPageLinks>
+      <SubPageLinks pages={shown}>{(page) => <SubPage note={page} from={note.path} />}</SubPageLinks>
+      {shown.length < pages.length && (
+        <button type="button" className="kasten-sub-pages-more" onClick={() => setAll(true)}>
+          Show all {pages.length}
+        </button>
+      )}
     </section>
   );
 }

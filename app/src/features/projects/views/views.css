@@ -5,11 +5,13 @@
   padding: 0 24px;
 }
 
-/* On the project's own page the row stays in sight while the page scrolls. */
+/* On the project's own page the row stays in sight while the page scrolls,
+   and ends where it does on the other tabs, beside the page's scroll bar. */
 .kasten-page-main > .kasten-project-tabs {
   position: sticky;
   top: 0;
   z-index: 5;
+  padding-right: max(0px, calc(24px - var(--bar)));
 }
 
 .kasten-project-tabs-end {

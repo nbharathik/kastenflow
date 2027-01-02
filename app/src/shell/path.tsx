@@ -75,28 +75,29 @@ function noteCrumb(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb {
   };
 }
 
-/** Where a page that is in no project and under no page is found. */
+/** Where a page that is in no other page is found. */
 function homeOf(notes: readonly NoteMeta[], note: NoteMeta): ViewId {
-  if (note.kind === "project") return "projects";
   if (note.kind === "journal") return "journal";
   if (note.kind === "highlight") return "highlights";
   if (note.kind === "chat") return "chat";
   return inboxCards(notes).some((n) => n.path === note.path) ? "inbox" : "library";
 }
 
-/** That view as a part of the way to `note`. A page of no project says where the sidebar shows it: in Pages, or in a folder of the person's own. */
+/** That view as a part of the way to `note`. A page or a project says where the sidebar shows it: in Pages, or in a folder of the person's own. */
 function homeCrumb(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb {
   const home = viewCrumb(homeOf(notes, note));
   if (home.id !== "view:library") return home;
   if (inOtherFolder(note.path)) return { ...home, label: note.path.slice(0, note.path.lastIndexOf("/")), icon: <IconOrEmoji icon={lineIcon("folder-open")} /> };
-  return note.kind === "page" ? { ...home, label: "Pages", icon: <IconOrEmoji icon={lineIcon("page")} /> } : home;
+  return note.kind === "page" || note.kind === "project" ? { ...home, label: "Pages", icon: <IconOrEmoji icon={lineIcon("page")} /> } : home;
 }
 
-/** The way down to a page, and the page: its project and the pages above it, or the view it is found in. Home is at the top. */
+/** The pages and projects `note` is in, and itself: the way down to what lies in it. */
+const wayInto = (notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb[] => [...ancestors(notes, note), note].map((n) => noteCrumb(notes, n));
+
+/** The way down to a page, and the page: what it is in, or the view it is found in. Home is at the top. */
 export function pagePath(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb[] {
-  const above = ancestors(notes, note);
-  const way = above.length > 0 ? above.map((n) => noteCrumb(notes, n)) : isHomePath(notes, note.path) ? [] : [homeCrumb(notes, note)];
-  return [...way, noteCrumb(notes, note)];
+  const way = wayInto(notes, note);
+  return way.length > 1 || isHomePath(notes, note.path) ? way : [homeCrumb(notes, note), ...way];
 }
 
 /** Every part of the way to `place`, in a tab that came there by `back`. */
@@ -123,7 +124,7 @@ export function usePath(place: Place, parts: PaneBarParts | undefined, back: rea
     const label = longDay(dayOfPath(path, today));
     const project = projectOfView(place, notes);
     // A project's day is under the project, as everything in it is.
-    return [project ? noteCrumb(notes, project) : top, { id: path ?? label, label, siblings: siblings(label, () => placesBeside(place), pageOfPlace(place, today)) }];
+    return [...(project ? wayInto(notes, project) : [top]), { id: path ?? label, label, siblings: siblings(label, () => placesBeside(place), pageOfPlace(place, today)) }];
   }
   if (parts?.path?.length) return [{ ...top, named: path === undefined }, ...parts.path];
   /** The way to a file that is no page: the page it stands in, else the project it is in, else the view that lists it. */
@@ -131,7 +132,7 @@ export function usePath(place: Place, parts: PaneBarParts | undefined, back: rea
     if (heldIn) return pagePath(notes, heldIn);
     const folder = projectOfPath(at);
     const project = folder ? projects(notes).find((p) => p.project === folder) : undefined;
-    return [project ? noteCrumb(notes, project) : top];
+    return project ? wayInto(notes, project) : [top];
   };
   if (path && isDiagramPath(path)) return [...wayTo(path), ...here(titleOfPath(path)).slice(1)];
   // A plugin's file is named as on its tab, and by itself while the plugin is off or still loading. What starts with "#" is no file.
@@ -154,8 +155,9 @@ export function usePath(place: Place, parts: PaneBarParts | undefined, back: rea
   }
   if (path && view === "highlights") return here(source, lineIcon("book"));
   if (path && view === "overview") {
+    // Its tasks, its board and its other views are the project: the way to it is that of its page.
     const project = noteAt(notes, path);
-    return here(project ? titleOf(project) : "Project overview", project && iconOf(project));
+    return project ? pagePath(notes, project) : here("Project overview");
   }
   if (path && view === "graph") {
     const page = noteAt(notes, path);

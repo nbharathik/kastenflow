@@ -80,6 +80,30 @@ describe("the breadcrumb", () => {
     expect(first({ ...loose, path: "Areas/Health/run.md", kind: "page", project: null, parent: null })).toBe("Areas/Health");
   });
 
+  it("is the same over a project's page and over its other views, also where the project is in another page", () => {
+    const names = () => [...screen.getByRole("navigation", { name: "Where you are" }).querySelectorAll("[data-crumb]")].map((c) => c.textContent);
+    const over = (view: "page" | "overview" | "journal", notes: NoteMeta[], path: string) => {
+      useWorkspace.setState({ notes, ...derive(initialLayout({ view, path })) });
+      render(<TopBar pane={state().layout.panes[0]!} />);
+      const said = names();
+      cleanup();
+      return said;
+    };
+    const demo = NOTES[0]!.path;
+    expect([over("page", NOTES, demo), over("overview", NOTES, demo)]).toEqual(Array(2).fill(["Pages", "Demo"]));
+    const inYear = [note("library/year.md", "This year", { project: null }), { ...NOTES[0]!, parent: "This year" }];
+    expect([over("page", inYear, demo), over("overview", inYear, demo)]).toEqual(Array(2).fill(["This year", "Demo"]));
+    expect(over("journal", inYear, "projects/demo/journal/2026-05-02.md").slice(0, 2)).toEqual(["This year", "Demo"]);
+  });
+
+  it("lists beside a project what stands beside it in the sidebar: the other pages and projects at the top", async () => {
+    useWorkspace.setState({ notes: [...NOTES, note("library/plan.md", "Plan", { project: null }), note("projects/garden/_project.md", "Garden", { project: "garden" })], ...derive(initialLayout({ view: "overview", path: NOTES[0]!.path })) });
+    render(<TopBar pane={state().layout.panes[0]!} />);
+    fireEvent.click(screen.getByRole("button", { name: "Beside Demo" }));
+    const list = await screen.findByRole("dialog", { name: "Beside Demo" });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["Demo", "Garden", "Plan"]);
+  });
+
   it("is Home itself for the page that is Home, and begins with it for a page under it", () => {
     const own = note("library/home.md", "My Home", { project: null, props: { home: true } });
     const under = note("library/sub.md", "Under it", { project: null, parent: "My Home" });

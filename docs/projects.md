@@ -1,7 +1,7 @@
 # Projects
 
-A project keeps the pages, whiteboards, decks and tasks of one piece of work together.
-It is a folder in your vault with a page of its own.
+A page with pages inside it is a project. It keeps the pages, whiteboards, decks and tasks of
+one piece of work together, in a folder of its own in your vault.
 
 ![A project's page with its tabs, its summary, a quick note field, pages, whiteboards and to-dos](screenshots/project.webp)
 
@@ -20,8 +20,23 @@ It is a folder in your vault with a page of its own.
 
 ## Start a project
 
-Press **+** beside **Projects** in the sidebar, type a name and press Enter. You are on the
-project's page and can write.
+Begin with a page, and put another page inside it. Any of these does it:
+
+- Type `/page` in its text, then a title.
+- Choose **Add a sub-page** in its **•••** in the sidebar.
+- Drag a page in the sidebar onto the middle of its row, or use **Move to…** in that page's menu.
+
+The page is a project from then on. A row of tabs stands above it, with its tasks, a board, a
+timeline, its pages and a journal. Its text, its links and its row in the sidebar stay as they were.
+
+A page that already had sub-pages in an earlier version has the tabs as well. Its files stay where
+they are until you use one of the tabs or add something. The page that is your
+[Home](day.md#make-home-your-own) stays a page.
+
+### Begin with a setup
+
+**All projects**, in the **•••** beside **Pages** in the sidebar, has **New project**. Type a name and
+press Enter for an empty one, or choose what it begins with.
 
 An empty project has one line, "Write below, or start from…". It goes away once you write. The words
 **start from…** open two short lists:
@@ -49,8 +64,9 @@ The row of tabs is the same everywhere in the project.
 | **Journal** | A journal of its own: a page for each day, with the project's other days beside it |
 | **Captures** | Pages you saved from the web. The tab shows once there are some |
 
-In the sidebar, the arrow before a project unfolds its pages, and its **•••** has **Add a page**.
-Only you unfold it: opening a page marks the name of its project and moves nothing.
+In the sidebar, the arrow before a project unfolds its pages. Only you unfold it: opening a page marks
+the name of its project and moves nothing. Drag a page or a project to change their order, or press
+`Alt+↑` and `Alt+↓`; **Pin to the top** in the **•••** keeps one above the others.
 
 To keep the project in sight while you work on one of its pages, open the right panel
 (`Ctrl+.`) and its **Project** tab: status, progress, pinned pages, the page tree and
@@ -69,17 +85,21 @@ The same views can stand inside a page; see
 
 ## Choose what the project's home shows
 
+The home stands above the text of the project's page: its summary, a field for quick notes, its
+pages, whiteboards and to-dos. A page that became a project shows only its text until you choose
+**Show project home** in its ••• menu. **Hide project home** takes it off again.
+
 **Customize project home**, the button at the end of the home's line, turns sections on and
 off and puts them in order. Among those that are off at first are a task board, decks,
 diagrams, upcoming dates and what changed since your last review. **Reset to the usual**
 brings the first set back.
 
-Click the line **Project home** to fold it or to open it again. **Hide project home** in the
-project's menu takes it off the page.
+Click the line **Project home** to fold it or to open it again.
 
 ## See all projects
 
-Press the word **Projects** in the sidebar, or `G` and then `P`. Every project stands under
+Choose **All projects** in the **•••** beside **Pages** in the sidebar, or press `G` and then `P`.
+Every project stands under
 **Active**, **Paused** or **Done**, in your own order; archived ones are folded at the end.
 
 - A row has the **next step**, the open to-dos, the deadline and what you worked on last.
@@ -148,7 +168,10 @@ Locked pages are left alone, and so is a page that changed after the plan was ma
 
 ## Move things into and out of a project
 
-- Drag a page in the sidebar onto a project, or use **Move this page to…** in `Ctrl+K`.
+- Drag a page in the sidebar onto a project, or use **Move this page to…** in `Ctrl+K`. Dropped
+  between two rows at the top of **Pages**, it is in no project.
+- A project can stand inside another page or project in the same way. It keeps its own folder, tabs
+  and tasks.
 - For several pages, choose **Select** in the **•••** of one in the sidebar, click the others and
   press `M`.
 - A whiteboard has **Move to project** in its menu, and so do diagrams in theirs.

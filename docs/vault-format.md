@@ -157,7 +157,7 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | `created`, `updated` | When the note was made and last changed. |
 | `tags` | Tag names; a tag with a schema in `tags/` gives the note properties. |
 | `props` | Property values, kept in the note itself so it stays whole on its own. |
-| `parent` | The id of the page this one is a sub-page of. Sub-pages move with their parent; a sub-page moved on its own to another folder leaves its parent, and the key goes. |
+| `parent` | The id of the page this one is a sub-page of. Sub-pages move with their parent; a sub-page moved on its own to another folder leaves its parent, and the key goes. On a project's `_project.md` it is the page or project this one is shown in; the project's folder stays where it is. |
 | `icon`, `cover` | The page's icon (an emoji, or `icon:name` from KastenFlow's line icons) and cover. |
 | `font`, `width`, `text` | The page's own style, when it differs from the app's: `font: sans`, `serif` or `mono`; `width: normal`, `wide` or `full`; `text: small` or `normal`. Another value is kept and ignored. |
 | `opens` | How the page and every page inside it that says nothing itself open when clicked, and the links on it: `here` (the full page), `peek-side`, `peek-center`, `right`, `tab` or `stack`. On a project's `_project.md` it is for all of the project's pages. Without it, the page or project above or the app's settings decide. Another value is kept and ignored. |
@@ -435,6 +435,8 @@ props:
   paused_until: 2026-11-20  # with Paused: the day it comes back by itself
   paused_for: under review  # with Paused: why, in a few words
 ```
+
+**A page with pages inside it is a project.** When a person puts a page inside one of the `library/`, or starts a whiteboard, a deck or a view in a page that holds pages already, that page becomes a project in one commit: `library/trip.md` goes to `projects/<name>/_project.md`, a folder named after its title, and the pages inside it go to the folder's `pages/` and `cards/`. Every link, comment, highlight and whiteboard follows. The page keeps its `id` and its text. Its header says `type: project`, has a `title` where only the file's name said it, and `home: false` in `props:`, so that it looks as it did. Nothing moves because a vault is opened or a page is looked at, and a vault where pages hold pages by `parent` alone stays as valid as it was. These stay pages, with their sub-pages as they are: the app's Home, a smart page, a talk, an archived page, and one that the backup or the choice of what AI may see would treat in another way as a project. What agents write makes no project of a page.
 
 KastenFlow writes `status`, `health`, `next_action`, `last_review`, `review_after`, `paused_until` and `paused_for` in one change that checks them first: the status and health are from their lists, the days are real days, the next action is a task note (the note is given an id if it has none, in the same change) and a tag on the page may not define `status` or `health` with other options. A status written by hand that is not one of the three reads as "Other" and is left as it is. A project's tasks are its notes tagged `task`, counted by their `status` (Done or not) and their `due` day; its to-dos are the `- [ ]` lines in its notes.
 

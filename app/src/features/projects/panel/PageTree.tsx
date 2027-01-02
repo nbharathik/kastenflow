@@ -20,6 +20,7 @@ import { useListKeys } from "../../../ui/useListKeys";
 import { DashCard, DashEmpty, MoreToggle } from "../../dashboard/DashCard";
 import { draggedNotes, dragNotes } from "../../workspace/drag";
 import { iconOf, titleOf } from "../../workspace/names";
+import { ADD_PAGE } from "../../workspace/page/add-page";
 import { putInside } from "../../workspace/placing";
 import { moveBeside, moveStep } from "../../workspace/reorder";
 import { howFrom, useWorkspace } from "../../workspace/store";
@@ -179,7 +180,7 @@ export function PageTree({ project, folder }: { project: NoteMeta; folder: strin
             ...openEntries(of.id),
             "divider",
             { label: pinned(of.note) ? "Unpin" : "Pin to this overview", icon: <Icon name={pinned(of.note) ? "pin-off" : "pin"} className="size-4" />, onSelect: () => void togglePin(project, of.note) },
-            { label: "Add a sub-page", icon: <Icon name="page-plus" className="size-4" />, onSelect: () => useWorkspace.getState().newPage({ parent: of.id }) },
+            { label: ADD_PAGE, icon: <Icon name="page-plus" className="size-4" />, onSelect: () => useWorkspace.getState().newPage({ parent: of.id }) },
             ...linkItem(of.id),
             ...homeItem(of.id),
           ]}

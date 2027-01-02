@@ -6,15 +6,18 @@
 
 import { useMemo } from "react";
 
+import type { BatchChange } from "../../lib/vault/batch-types";
 import type { NoteMeta } from "../../lib/vault/types";
 import { useTreeState } from "../../shell/sidebar/tree-state";
 import { writeProps } from "../calendar/write";
+import { useStudios } from "../studio/studios";
 import { titleOf } from "./names";
 import { usePrefs } from "./prefs";
 import { arrangeProjects, groupOf, isArchived, keyOfPath, partitionArchived, pinnedKeys, placeAt, reorder, type Arrangement } from "./project-order";
 import { useWorkspace } from "./store";
 import { nestNote, putInside } from "./placing";
 import { placeMany } from "./put-beside";
+import { pagesAtTop, studiosAtTop } from "./sidebar-rows";
 import { holderOf, isWithin, noteAt, projects, topmost, treeOf } from "./tree";
 import { still, type Say } from "./undo";
 
@@ -98,15 +101,23 @@ export function droppedOn(notes: readonly NoteMeta[], paths: readonly string[], 
   });
 }
 
+/** The changes that put the notes at `paths` directly in a project, or with null at the top of Pages, as one batch, and what each of them
+ * comes to. With `unnest` false, sub-pages already there stay in their page; one that goes along with its page always does. */
+export function placeChanges(notes: readonly NoteMeta[], paths: readonly string[], project: string | null, unnest = true): { going: Dropped[]; changes: BatchChange[] } {
+  const dragged = topmost(notes, paths.flatMap((path) => noteAt(notes, path) ?? [])).map((n) => n.path);
+  const going = droppedOn(notes, dragged, project).filter((d) => unnest || d.how !== "out");
+  const page = project === null ? undefined : treeOf(notes).projectNote.get(project);
+  const changes = going.map(({ note, how }): BatchChange => (how === "move" ? { kind: "move", path: note.path, project } : { kind: "set_parent", path: note.path, parent: how === "into" ? page!.path : null }));
+  return { going, changes };
+}
+
 /** Moves the notes dropped on a project, or at the top of Pages with null,
  * there; with `unnest` false, sub-pages already there stay in their page.
  * Several are one change, with one Undo. False when one that had to go
  * there did not. */
 export async function moveInto(paths: readonly string[], project: string | null, unnest = true): Promise<boolean> {
   const ws = useWorkspace.getState();
-  // A sub-page dragged along with its page stays in it.
-  const dragged = topmost(ws.notes, paths.flatMap((path) => noteAt(ws.notes, path) ?? [])).map((n) => n.path);
-  const going = droppedOn(ws.notes, dragged, project).filter((d) => unnest || d.how !== "out");
+  const { going, changes } = placeChanges(ws.notes, paths, project, unnest);
   const page = project === null ? undefined : treeOf(ws.notes).projectNote.get(project);
   const [first] = going;
   if (!first) return true;
@@ -115,11 +126,15 @@ export async function moveInto(paths: readonly string[], project: string | null,
     if (first.how === "move") return (await ws.move(path, project)) !== null;
     return (await (first.how === "into" ? putInside(path, page!.path) : nestNote(path, null))) !== null;
   }
-  await placeMany(
-    going.map(({ note, how }) => (how === "move" ? { kind: "move", path: note.path, project } : { kind: "set_parent", path: note.path, parent: how === "into" ? page!.path : null })),
-    `to ${project === null ? "Pages" : page ? titleOf(page) : project}`,
-  );
+  await placeMany(changes, `to ${project === null ? "Pages" : page ? titleOf(page) : project}`);
   return true;
+}
+
+/** The pages and projects the sidebar lists at the top where `note` belongs, in its order: the Studios for one of them. Archived ones are not among them. */
+export function besideAtTop(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta[] {
+  const { folders } = useStudios.getState();
+  const { kept, rest } = (folders.has(note.project ?? "") ? studiosAtTop : pagesAtTop)(notes, folders, arrangement());
+  return [...kept, ...rest];
 }
 
 /** Puts the page or project at `path` at place `to` of the list at the top, `others` being the keys of the rows beside it. What is inside another page comes out of it first. */
