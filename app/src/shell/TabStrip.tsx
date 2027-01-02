@@ -11,7 +11,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 
 import { keyTitle } from "../features/shortcuts/store";
 import { usePrefs } from "../features/workspace/prefs";
-import { hasOwnWindow, openInOwnWindow } from "../features/workspace/own-window";
+import { hasOwnWindow } from "../features/workspace/own-page";
+import { openInOwnWindow } from "../features/workspace/own-window";
 import { useTypedTitle } from "../features/workspace/page/typed-title";
 import { useWorkspace } from "../features/workspace/store";
 import { stepOf } from "../features/workspace/tab-moves";

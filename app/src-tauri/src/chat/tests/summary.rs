@@ -42,7 +42,7 @@ fn a_batch_is_told_as_one_change_with_the_notes_it_touched() {
     );
     assert_eq!(
         waiting.summary,
-        "Waiting for review: make 3 changes as one batch (review everything is on)"
+        "Waiting for review: make 3 changes as one batch (ask first is on)"
     );
     let refused = describe(
         &v.kasten,

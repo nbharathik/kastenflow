@@ -24,7 +24,7 @@ import { choiceCommand } from "../menus/slash";
 import { closeAi, onAiOpen, openAi, type AiOpen } from "./ai";
 import { AiPanel } from "./AiPanel";
 
-vi.mock("../../../workspace/own-window", async (original) => ({ ...(await original<typeof import("../../../workspace/own-window")>()), inOwnWindow: true }));
+vi.mock("../../../workspace/own-page", async (original) => ({ ...(await original<typeof import("../../../workspace/own-page")>()), inOwnWindow: true }));
 
 const editor = useTestEditor();
 const BODY = "Pack the tent. Check the poles.\n\nThe tent goes last.\n";

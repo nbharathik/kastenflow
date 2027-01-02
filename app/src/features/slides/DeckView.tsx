@@ -22,7 +22,7 @@ import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
 import { PagePickerHost } from "./PagePicker";
 import { DECK_ACTIONS } from "./deck-actions";
-import { inOwnWindow } from "../workspace/own-window";
+import { inOwnWindow } from "../workspace/own-page";
 import "./slides.css";
 
 /** The slide the deck was left at may be gone since (taken out elsewhere, or by a sync): the one now nearest to its place is shown, and that is said. */

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { readSets, setOf, setOfWindow, setsOfProject, withSet, withoutSet, type TabSet } from "./tab-sets";
+import { setOf, setOfWindow } from "./gather-tabs";
+import { readSets, setsOfProject, withSet, withoutSet, type TabSet } from "./tab-sets";
 import { focusedPane, initialLayout, openTabs, resizePanes, split, type Place } from "./tabs";
 
 const page = (path: string): Place => ({ view: "page", path });

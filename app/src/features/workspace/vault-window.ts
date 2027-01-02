@@ -7,7 +7,7 @@
 // computers (`desk.ts`); what is open, and where, stays here.
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { inOwnWindow } from "./own-window";
+import { inOwnWindow } from "./own-page";
 import { names, readSaved, type Saved } from "./saved";
 import { readSets, type TabSet } from "./tab-sets";
 import { isPagePath } from "../../lib/vault/note-name";

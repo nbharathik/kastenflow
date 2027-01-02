@@ -19,7 +19,7 @@ import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
 import { opening, openingAgain, withoutFatal } from "./opening";
 import { isProjectPage, opensChoice } from "./opens-in";
-import { inOwnWindow } from "./own-window";
+import { inOwnWindow } from "./own-page";
 import { MAX_RECENT, saveRecent } from "./recent";
 import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
