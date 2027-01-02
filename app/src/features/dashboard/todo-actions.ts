@@ -18,7 +18,7 @@ import { placeOf, useTaskRows } from "./task-rows";
 
 export { hasHeading, TODO_HEADING } from "../../lib/todo-section";
 
-/** Opens the page a to-do stands on, with its words marked. */
+/** Opens the page a to-do stands on, at its line. */
 export function openTodo(row: TaskRow, how?: OpenHow): void {
   // The page draws its words without their marks: only the run before the first mark is sure to be found.
   const plain = rowName(row).split(/[[\]*_`~<>|\\]/)[0]!.trim();

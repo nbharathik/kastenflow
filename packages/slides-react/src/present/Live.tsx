@@ -149,7 +149,8 @@ function PageEmbed({ item, pages, theme, imageUrl, onLink }: EmbedFrameProps): J
   return (
     <div className="ks-show-live-item" data-active={control.active || undefined} data-page={element.source?.page} style={place(item, { pointerEvents: "auto" })} onPointerLeave={() => control.setActive(false)}>
       <EmbedBox box={item.box} view={control.view}>
-        <PageView markdown={markdown} theme={theme} imageUrl={imageUrl} scroll={control.active} onLink={control.active ? onLink : undefined} />
+        {/* Where nothing of it can be read, as in the speaker's window, the card under it says which page it is. */}
+        {markdown ? <PageView markdown={markdown} theme={theme} imageUrl={imageUrl} from={element.source?.page} scroll={control.active} onLink={control.active ? onLink : undefined} /> : null}
         {missing ? <p className="ks-pv-missing">This page is not in the vault any more. This is how it read.</p> : null}
       </EmbedBox>
       {control.active ? (

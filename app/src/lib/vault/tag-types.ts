@@ -104,6 +104,9 @@ export interface TagView {
   hide_empty?: boolean;
   largest_first?: boolean;
   numbers?: boolean;
+  /** All but a calendar and a chart: how many entries each group shows at first, in the view itself (all when absent) and in a page the view stands in (views/entries.ts). */
+  limit?: number | "all";
+  page_limit?: number | "all";
   /** With several filters: keep a note that passes all of them (the default) or any one. */
   filter_mode?: "all" | "any";
   /** Keys other tools wrote stay as they were. */

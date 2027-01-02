@@ -14,11 +14,12 @@ import type { NoteMeta, VaultClient } from "../../lib/vault/types";
 import { isReviewPath } from "../review-screens/place";
 import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
+import { atHome, homePage, isHomePath, withOwnHome } from "./home-page";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
 import { opening, openingAgain, withoutFatal } from "./opening";
 import { isProjectPage, opensChoice } from "./opens-in";
-import { inOwnWindow } from "./own-window";
+import { inOwnWindow } from "./own-page";
 import { MAX_RECENT, saveRecent } from "./recent";
 import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
@@ -34,6 +35,8 @@ import { forgetTyped } from "./page/typed-spots";
 import { forgetSteps, offered, type Say } from "./undo";
 import { keepYesterday } from "./earlier";
 import { homePins } from "../home/home-pins";
+import { recentChoice } from "../home/recent-choice";
+import { openedAt, openedNow } from "./opened-at";
 import { worked } from "./worked";
 import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
@@ -64,7 +67,7 @@ let nextToast = 1;
 /** What keeps the lists the same on every computer, once it is loaded: not before the first screen. */
 let desk: typeof import("./desk") | undefined;
 
-export const useWorkspace = create<WorkspaceState>()((set, get) => {
+export const useWorkspace = create<WorkspaceState>()((set, get, store) => {
   /** Runs a vault call, showing its error instead of throwing. `say` hears it where an undo runs the call (undo.ts); `again` is
    * offered beside it. */
   async function attempt<T>(run: (client: VaultClient) => Promise<T>, say: Say = get().toast, again?: () => unknown): Promise<T | null> {
@@ -107,6 +110,12 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
   }
 
   const { apply, opened, actions } = layoutSlice(set as never, get);
+  /** Home may be a page of the person's own (home-page.ts): known with the list of pages, and told by a change of it, here or on another computer. */
+  const ownHome = (layout: tabs.Layout, notes: readonly NoteMeta[]) => {
+    const next = withOwnHome(layout, notes);
+    if (next !== layout) apply(next);
+  };
+  store.subscribe((now, was) => now.notes !== was.notes && now.ready && ownHome(now.layout, now.notes));
   const noteOps = noteActions(set, get, {
     attempt,
     upsert,
@@ -134,7 +143,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       // New pages are drafts until written in: the client makes them then,
       // and the tabs follow each to its page. What waits in an open page is
       // saved before anything else changes, moves or hands it on.
-      const client = vault ? withMarks(withSaves(withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) }))) : null;
+      const client = vault ? withMarks(withSaves(withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }), inside: (parent) => import("./as-project").then((m) => m.roomInside(parent)) }))) : null;
       // What could be undone belongs to the vault that was open.
       forgetSteps();
       forgetTyped();
@@ -149,6 +158,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       if (client) {
         worked();
         homePins();
+        openedAt();
       }
       let leftOut: string[] = [];
       if (kept) {
@@ -160,6 +170,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         set({ ...derive(get().navigated ? tabs.navigate(layout, get().place) : layout), stack, stackOpen, recent: names(kept.recent) });
         usePrefs.setState(readLists(kept));
       }
+      if (client) recentChoice();
       // Choosing another vault starts again: marks of an earlier connection are not this start's time.
       performance.clearMarks?.("kasten:connected");
       performance.clearMarks?.("kasten:listed");
@@ -167,6 +178,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       await listed;
       performance.mark?.("kasten:listed");
       if (kept) keepYesterday(get().layout, get().notes, true);
+      ownHome(get().layout, get().notes);
       for (const path of leftOut) {
         const title = noteAt(get().notes, path)?.title ?? path;
         get().toast(`The window closed while it opened “${title}”, so it starts without it`, { label: "Try again", run: () => (openingAgain(path), get().openPath(path)) });
@@ -258,14 +270,17 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ notes });
     },
 
-    go(place, how = "full") {
+    go(asked, how = "full") {
       if (!get().navigated) set({ navigated: true });
+      // Home is a place like any view, also where it is a page of the person's own: only what is shown in the end is that page.
+      const place = atHome(get().notes, asked);
       // A page's own window shows one place: a link is followed in it.
       if (inOwnWindow) return opened(tabs.navigate(get().layout, place), place);
       const { newTabs, peekMode } = usePrefs.getState();
       const { peek } = usePeek.getState();
-      const { path } = place;
-      const way = wayToOpen(how, place, {
+      const { path } = asked;
+      const home = homePage(get().notes);
+      const way = wayToOpen(how, asked, {
         current: get().place,
         layout: get().layout,
         newTabs,
@@ -274,6 +289,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         beside: Boolean(path && isBeside(path)),
         chosen: path ? (opensChoice(get().notes, path)?.opens ?? null) : null,
         project: Boolean(path && isProjectPage(get().notes, path)),
+        home: home ? { view: "page", path: home.path } : undefined,
       });
       // Another row of the list beside is one more look along it: Back closes the peek rather than going through every row.
       if ("peek" in way) return usePeek.getState().open(path!, way.peek ?? undefined, { along: how === "peek-side" && Boolean(path && isBeside(path)) });
@@ -285,9 +301,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     },
 
     recentVisit(place) {
-      if (!place.path || place.path.startsWith("#") || isDraft(place.path)) return;
+      if (!place.path || place.path.startsWith("#") || isDraft(place.path) || isHomePath(get().notes, place.path)) return;
       const recent = [place.path, ...get().recent.filter((p) => p !== place.path)].slice(0, MAX_RECENT);
       saveRecent(recent);
+      openedNow(place.path);
       set({ recent });
     },
 

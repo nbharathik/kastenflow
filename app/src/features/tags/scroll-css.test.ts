@@ -38,13 +38,16 @@ describe("table scrolling css", () => {
   });
 
   it("lays out an embedded database as one in a tab, not as text being written", () => {
-    const text = css("features/pages/editor/blocks/database-embed.css");
+    const text = css("features/pages/editor/blocks/live-embed.css");
     expect(text).toMatch(/\.kasten-db-embed-body\s*\{[^}]*line-break:\s*auto;[^}]*overflow-wrap:\s*normal;/);
   });
 
-  it("gives an embedded database a definite height", () => {
-    const text = css("features/pages/editor/blocks/database-embed.css");
-    expect(text).toMatch(/\.kasten-db-embed-body\s*\{[^}]*\n\s*height:\s*min\(/);
-    expect(text).toMatch(/&\s*>\s*\.kasten-tagdb\s*\{[^}]*height:\s*100%/);
+  // The page scrolls a database that stands in it, and its head and its sideways bar stick to the page's edges: a
+  // box between them that has a height of its own, or cuts anything off, would hold them back.
+  it("leaves an embedded database no frame, no height and nothing that cuts it off", () => {
+    const text = css("features/pages/editor/blocks/live-embed.css");
+    expect(text).toMatch(/\.kasten-embed:is\([^{]*\{[^}]*overflow:\s*visible;[^}]*border:\s*0;/);
+    expect(text).not.toMatch(/overflow(?:-[xy])?:\s*(?:hidden|auto|scroll)/);
+    expect(text).not.toMatch(/embed-body[^{]*\{[^}]*(?<![-\w])height:/);
   });
 });

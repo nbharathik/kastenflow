@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { REST_MS } from "../../lib/motion";
 import { DOUBLE_CLICK_MS, GraphController, type Handlers, type Settings } from "./controller";
 import { SHOW_ALL, modelOf, type Model } from "./graph-model";
 
@@ -257,18 +258,29 @@ describe("the graph canvas", () => {
     expect(r.log.context).toHaveBeenLastCalledWith(-1, { x: 350, y: 40 });
   });
 
-  it("highlights a node's neighbours under the pointer and dims the rest", () => {
-    const r = rig();
-    const b = r.at(1);
-    r.calls.length = 0;
-    r.canvas.dispatchEvent(mouse("mousemove", b.x, b.y));
-    flush();
-    // Linked lines are drawn heavier, and the stranger nodes fade.
-    expect(r.calls).toContain("lineWidth=1.6");
-    expect(r.calls).toContain("globalAlpha=0.3");
-    expect(r.canvas.style.cursor).toBe("pointer");
-    r.canvas.dispatchEvent(mouse("mouseleave", 0, 0));
-    expect(r.canvas.style.cursor).toBe("");
+  it("highlights the neighbours of the node the pointer rests on and dims the rest, and nothing as it passes", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const r = rig();
+      const b = r.at(1);
+      r.calls.length = 0;
+      r.canvas.dispatchEvent(mouse("mousemove", b.x, b.y));
+      expect(r.canvas.style.cursor).toBe("pointer");
+      flush();
+      expect(r.calls).not.toContain("globalAlpha=0.3");
+      vi.advanceTimersByTime(REST_MS);
+      flush();
+      // Linked lines are drawn heavier, and the stranger nodes fade.
+      expect(r.calls).toContain("lineWidth=1.6");
+      expect(r.calls).toContain("globalAlpha=0.3");
+      r.calls.length = 0;
+      r.canvas.dispatchEvent(mouse("mouseleave", 0, 0));
+      expect(r.canvas.style.cursor).toBe("");
+      flush();
+      expect(r.calls).not.toContain("globalAlpha=0.3");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

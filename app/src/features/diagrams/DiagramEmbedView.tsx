@@ -16,7 +16,7 @@ import { useDiagrams } from "./store";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** A diagram inside a page: its picture, centred, with a toolbar on hover (Edit, Open in a tab, Copy as image, Export) and a
+/** A diagram inside a page: its picture, centred, with a toolbar once it is clicked (Edit, Open in a tab, Copy as image, Export) and a
  * double click to edit. The picture is an ordinary image, so nothing needs the editor to see it; a picture that is missing or out
  * of date is drawn again quietly while the editor is installed. */
 export function DiagramEmbedView({ path }: { path: string }) {
@@ -41,7 +41,7 @@ export function DiagramEmbedView({ path }: { path: string }) {
   const waiting = installed && info && info.preview !== "fresh" && !info.problem;
 
   return (
-    <div className="kasten-diagram-embed-view group/diagram relative min-w-[min(100%,280px)] max-w-full" onDoubleClick={off ? undefined : () => editDiagram(path)}>
+    <div tabIndex={-1} className="kasten-diagram-embed-view relative min-w-[min(100%,280px)] max-w-full outline-none" onDoubleClick={off ? undefined : () => editDiagram(path)}>
       <DiagramImage
         path={path}
         alt={title}
@@ -53,7 +53,7 @@ export function DiagramEmbedView({ path }: { path: string }) {
           </div>
         }
       />
-      <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-lg bg-canvas p-0.5 opacity-0 shadow-card transition-opacity focus-within:opacity-100 group-hover/diagram:opacity-100 motion-reduce:transition-none">
+      <div className="kasten-diagram-tools absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-lg bg-canvas p-0.5 shadow-card">
         {!off && <IconButton icon="edit" size="sm" label={`Edit ${title}`} onClick={() => editDiagram(path)} />}
         {!off && <IconButton icon="external" size="sm" label={`Open ${title} in a tab`} onClick={() => useWorkspace.getState().openPath(path, "tab")} />}
         <Menu

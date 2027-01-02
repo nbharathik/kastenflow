@@ -9,7 +9,7 @@ import { linkedNote, pageLinks } from "../../workspace/page/page-links";
 import { flushPath, takeIn } from "../../workspace/page/open-page";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
-import { projectNotes } from "../../workspace/tree";
+import { pagesIn } from "../../workspace/tree";
 import type { Say } from "../../workspace/undo";
 import { LAYOUTS, withLayout, type LayoutId, type PageToLink } from "./layouts";
 
@@ -26,9 +26,7 @@ function toLink(note: NoteMeta, from: string): PageToLink {
 
 /** The project's pages at its top, as links from its page. */
 export const pagesToLink = (project: NoteMeta): PageToLink[] =>
-  projectNotes(useWorkspace.getState().notes, project)
-    .filter((n) => n.kind === "page")
-    .map((n) => toLink(n, project.path));
+  pagesIn(useWorkspace.getState().notes, project).map((n) => toLink(n, project.path));
 
 /** Writes `change` of the page's text; the text before and after, or null when nothing was written. */
 async function write(path: string, change: (body: string) => string | null): Promise<{ before: string; after: string } | null> {

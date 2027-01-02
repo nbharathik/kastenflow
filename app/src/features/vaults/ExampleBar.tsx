@@ -7,7 +7,7 @@ import { Button } from "../../ui/Button";
 export function ExampleBar() {
   if (!exampleOpen()) return null;
   return (
-    <div role="region" aria-label="Example" className="kasten-example-bar">
+    <div role="region" aria-label="Example" className="kasten-example-bar" data-tauri-drag-region="deep">
       <span>Example, nothing is kept.</span>
       <Button size="sm" onClick={leaveExample}>
         Make my own

@@ -26,7 +26,7 @@ caption and its size.
 
 ## Use one
 
-Point at an animation, or reach it with Tab, and a quiet row appears: play or pause, start again, one step back, one step on,
+Click an animation, or reach it with Tab, and a quiet row appears: play or pause, start again, one step back, one step on,
 a line of the time with a mark for each step, and full screen.
 
 | Key | What it does |
@@ -48,7 +48,7 @@ In a page it is a block like any picture: drag it, put it into a column, pull it
 handle or the edge picks it, Enter goes into it, Escape comes back. During a talk the show's own keys play its steps
 ([Living animations](presenting.md#living-animations)).
 
-On a whiteboard it plays while its card is picked or pointed at; a double click lets you use what is in it, Escape gives the keys back
+On a whiteboard it plays while its card is picked, or while the mouse rests on it; a double click lets you use what is in it, Escape gives the keys back
 to the board.
 
 If your computer asks for less motion, an animation shows its still and starts only when you press Play.

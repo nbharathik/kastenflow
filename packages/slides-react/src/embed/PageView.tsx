@@ -17,6 +17,8 @@ export interface PageViewProps {
   /** The deck's theme, whose fonts and colours the page is set in. Without one the page takes the colours and fonts round it (`--pv-ink` and the like can be set on a parent). */
   theme?: Theme | undefined;
   imageUrl?: ImageUrl | undefined;
+  /** Where the page lies, for a picture that is named from the page's own folder. */
+  from?: string | undefined;
   /** The page may be scrolled (it is being used, not just looked at). */
   scroll?: boolean;
   /** A link of the page was followed: its address (`page:...`, a web address, or `slide:...`). */
@@ -108,8 +110,20 @@ function numbering(blocks: readonly Block[]): number[] {
   return numbers;
 }
 
+/** Where a picture of the page at `from` is. One in `assets/` is named from the top already, any other from the page's folder. */
+function pictureAt(src: string, from: string): string {
+  if (/^(?:assets\/|[a-z][a-z0-9+.-]*:)/i.test(src)) return src;
+  const parts = src.startsWith("/") ? [] : from.split("/").slice(0, -1);
+  for (const part of src.split("/")) {
+    if (part === "..") {
+      if (parts.pop() === undefined) return src;
+    } else if (part !== "" && part !== ".") parts.push(part);
+  }
+  return parts.join("/");
+}
+
 /** The page as a page. */
-export function PageView({ markdown, theme, imageUrl, scroll = false, onLink }: PageViewProps): JSX.Element {
+export function PageView({ markdown, theme, imageUrl, from = "", scroll = false, onLink }: PageViewProps): JSX.Element {
   const blocks = pageBlocks(markdown);
   const numbers = numbering(blocks);
   const vars = (
@@ -165,7 +179,7 @@ export function PageView({ markdown, theme, imageUrl, scroll = false, onLink }: 
           case "math":
             return <Formula key={i} latex={block.latex} inline={false} />;
           case "image": {
-            const url = imageUrl?.(block.src);
+            const url = imageUrl?.(pictureAt(block.src, from));
             return url ? <img key={i} src={url} alt={block.alt} /> : null;
           }
           case "table":

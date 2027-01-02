@@ -59,7 +59,7 @@ export function ProjectHome({ project }: { project: NoteMeta }) {
         }
       />
       {!folded && (
-        <div data-fold-body="" className="kasten-project-home-body">
+        <div className="kasten-project-home-body">
           <HomeCards waiting={<HomeSkeleton />} project={project} folder={folder} sections={settings.sections} />
         </div>
       )}

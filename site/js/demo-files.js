@@ -1,8 +1,8 @@
 // The page demo: a page and the Markdown file it is, kept in step. Ticking a
 // to-do, changing the status, renaming the page, adding a line with [[links]]
 // or asking Claude for an itinerary changes the file beside it, the way
-// Kasten saves a page. It returns the few moves the banner's examples and
-// tour make on a visitor's behalf.
+// KastenFlow saves a page. It returns the few moves the examples make on a
+// visitor's behalf.
 
 import { h, icon, wait } from "./dom.js";
 import { LINK, fileLines, lineNode, paint, slug } from "./files-format.js";
@@ -39,12 +39,11 @@ export default function filesDemo(root) {
   let shown = [];
   let picks = [];
   let active = 0;
-  let quiet = false;
   let writing = false;
   let session = 0;
 
   const say = (text) => {
-    if (!quiet) el.announce.textContent = text;
+    el.announce.textContent = text;
   };
   const hasClaude = () => state.lines.some((line) => line.by === "claude");
 
@@ -212,7 +211,6 @@ export default function filesDemo(root) {
       el.input.value = text;
       el.input.dispatchEvent(new Event("input"));
     },
-    draft: () => el.input.value,
     focus() {
       el.input.focus();
       el.input.setSelectionRange(el.input.value.length, el.input.value.length);
@@ -264,10 +262,6 @@ export default function filesDemo(root) {
       drawLines();
       drawFile();
       say("The page is back as it began.");
-    },
-    /** Silences the screen reader while a tour plays, so it does not talk over the visitor. */
-    quietly(on) {
-      quiet = on;
     },
   };
 }

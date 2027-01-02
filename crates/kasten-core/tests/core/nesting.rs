@@ -6,7 +6,7 @@ use std::fs;
 
 use common::{NOW, dev_vault};
 use kasten_core::history::Actor;
-use kasten_core::{Error, Kasten, Kind, NewNote, create_note, frontmatter, nest_note};
+use kasten_core::{Error, Kasten, Kind, NewNote, create_note, frontmatter, move_note, nest_note};
 
 fn page(title: &str, project: Option<&str>, parent: Option<String>) -> NewNote {
     NewNote {
@@ -112,18 +112,11 @@ fn refuses_what_cannot_hold_or_be_held() {
         (inner.meta.path.as_str(), "journal/2026/2026-09-23.md"),
         (
             inner.meta.path.as_str(),
-            "projects/photo-organiser/_project.md",
-        ),
-        (
-            inner.meta.path.as_str(),
             "projects/photo-organiser/cards/duplicate-score-sketch.md",
         ),
-        // Journal days and projects stay where they are.
+        // Journal days stay where they are (a project goes inside a page by
+        // its header alone: into_project.rs).
         ("journal/2026/2026-09-23.md", outer.meta.path.as_str()),
-        (
-            "projects/photo-organiser/_project.md",
-            outer.meta.path.as_str(),
-        ),
     ] {
         assert!(
             matches!(
@@ -133,6 +126,31 @@ fn refuses_what_cannot_hold_or_be_held() {
             "{path} into {into}"
         );
     }
+}
+
+#[test]
+fn a_page_is_not_filed_in_a_project_that_is_inside_it() {
+    let t = dev_vault();
+    let outer = create_note(&t.vault, &page("Outer", None, None), NOW).unwrap();
+    let inner = create_note(
+        &t.vault,
+        &page("Inner", None, Some(outer.meta.path.clone())),
+        NOW,
+    )
+    .unwrap();
+    let project = "projects/photo-organiser/_project.md";
+    nest_note(&t.vault, project, Some(&inner.meta.path), NOW).unwrap();
+    for path in [&outer.meta.path, &inner.meta.path] {
+        assert!(matches!(
+            move_note(&t.vault, path, Some("photo-organiser")),
+            Err(Error::Invalid(_))
+        ));
+        assert!(t.vault.read(path).is_ok(), "{path} stays where it is");
+    }
+    // Out of that page again, and it goes there as any other does.
+    nest_note(&t.vault, project, None, NOW).unwrap();
+    let moved = move_note(&t.vault, &outer.meta.path, Some("photo-organiser")).unwrap();
+    assert_eq!(moved.meta.path, "projects/photo-organiser/pages/outer.md");
 }
 
 #[test]

@@ -64,8 +64,9 @@
     pointer-events: none;
     transition: box-shadow var(--motion-fast) var(--ease-standard);
   }
-  .sh-decks:not([data-by-keys]) .sh-card:hover .sh-thumb::after {
+  .sh-decks:not([data-by-keys]) .sh-card:not([data-picked]):hover .sh-thumb::after {
     box-shadow: var(--shadow-ring-strong);
+    transition: box-shadow 0s var(--motion-rest);
   }
   .sh-card[data-picked] .sh-thumb::after {
     box-shadow: inset 0 0 0 2px var(--color-accent);
@@ -288,7 +289,8 @@
     min-height: 0;
     flex: 1;
     overflow-y: auto;
-    padding: var(--space-1) var(--space-4) var(--space-5);
+    scrollbar-gutter: stable;
+    padding: var(--space-1) max(0px, calc(var(--space-4) - var(--bar))) var(--space-5) var(--space-4);
   }
   .nd-designs {
     display: grid;
@@ -319,8 +321,9 @@
     align-content: start;
     gap: 1px;
   }
-  .nd-design:hover .nd-slides {
+  .nd-design:not([aria-checked="true"]):hover .nd-slides {
     box-shadow: 0 0 0 1px var(--color-line-strong);
+    transition: box-shadow 0s var(--motion-rest);
   }
   .nd-design[aria-checked="true"] .nd-slides {
     box-shadow: 0 0 0 2px var(--color-accent);

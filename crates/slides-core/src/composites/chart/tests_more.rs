@@ -232,6 +232,32 @@ fn a_doughnut_is_a_piece_of_a_ring_a_slice_with_the_categories_at_its_side() {
 }
 
 #[test]
+fn beside_a_small_ring_the_type_is_smaller_and_the_short_names_stay_whole() {
+    let theme = crate::themes::light();
+    let said = |w: i32, h: i32, names: [&str; 4]| {
+        let ring = chart(json!({
+            "kind": "pie", "w": w, "h": h, "categories": names,
+            "series": [{ "name": "Share", "values": [40, 25, 20, 15] }]
+        }));
+        texts(&expand_element(&theme, "blank", &Element::Chart(ring)).unwrap_or_default())
+    };
+    let seasons = ["Spring", "Summer", "Autumn", "Winter"];
+    for (w, h) in [(290, 163), (360, 300), (456, 256)] {
+        let words = said(w, h, seasons);
+        assert!(
+            seasons.iter().all(|name| words.iter().any(|w| w == name)),
+            "{w} by {h}: {words:?}"
+        );
+    }
+    let quarters = ["Q1", "Q2", "Q3", "Q4"];
+    let words = said(200, 180, quarters);
+    assert!(
+        quarters.iter().all(|name| words.iter().any(|w| w == name)),
+        "{words:?}"
+    );
+}
+
+#[test]
 fn a_scatter_chart_puts_each_point_at_its_x_and_its_height() {
     let parts = parts_of(chart(json!({
         "kind": "line", "categories": ["a", "b", "c"],

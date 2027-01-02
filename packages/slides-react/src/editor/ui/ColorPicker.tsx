@@ -110,7 +110,7 @@ export function ColorPicker({ theme, value, onPick, noneLabel = "None" }: ColorP
               className={`ks-swatch${current !== null && hexOf(theme, swatch.pick) === current ? " is-on" : ""}`}
               style={{ background: swatch.colour }}
               aria-label={swatch.name}
-              data-tip={swatch.name}
+              title={swatch.name}
               data-r={first + r}
               data-c={c}
               tabIndex={stop.row === first + r && stop.col === c ? 0 : -1}
@@ -165,7 +165,7 @@ export function ColorPicker({ theme, value, onPick, noneLabel = "None" }: ColorP
         <button type="submit" className="ks-btn ks-text-btn" disabled={typed === null}>
           Use
         </button>
-        <button type="button" className={`ks-btn ks-icon-btn${picking ? " is-on" : ""}`} aria-label="Pick on a colour square" aria-pressed={picking} data-tip="Pick on a colour square" onClick={() => setPicking(!picking)}>
+        <button type="button" className={`ks-btn ks-icon-btn${picking ? " is-on" : ""}`} aria-label="Pick on a colour square" aria-pressed={picking} title="Pick on a colour square" onClick={() => setPicking(!picking)}>
           <Icon name="palette" />
         </button>
         {dropper ? (
@@ -173,7 +173,7 @@ export function ColorPicker({ theme, value, onPick, noneLabel = "None" }: ColorP
             type="button"
             className="ks-btn ks-icon-btn"
             aria-label="Pick from the screen"
-            data-tip="Pick from the screen"
+            title="Pick from the screen"
             onClick={() =>
               void new dropper()
                 .open()
@@ -188,7 +188,7 @@ export function ColorPicker({ theme, value, onPick, noneLabel = "None" }: ColorP
             <Icon name="pipette" />
           </button>
         ) : (
-          <button type="button" className={`ks-btn ks-icon-btn${sampling ? " is-on" : ""}`} aria-label="Pick from the slide" aria-pressed={sampling} data-tip="Pick from the slide" onClick={() => setSampling(!sampling)}>
+          <button type="button" className={`ks-btn ks-icon-btn${sampling ? " is-on" : ""}`} aria-label="Pick from the slide" aria-pressed={sampling} title="Pick from the slide" onClick={() => setSampling(!sampling)}>
             <Icon name="pipette" />
           </button>
         )}

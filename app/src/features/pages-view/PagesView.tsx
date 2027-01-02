@@ -15,12 +15,14 @@ import type { PagesViewApi } from "../pages/editor/links";
 import { PickPages } from "../tags/AddExistingPages";
 import { FilteredEmpty } from "../tags/bar/FilteredEmpty";
 import { withoutFilters } from "../tags/bar/fields";
+import type { DropSpot } from "../tags/drop-place";
 import { FormulaProblems } from "../tags/formula/use-formula-rows";
 import { findInView, groupDef } from "../tags/model";
 import { TagDropZone } from "../tags/TagDropZone";
 import { ViewBar } from "../tags/ViewBar";
 import { ViewBody } from "../tags/ViewBody";
 import { openBeside } from "../tags/views/beside";
+import { KeptContext, useKept } from "../tags/views/entries";
 import { useNewPage } from "../tags/views/new-page";
 import { byModified, matchTitles } from "../workspace/overlays/match";
 import { useWorkspace } from "../workspace/store";
@@ -49,6 +51,11 @@ function Shown({ pages, page, fresh }: { pages: Pages; page: () => string; fresh
   // Folds and scrolling are remembered under it.
   const tag = `pages in ${page()} ${name}`;
 
+  const kept = useKept(view.name, view, true);
+  const takeIn = (paths: readonly string[], spot?: DropSpot) => {
+    kept.keep(paths);
+    addPages(paths, spot);
+  };
   const make = useNewPage({ tag, schema, view, add: source.add });
   const making = useRef(false);
   const newPage = async () => {
@@ -56,7 +63,9 @@ function Shown({ pages, page, fresh }: { pages: Pages; page: () => string; fresh
     making.current = true;
     const made = await make("");
     making.current = false;
-    if (made) openBeside(made.path);
+    if (!made) return;
+    kept.keep([made.path]);
+    openBeside(made.path);
   };
   const offer = useCallback(
     (notes: readonly NoteMeta[], query: string) => {
@@ -88,7 +97,7 @@ function Shown({ pages, page, fresh }: { pages: Pages; page: () => string; fresh
         onAddExisting={() => setPicking(true)}
         onSaveProperties={source.saveProperties}
       />
-      <TagDropZone tag={tag} label="Add to this view" place={{ view, schema, ordered: !view.sort?.length }} onDrop={addPages}>
+      <TagDropZone tag={tag} label="Add to this view" place={{ view, schema, ordered: !view.sort?.length }} onDrop={takeIn}>
         {empty ? (
           <EmptyState title="No pages here yet" action={{ label: "Add pages…", run: () => setPicking(true) }} />
         ) : startless ? (
@@ -97,12 +106,14 @@ function Shown({ pages, page, fresh }: { pages: Pages; page: () => string; fresh
           <FilteredEmpty line={view.type === "table" || view.type === "kanban"} onClear={clear} />
         ) : (
           <FormulaProblems value={problems}>
-            <ViewBody tag={tag} schema={schema} view={view} notes={listed} pool={shown.notes} onChange={onChange} label={name || "Pages in this view"} {...source} />
+            <KeptContext.Provider value={kept}>
+              <ViewBody tag={tag} schema={schema} view={view} notes={listed} pool={shown.notes} onChange={onChange} label={name || "Pages in this view"} inPage {...source} />
+            </KeptContext.Provider>
           </FormulaProblems>
         )}
       </TagDropZone>
       <Absent shown={shown} />
-      {picking && <PickPages label="Add pages to this view" find="Find pages to add" none="Every page is in this view already" offer={offer} onAdd={(paths) => addPages(paths)} onClose={() => setPicking(false)} />}
+      {picking && <PickPages label="Add pages to this view" find="Find pages to add" none="Every page is in this view already" offer={offer} onAdd={(paths) => takeIn(paths)} onClose={() => setPicking(false)} />}
     </div>
   );
 }

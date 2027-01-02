@@ -378,6 +378,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 4px 8px 24px 0;
   scrollbar-width: thin;
   scrollbar-color: var(--ks-pv-line) transparent;

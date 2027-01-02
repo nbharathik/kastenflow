@@ -1,13 +1,16 @@
-// The provider and model used last, which new chats start with. A
-// preference of this window, kept in the browser's storage like the panel's
-// tab; stored values are checked, since anything may be there.
+// The provider and model used last, and the way changes were last chosen to
+// reach the notes, which new chats start with. Preferences of this window, kept
+// in the browser's storage like the panel's tab; stored values are checked,
+// since anything may be there.
 
 import { isAgentProvider } from "./agents/names";
 import type { Learned } from "./capabilities";
 import { isSet, readSettings } from "./settings";
 import type { ChatProvider, GenerationSettings } from "./types";
+import type { WriteChoice } from "./writes";
 
 const KEY = "kasten.chat.model";
+const WRITES_KEY = "kasten.chat.writes";
 const SETTINGS_KEY = "kasten.chat.settings";
 const EFFORT_KEY = "kasten.chat.effort";
 /** How many models' settings (and findings) are kept. */
@@ -36,6 +39,26 @@ export function keepModel(choice: ModelChoice): void {
     localStorage.setItem(KEY, JSON.stringify(choice));
   } catch {
     // New chats start with the first provider instead.
+  }
+}
+
+/** How the changes of a new chat reach the notes: as it was last picked in a message box, else Ask first. */
+export function lastWrites(): WriteChoice {
+  try {
+    const saved = localStorage.getItem(WRITES_KEY);
+    return saved === "auto" || saved === "direct" ? saved : "ask";
+  } catch {
+    return "ask";
+  }
+}
+
+/** Remembers a pick for new chats. Look only is for the one chat it was picked in: a new one that could change nothing would surprise. */
+export function keepWrites(choice: WriteChoice): void {
+  if (choice === "look") return;
+  try {
+    localStorage.setItem(WRITES_KEY, choice);
+  } catch {
+    // New chats ask first.
   }
 }
 

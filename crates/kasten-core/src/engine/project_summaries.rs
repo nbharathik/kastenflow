@@ -166,7 +166,7 @@ fn known(value: &str, allowed: &[&str]) -> String {
         .to_owned()
 }
 
-fn is_archived(props: &Value) -> bool {
+pub(super) fn is_archived(props: &Value) -> bool {
     match props.get("archived") {
         Some(Value::Bool(b)) => *b,
         Some(Value::String(s)) => s.trim().eq_ignore_ascii_case("true"),

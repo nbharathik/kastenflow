@@ -114,7 +114,7 @@ interface TodoRowProps {
   row: TaskRow;
   today: string;
   showPage: boolean;
-  /** Names the project the page is in, where it is in one; the page is in the tooltip, and a press opens it. */
+  /** "project" names the project the page is in, or the page where it is in none, in quiet words. */
   where?: "page" | "project";
   /** Its name among the rows that glide to their places. */
   flip?: string | undefined;
@@ -130,10 +130,13 @@ function projectName(path: string): string | null {
   return project ? titleOf(project) : folder;
 }
 
+/** A to-do. Its words open the page it is written in, at its line. */
 export function TodoRow({ row, today, showPage, where = "page", flip, timed = false }: TodoRowProps) {
   const name = rowName(row);
-  const page = isDay(row.title) ? shortDay(row.title) : row.title;
-  const project = where === "project" ? projectName(row.path) : null;
+  const inJournal = isDay(row.title);
+  const page = inJournal ? shortDay(row.title) : row.title;
+  // A journal page is named for its day, which would read as the day the to-do is due.
+  const place = where === "project" && showPage ? (projectName(row.path) ?? (inJournal ? null : page)) : null;
   const open = (event: Parameters<typeof howFromView>[0]) => openTodo(row, howFromView(event));
   return (
     <li data-flip={flip} data-rove-row="" className={`kasten-todo${row.done ? " is-done" : ""}${showPage && where === "page" ? " is-placed" : ""}`}>
@@ -151,21 +154,16 @@ export function TodoRow({ row, today, showPage, where = "page", flip, timed = fa
       />
       {timed && row.at && <span className="kasten-todo-time">{row.at}</span>}
       <span className="kasten-todo-body">
-        <span className="kasten-todo-text" title={showPage ? `${name} · ${page}` : name}>
+        <button type="button" className="kasten-todo-text" title={name} data-opens={where === "project" ? row.path : undefined} onClick={open}>
           {name}
-        </span>
-        {showPage && (
-          <button type="button" className="kasten-todo-page" data-opens={row.path} title={`Open ${page}`} aria-label={project ? `${project}: open ${page}` : `Open ${page}`} onClick={open}>
-            {where === "page" ? (
-              <>
-                <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {page}
-              </>
-            ) : (
-              (project ?? page)
-            )}
+        </button>
+        {showPage && where === "page" && (
+          <button type="button" className="kasten-todo-page" data-opens={row.path} title={`Open ${page}`} aria-label={`Open ${page}`} onClick={open}>
+            <IconOrEmoji icon={inJournal ? lineIcon("journal") : row.icon || lineIcon("page")} /> {page}
           </button>
         )}
-        {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" />}
+        {place && <span className="kasten-todo-place">{place}</span>}
+        {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" brief />}
       </span>
     </li>
   );

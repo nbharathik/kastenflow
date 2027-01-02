@@ -157,7 +157,7 @@ const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
       aria-rowindex={(keys?.drawn.at.get(info.path) ?? 0) + 1}
       draggable
       onDragStart={(e) => dragNotes(e, [info.path])}
-      className="ui-tile group relative rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
+      className="ui-tile ui-lifts relative rounded-xl bg-canvas"
     >
       <div role="gridcell" className="h-[136px] rounded-t-xl border-b border-line bg-panel/70 p-3 [background-image:radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:14px_14px]">
         {/* The name of the tile starts with the board's own, not with "Empty board". */}

@@ -1,4 +1,4 @@
-/* The Play button of an animation that does not start by itself: the whole picture is the button, and its sign comes with the pointer. */
+/* The Play button of an animation that does not start by itself: the whole picture is the button, and its sign comes as the pointer rests on it. */
 .ks-animation-play {
   position: absolute;
   inset: 0;
@@ -23,10 +23,15 @@
   transition: opacity 140ms ease-out;
 }
 
-.ks-animation-play:hover > span,
+.ks-animation-play:hover > span {
+  opacity: 1;
+  transition-delay: var(--ks-rest, 200ms);
+}
+
 .ks-animation-play:focus-visible > span,
 .ks-presenter .ks-animation-play > span {
   opacity: 1;
+  transition-delay: 0s;
 }
 
 .ks-animation-play:focus-visible {

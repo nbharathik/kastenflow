@@ -4,8 +4,10 @@
 //! (engine/structure.rs); this module is what they and the readers share, with
 //! nothing in it that touches a file.
 
+mod inside;
 mod order;
 mod parent;
 
+pub use inside::{inside, within};
 pub use order::{CHILDREN_ORDER, arranged, order_text, ordered_ids};
 pub use parent::check_nesting;

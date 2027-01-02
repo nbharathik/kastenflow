@@ -157,7 +157,7 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | `created`, `updated` | When the note was made and last changed. |
 | `tags` | Tag names; a tag with a schema in `tags/` gives the note properties. |
 | `props` | Property values, kept in the note itself so it stays whole on its own. |
-| `parent` | The id of the page this one is a sub-page of. Sub-pages move with their parent; a sub-page moved on its own to another folder leaves its parent, and the key goes. |
+| `parent` | The id of the page this one is a sub-page of. Sub-pages move with their parent; a sub-page moved on its own to another folder leaves its parent, and the key goes. On a project's `_project.md` it is the page or project this one is shown in; the project's folder stays where it is. |
 | `icon`, `cover` | The page's icon (an emoji, or `icon:name` from KastenFlow's line icons) and cover. |
 | `font`, `width`, `text` | The page's own style, when it differs from the app's: `font: sans`, `serif` or `mono`; `width: normal`, `wide` or `full`; `text: small` or `normal`. Another value is kept and ignored. |
 | `opens` | How the page and every page inside it that says nothing itself open when clicked, and the links on it: `here` (the full page), `peek-side`, `peek-center`, `right`, `tab` or `stack`. On a project's `_project.md` it is for all of the project's pages. Without it, the page or project above or the app's settings decide. Another value is kept and ignored. |
@@ -168,6 +168,7 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | `locked` | `true` keeps agents from editing the note. Only a person sets or clears it. |
 | `hidden_from_ai` | `true` hides the page and its sub-pages from every AI; on a project's `_project.md`, everything in the project. `false` shows one page inside something hidden. The nearest choice wins: the page's own, then the pages it is inside, then the folders, from the innermost out. A value that is not plainly a no hides. Only a person sets or clears it. |
 | `props.home`, `props.page_template` | On a project's `_project.md`: the sections its home shows, in order, and the template its new pages start from. |
+| `props.home: true` | On a page (`type: page`): it is the app's Home, and opens wherever the app goes Home. When several pages say so, it is the one made first. A copy of the page and a template made from it are written without the line. |
 
 Any other key, and any Markdown KastenFlow does not draw itself, is kept byte for byte on every save.
 
@@ -182,12 +183,14 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `[[Title#^k3x9ab]]`, `![[Title#^k3x9ab]]` | A link to the block of that name, and that block shown in place |
 | `![[boards/plan.canvas]]`, `![[tags/paper.yaml#Pipeline]]` | A whiteboard, or a tag's database view, inside the page |
 | `![[Login flow.drawio]]` | A diagram's picture, centred, alone on its line. Inside a sentence, `[[Login flow.drawio]]` is a link that opens the diagram. A file name alone finds the diagram when no other has that name; a path (`library/Login-flow.drawio`) always does |
+| `![[photo.png]]`, `![[photo.png\|300]]` | A picture, as Obsidian writes it, alone on its line. A name alone is a picture in `assets/`, or one beside the page; with a folder in front it starts at the top of the vault. A number says how wide it is shown, in pixels, and other words describe the picture |
 | `[[2026-10-02]]` | A link to that day's journal page; the calendar shows the note on that day, at the time written right after the link (`[[2026-10-02]] 14:30`, 24 hours) |
 | `- [ ] Call the bank @2026-10-02 14:30` | A to-do, due that day, and at that time if one follows (`[[2026-10-02]] 14:30` works too; `📅 2026-10-02` gives a day only). Only a day on the calendar counts: `2026-02-30` is plain text |
 | `- [ ] Water the plants every monday @2026-12-28` | A to-do that repeats. See [To-dos that repeat](#to-dos-that-repeat) below |
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed, and the name of a saved view is rewritten when the view is renamed in the app; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
+| `![[#view:Today]]` | A part of Home, live, on a line of its own, by the name it has in the app: `Today`, `To-dos`, `Recent`, `Projects` and the others. In a page of a project, a view of the project with that name comes first |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
 | `<!-- view gallery -->`, a list of `[[links]]`, `<!-- /view -->` | Pages you picked, shown as a view. See [Views of pages](#views-of-pages) below |
 | `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |
@@ -345,6 +348,7 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 | `density` | table | `compact` or `comfortable`. |
 | `freeze_title` | table | `false` stops the title column staying in place. |
 | `order` | all | A list of note ids: the rows in that order, used only while the view has no `sort`. Ids no row has are ignored; rows left out follow at the end. |
+| `limit`, `page_limit` | all but calendar and chart | How many entries are shown before **Show more**: a whole number, or `all`. `limit` is for the view on its own (`all` when absent), `page_limit` for the view put in a page (`15` when absent). It counts in each group or column, and in a timeline the rows of each lane. |
 | `start`, `end`, `scale` | timeline | `start` is a date property (or formula); `end` is a date property or absent; `scale` is `week`, `month` or `quarter`. |
 | `chart`, `interval` | chart | How it is drawn: `column` (when absent), `bar`, `line`, `area`, `pie`, `ring` or `number`. A date in `group_by` is gathered by `day`, `week`, `month` (when absent), `quarter` or `year`. |
 | `measure`, `value` | chart | `count` (when absent), or `sum`, `average`, `min` or `max` of `value`, a number property or a formula. |
@@ -432,6 +436,8 @@ props:
   paused_until: 2026-11-20  # with Paused: the day it comes back by itself
   paused_for: under review  # with Paused: why, in a few words
 ```
+
+**A page with pages inside it is a project.** When a person puts a page inside one of the `library/`, or starts a whiteboard, a deck or a view in a page that holds pages already, that page becomes a project in one commit: `library/trip.md` goes to `projects/<name>/_project.md`, a folder named after its title, and the pages inside it go to the folder's `pages/` and `cards/`. Every link, comment, highlight and whiteboard follows. The page keeps its `id` and its text. Its header says `type: project`, has a `title` where only the file's name said it, and `home: false` in `props:`, so that it looks as it did. Nothing moves because a vault is opened or a page is looked at, and a vault where pages hold pages by `parent` alone stays as valid as it was. These stay pages, with their sub-pages as they are: the app's Home, a smart page, a talk, an archived page, and one that the backup or the choice of what AI may see would treat in another way as a project. What agents write makes no project of a page.
 
 KastenFlow writes `status`, `health`, `next_action`, `last_review`, `review_after`, `paused_until` and `paused_for` in one change that checks them first: the status and health are from their lists, the days are real days, the next action is a task note (the note is given an id if it has none, in the same change) and a tag on the page may not define `status` or `health` with other options. A status written by hand that is not one of the three reads as "Other" and is left as it is. A project's tasks are its notes tagged `task`, counted by their `status` (Done or not) and their `due` day; its to-dos are the `- [ ]` lines in its notes.
 
@@ -760,7 +766,8 @@ An entry is dropped when its file is gone or smaller than the limit. Keys it doe
 }
 ```
 
-- `kind` is `page`, `project` or `deck`. `slug` is the folder on the site; it stays when the title changes, so links that were passed on keep working. The first page has the slug `""`.
+- `kind` is `page`, `project` or `deck`. A project whose page went out alone is a `page`, and so is a page that became a project since. `subpages` says for a `page` whether what is inside it went along.
+- `slug` is the folder on the site; it stays when the title changes, so links that were passed on keep working. The first page has the slug `""`.
 - `mark` of a page is a hash of its title, icon, cover and text as they went out. KastenFlow compares it with the note to say what changed since. `mark` of the site is the same word as in the repository, so nothing is ever sent to another one.
 - `skip` are pages you left out by hand; `skipIds` finds them again after a move. `listed` lets search engines list the pages.
 - Changing or deleting this file changes nothing on the web. So Undo does not take a publish back, and restoring the vault to an earlier time leaves the file as it is: use **What is published**. When two computers published, their lists are joined.

@@ -130,7 +130,7 @@ describe("the Insert menu", () => {
     expect(session.state.tool).toBe("arrow:elbow");
   });
 
-  it("opens the images drawer and the table dialog", async () => {
+  it("opens the images drawer and the window a table is made in", async () => {
     const { ui } = await setup();
     click(bar("Insert"));
     fireEvent.click(row(/^Media/));
@@ -140,7 +140,7 @@ describe("the Insert menu", () => {
     click(bar("Insert"));
     fireEvent.click(row(/^Data/));
     fireEvent.click(row(/^Table/));
-    expect(ui.state.dialog).toBe("table");
+    expect(ui.state).toMatchObject({ dialog: "make", make: { kind: "table" } });
   });
 });
 

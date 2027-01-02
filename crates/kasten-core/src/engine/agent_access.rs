@@ -111,14 +111,14 @@ impl Kasten {
     ) -> Result<()> {
         if mode.is_some_and(|mode| mode != AgentMode::Review) {
             return Err(Error::Invalid(
-                "An agent can only be held to “Review everything” by itself; set the other modes for the vault or a project"
+                "An agent can only be held to “Ask first” by itself; set the other modes for the vault or a project"
                     .to_owned(),
             ));
         }
         let words = if mode.is_some() {
             "asks before every change"
         } else {
-            "follows the vault's mode"
+            "does what all agents may"
         };
         self.set_client(actor, client, words, now, |entry| entry.mode = mode)
     }

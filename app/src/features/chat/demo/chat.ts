@@ -1,7 +1,7 @@
 // The chat in the promo demo. It is the preview's stand-in (preview/fake-chat)
 // with one difference: asked to plan next week, it streams a fixed answer and
 // PROPOSES a page of three to-dos, held as staged changes until the person
-// applies them (or written at once with "Apply directly"). Applying goes
+// applies them (or written at once on Auto). Applying goes
 // through the vault's agent ops, in the thread's session, so "Undo this chat's
 // changes" and History undo it in one step. Any other message gets a short
 // canned answer; messages about a slide or a diagram stay with the stand-in.
@@ -111,7 +111,7 @@ export function demoChat(vault: () => VaultClient | null, options: DemoChatOptio
       say({ kind: "tool", tool: { id, name: "create_note", input: { type: "page", title: plan.title } } });
       await pause(pace * 30);
       if (run.stop) return ended();
-      // As the chat's switch reads it: Review everything always holds changes back, Autonomous never does.
+      // As the chat's own choice reads it: on Ask first for all agents changes always wait, on Auto they never do.
       const mode = await vault()?.agentPolicy().then((view) => view.active, () => null);
       const direct = mode === "autonomous" ? true : mode === "review" ? false : request.writes === "direct";
       if (direct) {

@@ -3,8 +3,9 @@
 
 import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
+import { GapCursor } from "@milkdown/kit/prose/gapcursor";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
-import { Selection, type Transaction } from "@milkdown/kit/prose/state";
+import { NodeSelection, Selection, type Transaction } from "@milkdown/kit/prose/state";
 
 import { Arrivals } from "../markdown/arrivals";
 import { blocksOf } from "../../changes/blocks";
@@ -42,6 +43,28 @@ export interface OpenNote {
   leave(key: string | undefined, body: string): void;
 }
 
+/** Does `put`, which shows another page, without holding a line of the page before in its place. Where the engine itself does not hold what
+ * is seen (Safari's, on Macs and Linux), the editor's library does. The empty line of a new editor becomes the first paragraph of the page,
+ * and where that stands further down, after a heading or a list, the page was scrolled down to it. The library asks for this style first. */
+function unheld({ style }: HTMLElement, put: () => void): void {
+  const own = style as { overflowAnchor?: string };
+  if (own.overflowAnchor !== undefined) return put();
+  own.overflowAnchor = "none";
+  try {
+    put();
+  } finally {
+    delete own.overflowAnchor;
+  }
+}
+
+/** `tr` with no block picked by it: only a person picks one, and only then it shows that it is picked, and its tools. A page that ends with
+ * a picture, a line or a view has its caret in the words before that, and one without any words under its last block. */
+function picksNothing(tr: Transaction): Transaction {
+  const { doc, selection } = tr;
+  if (!(selection instanceof NodeSelection)) return tr;
+  return tr.setSelection(Selection.findFrom(selection.$from, -1, true) ?? Selection.findFrom(selection.$to, 1, true) ?? new GapCursor(doc.resolve(doc.content.size)));
+}
+
 /** Replaces the editor's document with `body`. Loading is not undoable. An editor of the window's pool (`pooled`) keeps what it read for the
  * next time, and gives a page left with this very text (`key`) its undo back. */
 export function openNote(crepe: Crepe, body: string, pooled?: { key: string | undefined }): OpenNote {
@@ -73,10 +96,10 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
   };
   const fill = (content: Fragment) => {
     const { state } = view;
-    const tr = state.tr.replaceWith(0, state.doc.content.size, content);
+    const tr = picksNothing(state.tr.replaceWith(0, state.doc.content.size, content));
     loadFolds(view);
     // Opening a page: the sections folded last time are folded again.
-    view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true));
+    unheld(view.dom, () => view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true)));
     restoreFolds(view, () => ctx.get(foldKeyCtx.key));
   };
   const load = (text: string, loaded: Loaded<Node>) => {
@@ -102,15 +125,17 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
     },
     show(now, give = (tr) => view.dispatch(tr)) {
       const loaded = read(now);
-      const tr = takeIn(view.state, codec, loaded.nodes, view.hasFocus() ? view.state.selection.head : null);
+      const { head } = view.state.selection;
+      // What was picked stays picked.
+      const as = view.state.selection instanceof NodeSelection ? (tr: Transaction) => tr : picksNothing;
+      const tr = takeIn(view.state, codec, loaded.nodes, view.hasFocus() ? head : null);
       if (!tr) {
-        const { head } = view.state.selection;
         load(now, loaded);
         const { doc, tr: back } = view.state;
-        view.dispatch(back.setSelection(Selection.near(doc.resolve(Math.min(head, doc.content.size)))).setMeta("addToHistory", false));
+        view.dispatch(as(back.setSelection(Selection.near(doc.resolve(Math.min(head, doc.content.size))))).setMeta("addToHistory", false));
         return;
       }
-      give(tr.setMeta("addToHistory", false).setMeta(TAKE_META, true));
+      give(as(tr).setMeta("addToHistory", false).setMeta(TAKE_META, true));
       const shown = shownBlocks(codec, view.state.doc);
       from(now, shown, new Arrivals(codec, rebaseSnapshot(codec, loaded.snapshot, shown)));
     },

@@ -5,7 +5,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 6px;
+  scrollbar-gutter: stable;
+  padding: 6px max(0px, calc(6px - var(--bar))) 6px 6px;
 }
 
 .kasten-palette-empty {

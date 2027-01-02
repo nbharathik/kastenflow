@@ -2,6 +2,8 @@
 // its time; here hundreds are made while a person scrolls. So only the fonts whose letters are on the slide go in, which is most of the
 // work of drawing it, and between the steps the window can answer.
 
+import { drawnTogether } from "@kasten-slides/react/render-host";
+
 import { setCapped } from "../../../lib/lru";
 
 /** How long the browser has to draw before it is given up on. */
@@ -74,10 +76,12 @@ export async function smallRaster(html: string, css: string, width: number, heig
   const root = document.createElement("div");
   root.setAttribute("style", `width:${width}px;height:${height}px;margin:0;overflow:hidden`);
   root.innerHTML = html;
+  drawnTogether(root);
   const styles = styleFor(css, root.textContent ?? "");
   const inner = new XMLSerializer().serializeToString(root);
   await pause();
-  const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}"><foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml"><style>`;
+  // At its own size, and made smaller by the canvas: see `svgDocument` in the package.
+  const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml"><style>`;
   const foot = `</style>${inner}</div></foreignObject></svg>`;
   // As text in the address, not as a file: a browser does not give back a drawing made from a file with markup in it.
   const image = await drawn(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(head)}${styles.map(write).join("")}${encodeURIComponent(foot)}`);

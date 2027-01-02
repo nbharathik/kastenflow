@@ -308,6 +308,20 @@ fn what_a_person_saved_a_moment_ago_is_kept_by_the_agents_next_change() {
 // What drawing a slide says where it cannot is in deck_render.rs.
 
 #[test]
+fn a_model_that_fills_in_every_argument_checks_the_whole_deck() {
+    let (_v, k, s) = open();
+    let (path, _ids) = deck_of_eight(&k, &s);
+    let whole = call(&k, &s, "lint_deck", json!({"deck": path})).unwrap();
+    let asked = json!({"deck": path, "slide": "", "severity": ""});
+    assert_eq!(call(&k, &s, "lint_deck", asked.clone()).unwrap(), whole);
+    let through = json!({"tool": "lint_deck", "arguments": asked});
+    assert_eq!(call(&k, &s, "use_tool", through).unwrap(), whole);
+    // A new slide with nothing said of where or how is one at the end.
+    let asked = json!({"deck": path, "layout": "", "after": "", "content": {"title": "Nine"}});
+    call(&k, &s, "add_slide", asked).unwrap();
+}
+
+#[test]
 fn errors_read_like_the_note_tools() {
     let (_v, k, s) = open();
     let (path, _ids) = deck_of_eight(&k, &s);

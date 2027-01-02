@@ -53,7 +53,7 @@ export function NextPanel({ next, then, position, onNext, ...drawn }: NextPanelP
     <section key="next" className="ks-pv-next" aria-label="Next">
       <div className="ks-pv-next-in">
         {next.slide ? (
-          <button type="button" className="ks-pv-next-slide" onClick={onNext} aria-label="Go to the next slide" title="Go to the next slide">
+          <button type="button" className="ks-pv-next-slide" onClick={onNext} aria-label="Go to the next slide">
             <Fit deck={drawn.deck}>
               <Small {...drawn} of={next.slide} />
             </Fit>

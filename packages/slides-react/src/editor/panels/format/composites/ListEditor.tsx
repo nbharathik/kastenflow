@@ -21,6 +21,9 @@ interface ListEditorProps<T> {
   compact?: boolean;
   /** Said when there are no rows. */
   empty?: string;
+  /** The fewest rows it keeps, and the most it takes. */
+  least?: number;
+  most?: number;
 }
 
 /** A row of the list. */
@@ -38,7 +41,7 @@ function moveButton(row: HTMLElement | null, way: "up" | "down"): HTMLElement | 
  * with a row that moves, to the new row when one is added, and to the row that
  * takes the place of one that goes.
  */
-export function ListEditor<T>({ label, items, rowName, row, onAdd, addLabel, onRemove, onMove, compact, empty }: ListEditorProps<T>) {
+export function ListEditor<T>({ label, items, rowName, row, onAdd, addLabel, onRemove, onMove, compact, empty, least = 0, most = Infinity }: ListEditorProps<T>) {
   const list = useRef<HTMLUListElement>(null);
   // The DOM is drawn again after the deck changes; the focus moves once it has been.
   const later = (move: () => void) => requestAnimationFrame(move);
@@ -58,7 +61,7 @@ export function ListEditor<T>({ label, items, rowName, row, onAdd, addLabel, onR
           <IconButton icon="arrow-down" label={`Move ${rowName(index).toLowerCase()} down`} data-move="down" disabled={index === items.length - 1} onClick={() => move(index, index + 1)} />
         </>
       ) : null}
-      <IconButton icon="trash" label={`Remove ${rowName(index).toLowerCase()}`} data-remove="" onClick={() => remove(index)} />
+      <IconButton icon="trash" label={`Remove ${rowName(index).toLowerCase()}`} data-remove="" disabled={items.length <= least} onClick={() => remove(index)} />
     </span>
   );
   return (
@@ -88,6 +91,7 @@ export function ListEditor<T>({ label, items, rowName, row, onAdd, addLabel, onR
       <div>
         <TextButton
           data-add=""
+          disabled={items.length >= most}
           onClick={() => {
             onAdd();
             later(() => inRow(list.current, items.length)?.querySelector<HTMLElement>("input, textarea, select")?.focus());

@@ -53,6 +53,7 @@
     &:hover {
       border-color: var(--color-line-hover);
       box-shadow: var(--shadow-hover);
+      transition: border-color 0s var(--motion-rest), box-shadow 0s var(--motion-rest);
     }
   }
 }

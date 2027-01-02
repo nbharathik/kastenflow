@@ -1,0 +1,148 @@
+/* A page's headings at its right edge (HeadingRail.tsx): in what scrolls, where
+   it sticks and takes no room, so that no text moves for it. */
+.kasten-headings {
+  --headings-top: 16px;
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  height: 0;
+  padding-right: 12px;
+  font-family: var(--notion-font);
+
+  /* The list lies over the text: above what a block shows of itself there. */
+  &[data-over] {
+    z-index: var(--z-sticky);
+  }
+}
+
+/* A project's page has its row of tabs at the top. */
+.kasten-project-tabs ~ .kasten-headings {
+  --headings-top: 56px;
+}
+
+/* The find bar has this corner while it is open. */
+.kasten-find-dock ~ .kasten-headings {
+  visibility: hidden;
+}
+
+/* One short line for each heading. They keep the page's background, to be seen on a cover too. */
+.kasten-headings-lines {
+  display: flex;
+  box-sizing: border-box;
+  width: 28px;
+  height: max-content;
+  min-height: 28px;
+  max-height: 240px;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  margin: calc(var(--headings-top) - 6px) -8px 0 0;
+  padding: 6px 8px 6px 4px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--notion-bg);
+
+  & > span {
+    display: flex;
+    min-height: 3px;
+    flex: 0 1 11px;
+    align-items: center;
+
+    /* Drawn as a border: High Contrast keeps those. */
+    &::before {
+      width: 16px;
+      border-top: 2px solid var(--notion-text-3);
+      border-radius: 1px;
+      content: "";
+    }
+
+    &[data-depth="1"]::before {
+      width: 11px;
+    }
+
+    &[data-depth="2"]::before {
+      width: 7px;
+    }
+
+    &[data-here]::before {
+      border-color: var(--notion-text);
+    }
+  }
+}
+
+.kasten-headings-list {
+  position: relative;
+  box-sizing: border-box;
+  height: max-content;
+  margin-top: var(--headings-top);
+  padding: 8px;
+  border: 1px solid var(--notion-line);
+  border-radius: var(--radius-2xl);
+  background: var(--notion-bg);
+  font-size: var(--text-13);
+  animation: kasten-fade var(--motion-base) var(--ease-standard);
+
+  & ol {
+    /* Room for the round button and the edge of the window below it. */
+    max-height: min(560px, calc(100vh - 220px));
+    /* The room of a scroll bar lies in the list's own edge. */
+    margin: 0 calc(-1 * min(8px, var(--bar, 0px))) 0 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-gutter: stable;
+  }
+
+  & li button {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 28px;
+    padding: 4px 8px 4px calc(8px + var(--depth) * 12px);
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    color: var(--notion-text-2);
+    line-height: 20px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:hover {
+      background: var(--notion-hover);
+    }
+
+    /* The heading being read. */
+    &[aria-current] {
+      color: var(--color-accent);
+    }
+  }
+
+  /* The first row leaves the corner to the button that closes the list. */
+  & li:first-child button {
+    padding-right: 30px;
+  }
+
+  & .kasten-headings-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    color: var(--notion-text-3);
+  }
+}
+
+.kasten-headings[data-over] .kasten-headings-list {
+  border-color: transparent;
+  box-shadow: var(--shadow-pop);
+}
+
+/* A narrow pane has no margin for the lines. */
+@container pane (max-width: 480px) {
+  .kasten-headings {
+    display: none;
+  }
+}

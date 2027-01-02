@@ -64,6 +64,7 @@
   max-height: min(60vh, 520px);
   padding: 2px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .ks-dg-layout {
   display: flex;
@@ -76,6 +77,7 @@
 }
 .ks-dg-layout:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-dg-layout.is-on {
   border-color: var(--ks-accent);
@@ -84,8 +86,7 @@
 }
 .ks-dg-layout:focus-visible,
 .ks-dg-theme:focus-visible,
-.ks-dg-slide:focus-visible,
-.ks-dg-cell:focus-visible {
+.ks-dg-slide:focus-visible {
   outline: 2px solid var(--ks-accent);
   outline-offset: 1px;
 }
@@ -124,6 +125,7 @@
   gap: 16px;
   max-height: min(56vh, 480px);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding-right: 4px;
 }
 .ks-dg-keys-group ul {
@@ -163,39 +165,13 @@
   color: var(--ks-ink);
 }
 
-/* Insert table. */
-.ks-dg-grid {
-  display: grid;
-  grid-template-columns: repeat(8, 22px);
-  gap: 3px;
-  justify-content: center;
-}
-.ks-dg-cell {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid var(--ks-line-strong);
-  border-radius: 3px;
-  background: var(--ks-canvas);
-  cursor: pointer;
-}
-.ks-dg-cell.is-in {
-  border-color: var(--ks-accent);
-  background: var(--ks-soft);
-}
-.ks-dg-size {
-  margin: 4px 0 0;
-  color: var(--ks-muted);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Link. */
 .ks-dg-slides {
   margin: 0;
   padding: 0;
   max-height: 200px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--ks-line-strong);
   border-radius: var(--ks-radius-md);
   list-style: none;
@@ -211,6 +187,7 @@
 }
 .ks-dg-slide:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-dg-slide.is-on {
   background: var(--ks-soft);
@@ -253,6 +230,7 @@
 }
 .ks-dg-theme:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-dg-theme.is-on {
   border-color: var(--ks-accent);
@@ -328,6 +306,7 @@
 }
 .ks-dg-pair:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-dg-pair.is-on {
   border-color: var(--ks-accent);
@@ -385,6 +364,7 @@
 }
 .ks-dg-ratio-card:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-dg-ratio-card.is-on {
   border-color: var(--ks-accent);

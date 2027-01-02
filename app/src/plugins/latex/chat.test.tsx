@@ -1,6 +1,7 @@
 // LaTeX and the chat: the editor's selection becomes a chip, a LaTeX file is a
-// chip of its own, and "Fix with AI" starts a chat about the open file with
-// the passage selected, whose changes the person looks at before they land.
+// chip of its own, and "Fix with AI" opens a chat about the open file with the
+// passage selected. It waits there for the person's words, and they look at the
+// changes before they land.
 
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -11,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../lib/store";
 import { BUILT_IN_ACTIONS } from "../../features/chat/preview/actions";
+import { useReadyActions } from "../../features/chat/ready-action";
 import { currentSelection } from "../../features/chat/selection/sources";
 import { useChat } from "../../features/chat/store";
 import { resetChat, scriptedChat, type Scripted } from "../../features/chat/test-kit";
@@ -42,7 +44,7 @@ beforeEach(() => {
   localStorage.clear();
   chat = scriptedChat();
   resetChat(chat);
-  useShell.setState({ chatOpen: false });
+  useShell.setState({ miniOpen: false });
   useDiagnostics.setState({ byDoc: {} });
 });
 afterEach(() => {
@@ -93,34 +95,42 @@ describe("the editor's selection", () => {
   });
 });
 
-describe("Fix with AI", () => {
-  const instruction = BUILT_IN_ACTIONS.find((a) => a.slug === "fix-latex-errors")!.instruction;
+/** What the action `slug` tells the AI. */
+const saysOf = (slug: string) => BUILT_IN_ACTIONS.find((a) => a.slug === slug)!.instruction;
 
-  it("starts a chat about the file, with the passage selected, and asks what the action says", async () => {
+/** What stands ready in the chat that opened last, and what goes with it; nothing is asked before the person sends it. */
+function standing() {
+  expect(chat.requests).toEqual([]);
+  const id = useChat.getState().active ?? "";
+  return { words: useReadyActions.getState()[id]?.words ?? "", chips: (useChat.getState().threads[id]?.context ?? []).map(({ kind, label, ref }) => ({ kind, label, ref })) };
+}
+
+describe("Fix with AI", () => {
+  const instruction = saysOf("fix-latex-errors");
+
+  it("opens a chat about the file, with the passage selected, and what the action says waits for the person", async () => {
     const snapshot = latexSelection(mount(BOLD), PATH);
     expect(await fixWithAi(PATH, snapshot)).toBe(true);
-    expect(chat.requests).toHaveLength(1);
-    const sent = chat.requests[0]!;
-    expect(sent.text).toBe(instruction);
-    expect(sent.context[0]).toEqual({ kind: "latex", label: "main.tex", ref: [PATH] });
-    expect(sent.context[1]).toMatchObject({ kind: "selection", selection: { source: { kind: "latex", path: PATH }, text: "bold", range: BOLD, heading: "Intro", pinned: true } });
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(standing().words).toBe(instruction);
+    expect(standing().chips[0]).toEqual({ kind: "latex", label: "main.tex", ref: [PATH] });
+    expect(useChat.getState().threads[useChat.getState().active!]!.context[1]).toMatchObject({ kind: "selection", selection: { source: { kind: "latex", path: PATH }, text: "bold", range: BOLD, heading: "Intro", pinned: true } });
+    expect(useShell.getState().miniOpen).toBe(true);
     // About that file and nothing else: it does not follow the page in front.
     const thread = useChat.getState().threads[useChat.getState().active!]!;
     expect(thread.follow).toBe(false);
   });
 
-  it("sends just the file when nothing, or a stray character or two, is selected", async () => {
+  it("takes just the file when nothing, or a stray character or two, is selected", async () => {
     await fixWithAi(PATH, null);
+    expect(standing().chips).toEqual([{ kind: "latex", label: "main.tex", ref: [PATH] }]);
     await fixWithAi(PATH, latexSelection(mount({ from: BOLD.from, to: BOLD.from + 2 }), PATH));
-    expect(chat.requests.map((r) => r.context)).toEqual([[{ kind: "latex", label: "main.tex", ref: [PATH] }], [{ kind: "latex", label: "main.tex", ref: [PATH] }]]);
+    expect(standing().chips).toEqual([{ kind: "latex", label: "main.tex", ref: [PATH] }]);
   });
 
-  it("leaves the action's words in the message box when there is no provider to ask", async () => {
+  it("stands ready too while there is no AI to ask yet", async () => {
     resetChat(scriptedChat([]));
     expect(await fixWithAi(PATH, null)).toBe(true);
-    const { drafts } = await import("../../features/chat/message-drafts");
-    expect(drafts.get(useChat.getState().active!)).toBe(instruction);
+    expect(standing().words).toBe(instruction);
   });
 
   it("is offered in LaTeX views only, and is the file the app ships", () => {
@@ -200,38 +210,34 @@ describe("the open document's part in the chat", () => {
     const hook = renderHook(() => useLatexChat(editorOf(open), PATH, FOLDER));
     useDiagnostics.getState().set(FOLDER, [d({ severity: "warning", message: "Reference `eq:main' on page 3 undefined" })]);
     act(() => hook.result.current.fix());
-    await vi.waitFor(() => expect(chat.requests).toHaveLength(1));
-    expect(chat.requests[0]!.text).toBe(BUILT_IN_ACTIONS.find((a) => a.slug === "check-latex-refs")!.instruction);
+    await vi.waitFor(() => expect(standing().words).toBe(saysOf("check-latex-refs")));
     useDiagnostics.getState().set(FOLDER, [d({ severity: "info", message: "Overfull \\hbox (12pt too wide) in paragraph" })]);
     act(() => hook.result.current.fix());
-    await vi.waitFor(() => expect(chat.requests).toHaveLength(2));
-    expect(chat.requests[1]!.text).toBe(BUILT_IN_ACTIONS.find((a) => a.slug === "fix-overfull-boxes")!.instruction);
+    await vi.waitFor(() => expect(standing().words).toBe(saysOf("fix-overfull-boxes")));
   });
 
-  it("asks about one problem: the file it is in is the context and the problem is quoted", async () => {
+  it("is about one problem: the file it is in is the context and the problem is quoted; explaining it changes nothing, so that is asked at once", async () => {
     const open = mount(BOLD);
     const hook = renderHook(() => useLatexChat(editorOf(open), PATH, FOLDER));
     const problem = d({ file: "sections/intro.tex", line: 12, message: "Undefined control sequence.", context: "l.12 \\sectoin\n   {Intro}" });
     act(() => hook.result.current.fixOne(problem));
-    await vi.waitFor(() => expect(chat.requests).toHaveLength(1));
-    const sent = chat.requests[0]!;
-    expect(sent.text.startsWith(BUILT_IN_ACTIONS.find((a) => a.slug === "fix-latex-error")!.instruction)).toBe(true);
-    expect(sent.text).toContain("> Error in sections/intro.tex line 12: Undefined control sequence.");
-    expect(sent.text).toContain("> l.12 \\sectoin");
-    expect(sent.context).toEqual([{ kind: "latex", label: "intro.tex", ref: [`${FOLDER}/sections/intro.tex`] }]);
+    await vi.waitFor(() => expect(standing().words.startsWith(saysOf("fix-latex-error"))).toBe(true));
+    const { words, chips } = standing();
+    expect(words).toContain("> Error in sections/intro.tex line 12: Undefined control sequence.");
+    expect(words).toContain("> l.12 \\sectoin");
+    expect(chips).toEqual([{ kind: "latex", label: "intro.tex", ref: [`${FOLDER}/sections/intro.tex`] }]);
     act(() => hook.result.current.explain(d({ file: null, line: 2 })));
-    await vi.waitFor(() => expect(chat.requests).toHaveLength(2));
-    expect(chat.requests[1]!.text.startsWith(BUILT_IN_ACTIONS.find((a) => a.slug === "explain-latex-error")!.instruction)).toBe(true);
-    expect(chat.requests[1]!.context[0]).toMatchObject({ label: "main.tex" });
+    await vi.waitFor(() => expect(chat.requests).toHaveLength(1));
+    expect(chat.requests[0]!.text.startsWith(saysOf("explain-latex-error"))).toBe(true);
+    expect(chat.requests[0]!.context[0]).toMatchObject({ label: "main.tex" });
   });
 
-  it("starts the chat about the open file when the build had errors", async () => {
+  it("opens the chat about the open file when the build had errors", async () => {
     const open = mount(BOLD);
     const hook = renderHook(() => useLatexChat(editorOf(open), PATH, FOLDER));
     useDiagnostics.getState().set(FOLDER, [d({})]);
     act(() => hook.result.current.fix());
-    await vi.waitFor(() => expect(chat.requests).toHaveLength(1));
-    expect(chat.requests[0]!.context.map((c) => c.kind)).toEqual(["latex", "selection"]);
+    await vi.waitFor(() => expect(standing().chips.map((c) => c.kind)).toEqual(["latex", "selection"]));
   });
 });
 

@@ -1,13 +1,11 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { journalOf, journalPlace } from "../features/journal/day-path";
 import { TabContext } from "../features/workspace/pane-context";
 import { PlaceContext, placeIn } from "../features/workspace/place-state";
 import type { Tab } from "../features/workspace/tabs";
 import { focusIsFree } from "../lib/focus";
 import { scrollBack, type Scrolled } from "../lib/scroll-back";
 import { useFocusOnOpen } from "./page-focus";
-import { useViewEnter } from "./view-enter";
 import { ViewOutlet } from "./ViewOutlet";
 
 /** Where each tab's places were scrolled to, so Back returns there and a
@@ -83,18 +81,14 @@ function useFocusMemory(scroller: { current: HTMLElement | null }) {
 
 interface PaneBodyProps {
   tab: Tab;
-  /** The pane was already showing something when this tab mounted: it fades in. */
-  fadeOnMount: boolean;
   /** It was just opened, and takes the keys: a tab, or a pane. */
   opened?: boolean;
 }
 
 /** One tab's scroller and view. A tab kept ready is this, hidden, with its state. */
-export function PaneBody({ tab, fadeOnMount, opened = fadeOnMount }: PaneBodyProps) {
+export function PaneBody({ tab, opened = false }: PaneBodyProps) {
   const place = placeIn(tab.id, tab.place);
   const scroller = useScrollMemory(place);
-  // The days of a journal are one place as you move between them.
-  useViewEnter(scroller, tab.place.view === "journal" ? placeIn(tab.id, journalPlace(journalOf(tab.place.path))) : place, fadeOnMount);
   usePauseWhenHidden(scroller);
   const remember = useFocusMemory(scroller);
   useFocusOnOpen(scroller, place, tab.place.view === "page" || tab.place.view === "journal", opened);

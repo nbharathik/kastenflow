@@ -27,7 +27,7 @@ const LOOK = {
   minHeight: "100%",
 } as CSSProperties;
 
-type Shown = { status: "loading" } | { status: "missing" } | { status: "ready"; title: string; markdown: string };
+type Shown = { status: "loading" } | { status: "missing" } | { status: "ready"; path: string; title: string; markdown: string };
 
 export function PagePanel({ path: first, section: heading }: PagePanelProps) {
   const [trail, setTrail] = useState<{ path: string; section: string | null }[]>([{ path: first, section: heading }]);
@@ -50,7 +50,7 @@ export function PagePanel({ path: first, section: heading }: PagePanelProps) {
       return;
     }
     client.read(here.path).then(
-      (note) => live && setShown({ status: "ready", title: titleOf(note.meta), markdown: splitFrontmatter(note.text).body }),
+      (note) => live && setShown({ status: "ready", path: note.meta.path, title: titleOf(note.meta), markdown: splitFrontmatter(note.text).body }),
       () => live && setShown({ status: "missing" }),
     );
     return () => {
@@ -90,7 +90,7 @@ export function PagePanel({ path: first, section: heading }: PagePanelProps) {
         {shown.status === "missing" ? <ErrorLine className="p-5" message="This page could not be found. It may have been moved or deleted." onRetry={() => setRound((n) => n + 1)} /> : null}
         {shown.status === "ready" ? (
           <div style={LOOK}>
-            <PageView markdown={shown.markdown} imageUrl={(src) => fileUrl(src) ?? undefined} onLink={onLink} />
+            <PageView markdown={shown.markdown} imageUrl={(src) => fileUrl(src) ?? undefined} from={shown.path} onLink={onLink} />
           </div>
         ) : null}
       </div>

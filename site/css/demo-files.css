@@ -1,13 +1,4 @@
-/* Demos share a card; this one is a page beside the file it is. */
-
-.demo {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-}
+/* The page demo: a page beside the file it is. */
 
 .demo-files {
   display: grid;
@@ -95,7 +86,7 @@
 
 .df-page {
   min-height: 0;
-  padding: 30px clamp(20px, 3vw, 40px) 36px;
+  padding: 18px clamp(20px, 3vw, 40px) 18px;
   overflow-y: auto;
   border-right: 1px solid var(--line);
 }
@@ -342,7 +333,7 @@
 .df-code {
   flex: 1;
   margin: 0;
-  padding: 16px 18px 24px 8px;
+  padding: 14px 18px 14px 8px;
   overflow: auto;
   color: var(--ink-2);
   font: 13.5px/1.75 var(--mono);

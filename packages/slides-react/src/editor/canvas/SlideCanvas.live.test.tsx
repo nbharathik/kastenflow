@@ -199,31 +199,13 @@ describe("coming to rest", () => {
     expect(slides().length).toBeGreaterThan(0);
   });
 
-  it("lets the slide that was shown fade away over the one that takes its place, and takes the copy away after", async () => {
+  it("shows another slide at once, with nothing of the one before over it", async () => {
     const { session, view } = await open();
     const other = session.deck.slides[0]!.id;
     withMotion();
-    let done = () => {};
-    Object.defineProperty(Element.prototype, "animate", {
-      configurable: true,
-      writable: true,
-      value(this: Element, keyframes: Keyframe[]) {
-        calls.push({ node: this, keyframes });
-        return { cancel() {}, finished: new Promise<void>((resolve) => (done = resolve)) };
-      },
-    });
     act(() => session.goTo(other));
-    const copies = view.container.querySelectorAll("[data-leaving]");
-    expect(copies).toHaveLength(1);
-    expect(copies[0]!.getAttribute("aria-hidden")).toBe("true");
-    // It has the slide that was shown, not the one that is.
-    expect(copies[0]!.querySelector('[data-el]')).not.toBeNull();
-    const fade = calls.find(({ node }) => node === copies[0]);
-    expect(fade!.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
-    done();
-    await Promise.resolve();
-    await Promise.resolve();
     expect(view.container.querySelector("[data-leaving]")).toBeNull();
+    expect(calls).toHaveLength(0);
   });
 
   it("is still when the host's motion is off", async () => {
@@ -237,7 +219,7 @@ describe("coming to rest", () => {
   });
 });
 
-describe("a zoom that glides", () => {
+describe("a zoom is there at once", () => {
   const made: { keyframes: Keyframe[]; options: KeyframeAnimationOptions; finished: boolean; cancelled: boolean }[] = [];
   let rects: ReturnType<typeof vi.spyOn> | undefined;
 
@@ -276,33 +258,13 @@ describe("a zoom that glides", () => {
     made.length = 0;
   });
 
-  it("is played on the page from its old size, over the host's slow step, for a zoom from the menu or the keys", async () => {
+  it("moves nothing, whether it comes from the menu, the keys, a wheel or a pinch, or from a window of another size", async () => {
     const { ui } = await open();
     act(() => ui.setZoom(2));
-    const pageGlides = made.filter((glide) => (glide.keyframes[0]?.transform as string | undefined)?.includes("scale("));
-    expect(pageGlides).toHaveLength(1);
-    expect(pageGlides[0]!.keyframes[0]!.transform).toContain("scale(0.5)");
-    expect(pageGlides[0]!.keyframes[1]!.transform).toBe("translate(0px, 0px) scale(1)");
-    expect(pageGlides[0]!.options.duration).toBe(200);
-  });
-
-  it("is not played for a wheel or a pinch, which are their own motion, or when the window changes what Fit comes to", async () => {
-    const { ui } = await open();
     act(() => ui.zoomBy(1.3, { x: 100, y: 100 }));
-    expect(made).toHaveLength(0);
     act(() => ui.setZoom("fit"));
-    made.length = 0;
     act(() => ui.setFitZoom(0.8));
     expect(made).toHaveLength(0);
-  });
-
-  it("ends when the pointer is pressed, so that the press is on the slide where it is going", async () => {
-    const { ui, page } = await open();
-    act(() => ui.setZoom(2));
-    const glide = made.find((one) => (one.keyframes[0]?.transform as string | undefined)?.includes("scale("))!;
-    expect(glide.finished).toBe(false);
-    fireEvent.pointerDown(page(), { button: 0, clientX: 500, clientY: 400 });
-    expect(glide.finished).toBe(true);
   });
 });
 

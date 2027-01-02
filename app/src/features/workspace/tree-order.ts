@@ -9,14 +9,14 @@ import type { NoteMeta } from "../../lib/vault/types";
  * same array when nothing moves, so rows can skip redrawing. */
 export function arranged(stored: readonly string[] | undefined, alphabetical: NoteMeta[]): NoteMeta[] {
   if (!stored || stored.length === 0 || alphabetical.length < 2) return alphabetical;
-  const rest = alphabetical.slice();
-  const out: NoteMeta[] = [];
-  for (const id of stored) {
-    const at = rest.findIndex((n) => n.id === id);
-    if (at >= 0) out.push(rest.splice(at, 1)[0]!);
-  }
-  out.push(...rest);
-  return out.every((n, i) => n === alphabetical[i]) ? alphabetical : out;
+  const byId = new Map<string, NoteMeta>();
+  for (const n of alphabetical) if (n.id && !byId.has(n.id)) byId.set(n.id, n);
+  // A set keeps what was put in first where it is.
+  const out = new Set<NoteMeta>();
+  for (const id of stored) if (byId.has(id)) out.add(byId.get(id)!);
+  for (const n of alphabetical) out.add(n);
+  const list = [...out];
+  return list.every((n, i) => n === alphabetical[i]) ? alphabetical : list;
 }
 
 /** The ids to store when `moved` goes before (or with `after`, behind) `target`

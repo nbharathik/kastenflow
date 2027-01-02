@@ -7,6 +7,7 @@ import "./gallery/gallery.css";
 
 import { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
+import { atOnce } from "../../../lib/at-once";
 import { Icon } from "../../../ui/Icon";
 import { RowGroup } from "../../../ui/RowGroup";
 import { RowList } from "../../../ui/RowList";
@@ -35,7 +36,7 @@ function useWidth(): [(el: HTMLElement | null) => void, number] {
     if (!box) return;
     const measure = () => setWidth(box.clientWidth);
     measure();
-    const watch = new ResizeObserver(measure);
+    const watch = new ResizeObserver(atOnce(measure));
     watch.observe(box);
     return () => watch.disconnect();
   }, [box]);
@@ -67,8 +68,8 @@ function Cards(props: ViewProps) {
     ...typing.waiting
       .filter((line) => line.head === head)
       .map((line) => (
-        <div key={line.key} role="row" className="kasten-card is-waiting">
-          <span role="gridcell" className="kasten-card-new">
+        <div key={line.key} role="row" className="kasten-page-card is-waiting">
+          <span role="gridcell" className="kasten-page-card-new">
             <WaitingWords line={line} typing={typing} />
           </span>
         </div>
@@ -76,8 +77,8 @@ function Cards(props: ViewProps) {
     ...(group !== undefined && typing.at !== head
       ? []
       : [
-          <div key="new" role="row" data-new="" data-flip={`new ${head}`} className="kasten-card is-new">
-            <span role="gridcell" className="kasten-card-new">
+          <div key="new" role="row" data-new="" data-flip={`new ${head}`} className="kasten-page-card is-new">
+            <span role="gridcell" className="kasten-page-card-new">
               {typing.at === head ? (
                 <NewField head={head} group={group} typing={typing} keys={keys} />
               ) : (
@@ -102,7 +103,7 @@ function Cards(props: ViewProps) {
       ) : (
         <RowList label={list.label} keys={keys} still={typing.at !== null} {...list.handlers}>
           {groups?.map((group) => (
-            <RowGroup key={group.head} id={group.head} name={group.label} mark={<GroupMark group={group} spec={list.spec!} schema={schema} />} onNew={list.canMakeIn ? list.newIn : undefined} newLabel="New page">
+            <RowGroup key={group.head} id={group.head} name={group.label} count={group.total} mark={<GroupMark group={group} spec={list.spec!} schema={schema} />} onNew={list.canMakeIn ? list.newIn : undefined} newLabel="New page">
               {cards(group.paths, list.canMakeIn ? after(group.head, group.label) : [])}
             </RowGroup>
           ))}

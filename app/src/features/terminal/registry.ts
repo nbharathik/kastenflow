@@ -1,8 +1,8 @@
 // The terminals themselves: the emulator, its element and the program behind
 // it, one for each id. They live here and not in React: a hidden tab, a tab
-// moved to another pane or one that is no longer kept ready only takes the
-// element out of the page, and output goes on being written into it. A
-// terminal ends when its tab is closed (watch.ts).
+// moved to another pane, one that is no longer kept ready or one that closed
+// only takes the element out of the page, and output goes on being written
+// into it. What becomes of a terminal without a tab is in watch.ts.
 
 import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
@@ -20,9 +20,10 @@ import { markedLinks, writtenLinks } from "./links";
 import { stepFont, useTerminalPrefs } from "./prefs";
 import { isLive, kindName, terminalState, useTerminals } from "./store";
 import { onThemeChange, terminalFont, terminalTheme } from "./theme";
+import { atPrompt, saidTitle } from "./title";
 import type { TerminalKind } from "./types";
-import { watchLayout } from "./watch";
-import { windowsPty } from "./windows";
+import { hasTab, watchLayout } from "./watch";
+import { onWindows, windowsPty } from "./windows";
 
 /** Lines kept above the screen. */
 const SCROLLBACK = 10_000;
@@ -37,8 +38,6 @@ export interface Shown {
   /** Several lines for a shell that would run each: asks first. */
   askPaste(text: string): void;
   menu(at: { x: number; y: number }): void;
-  /** Another tab took it. */
-  gone(): void;
 }
 
 interface Live {
@@ -130,7 +129,16 @@ const labelOf = (id: string): string => `${kindName(terminalState(id)?.kind ?? n
 
 function wire(live: Live, term: Terminal): void {
   // What is typed, and the emulator's own answers to a program's questions.
-  term.onData((data) => live.typed.add(data));
+  term.onData((data) => {
+    live.typed.add(data);
+    if (/[\r\n]/.test(data) && !terminalState(live.id)?.used) patch(live.id, { used: true });
+  });
+  term.onTitleChange((raw) => {
+    const state = terminalState(live.id);
+    const title = state ? saidTitle(raw, kindName(state.kind)) : null;
+    // A spinner changes the title many times a second, and what it says stays.
+    if (state && state.title !== title) patch(live.id, { title });
+  });
   term.onResize(({ cols, rows }) => {
     live.size = { cols, rows };
     if (live.resizing) clearTimeout(live.resizing);
@@ -208,12 +216,12 @@ function doKey(id: string, act: KeyAct): void {
 /** Starts `kind` in the terminal `id`, or starts it again there. Resolves once it runs or could not. */
 export async function start(id: string, kind: TerminalKind, safe = false): Promise<boolean> {
   if (isLive(terminalState(id))) return true;
-  watchLayout(dispose);
+  watchLayout({ end: dispose, waits: waitsForLine });
   watchLook();
   const live = lives.get(id) ?? makeLive(id);
   const run = ++live.run;
   const mine = () => lives.get(id) === live && live.run === run;
-  set({ id, kind, safe: safe && kind !== "shell", phase: "starting", backend: null, session: null, code: null, problem: null });
+  set({ id, kind, safe: safe && kind !== "shell", phase: "starting", backend: null, session: null, code: null, problem: null, since: Date.now(), title: null, used: false });
   try {
     const term = await emulatorFor(live);
     if (!mine()) return false;
@@ -260,7 +268,20 @@ export async function start(id: string, kind: TerminalKind, safe = false): Promi
   }
 }
 
-/** Ends a terminal for good: its tab is closed. */
+/** A shell on Windows that waits for the next line: that system does not say what runs in one, and the line the cursor is on does. */
+function waitsForLine(id: string): boolean {
+  const buffer = onWindows() ? termOf(id)?.buffer.active : undefined;
+  return buffer?.type === "normal" && atPrompt(buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? "");
+}
+
+/** Ends what runs in a terminal. One with a tab stays there to be read, or started again; one without goes. */
+export function endRun(id: string): void {
+  const backend = backendId(id);
+  if (!backend || !hasTab(id)) return dispose(id);
+  quietly(terminalBackend().close(backend));
+}
+
+/** Ends a terminal for good, with what it printed. */
 export function dispose(id: string): void {
   const live = lives.get(id);
   const backend = backendId(id);
@@ -280,10 +301,8 @@ export function dispose(id: string): void {
 export function attach(id: string, box: HTMLElement, shown: Shown): () => void {
   const live = lives.get(id);
   if (!live) return () => {};
-  const had = live.shown;
   live.shown = shown;
   box.append(live.host);
-  if (had && had !== shown) had.gone();
   fitNow(id);
   settleFocus(live);
   return () => {

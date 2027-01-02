@@ -140,11 +140,24 @@ describe("Home's To-dos", () => {
     expect(card.textContent).not.toContain("Nothing to do.");
   });
 
-  it("keeps a long to-do to one line: the full words are on it for the pointer", () => {
+  it("gives the words their room first: the day in few words beside them, the project under them, and all of them on a long one", () => {
     const long = "Draft the evaluation section of the duplicate score for photos report ".repeat(3).trim();
-    useTaskRows.setState({ rows: [todo(long)] });
+    useTaskRows.setState({ rows: [todo(long, { due: dayFrom(-1), at: "14:30" })] });
     render(<Todos />);
-    expect(screen.getByText(long).title).toBe(`${long} · Plans`);
+    const words = screen.getByRole("button", { name: long });
+    expect(words.title).toBe(long);
+    const row = words.closest(".kasten-todo")!;
+    expect(row.querySelector(".kasten-todo-place")!.textContent).toBe("Plans");
+    expect(row.querySelector(".kasten-todo-due")!.textContent).toBe("Yesterday 14:30");
+  });
+
+  it("opens the page at a to-do by a press on its words", () => {
+    const openPath = vi.fn();
+    useWorkspace.setState({ openPath });
+    useTaskRows.setState({ rows: [todo("Order gravel")] });
+    render(<Todos />);
+    fireEvent.click(screen.getByRole("button", { name: "Order gravel" }));
+    expect(openPath.mock.calls[0]![0]).toBe("library/plans.md");
   });
 });
 

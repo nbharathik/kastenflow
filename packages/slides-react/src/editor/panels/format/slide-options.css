@@ -11,8 +11,9 @@
   gap: 2px;
   max-height: 236px;
   margin: 0 -6px;
-  padding: 0 6px;
+  padding: 0 max(0px, calc(6px - var(--bar, 0px))) 0 6px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .ks-sp-layout {
   display: flex;
@@ -24,6 +25,7 @@
 }
 .ks-sp-layout:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-sp-layout.is-on {
   background: var(--ks-soft);
@@ -63,6 +65,7 @@
 }
 .ks-sp-theme:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-sp-theme.is-on {
   border-color: var(--ks-accent);

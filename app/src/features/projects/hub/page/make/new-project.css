@@ -4,6 +4,7 @@
   width: min(720px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .kasten-make-title {
   margin-bottom: 12px;
@@ -57,6 +58,7 @@
 
   &:hover {
     background: var(--color-hover);
+    transition: background-color 0s var(--motion-rest);
   }
   &[aria-pressed="true"] .kasten-make-picture {
     border-color: var(--color-ink);

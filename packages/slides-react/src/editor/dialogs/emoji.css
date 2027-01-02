@@ -10,6 +10,7 @@
 .ks-em-scroll {
   max-height: 300px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .ks-em-title {
   margin: 8px 2px 4px;

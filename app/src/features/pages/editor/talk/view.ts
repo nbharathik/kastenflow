@@ -1,6 +1,6 @@
 // The talk's part that lives beside the text: who listens to the caret and to
-// edits, the block under the pointer, what is in view on a very long page,
-// and on which side of the text the marks stand.
+// edits, what is in view on a very long page, and on which side of the text
+// the marks stand.
 
 import type { EditorState } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
@@ -13,8 +13,6 @@ import { flipPicked } from "./flip";
 import { MANY, talkKey, type TalkMeta } from "./key";
 import { lookChange, placeOf, spotOf } from "./places";
 
-/** How far into the margins the pointer is still beside a block, as for the block's handle. */
-const MARGIN = 72;
 /** The room a mark takes beside the text, and the room it and the block's handle need together. */
 const MARK = 24;
 const BOTH = 68;
@@ -37,7 +35,6 @@ export class TalkView {
   private readonly spots = new Set<(spot: TalkSpot) => void>();
   private readonly edits = new Set<() => void>();
   private last: TalkSpot | null = null;
-  private pointer: { x: number; y: number } | null = null;
   private frame = 0;
   private on = false;
   /** A mouse button is down, or was a moment ago: the browser is placing the caret, and drawing anew would undo that. */
@@ -119,11 +116,10 @@ export class TalkView {
     this.edits.clear();
   }
 
-  /** Listens to the pointer and to scrolling only while the page is a talk. */
+  /** Listens to presses and to scrolling only while the page is a talk. */
   private turn(on: boolean): void {
     this.on = on;
     if (on) {
-      document.addEventListener("mousemove", this.onMove, { passive: true });
       document.addEventListener("mousedown", this.onPress, true);
       document.addEventListener("mouseup", this.onPress, true);
       document.addEventListener("scroll", this.onScroll, { passive: true, capture: true });
@@ -132,7 +128,6 @@ export class TalkView {
       this.side();
       return;
     }
-    document.removeEventListener("mousemove", this.onMove);
     document.removeEventListener("mousedown", this.onPress, true);
     document.removeEventListener("mouseup", this.onPress, true);
     clearTimeout(this.release);
@@ -152,13 +147,6 @@ export class TalkView {
     const side = dom.getBoundingClientRect().left - leftEdge(dom) >= BOTH ? "left" : "right";
     if (this.root.dataset.talk !== side) this.root.dataset.talk = side;
   }
-
-  private readonly onMove = (event: MouseEvent) => {
-    // Still while text is being selected or a block dragged.
-    if (event.buttons !== 0) return;
-    this.pointer = { x: event.clientX, y: event.clientY };
-    this.schedule();
-  };
 
   private readonly onPress = (event: MouseEvent) => {
     clearTimeout(this.release);
@@ -184,19 +172,7 @@ export class TalkView {
     const { view } = this;
     if (!this.on || this.held || view.isDestroyed || view.composing || !view.dom.isConnected) return;
     this.follow();
-    const now = talkKey.getState(view.state);
-    const hover = this.under();
-    if (now && hover !== now.hover) this.send({ hover });
   };
-
-  /** The block of the page under the pointer, by where it starts. */
-  private under(): number | null {
-    const { view, pointer } = this;
-    if (!pointer || !view.editable) return null;
-    const box = view.dom.getBoundingClientRect();
-    if (pointer.y < box.top || pointer.y > box.bottom || pointer.x < box.left - MARGIN || pointer.x > box.right + MARGIN) return null;
-    return this.blockAt((box.left + box.right) / 2, pointer.y);
-  }
 
   private blockAt(left: number, top: number): number | null {
     const hit = this.view.posAtCoords({ left, top });

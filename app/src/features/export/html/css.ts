@@ -74,8 +74,9 @@ details.callout[open]>summary::after{transform:rotate(90deg)}
 
 .set .table{margin:10px 0}
 .table table{border-collapse:collapse;min-width:100%;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
-.table :is(th,td){padding:7px 9px;border:1px solid var(--strong);text-align:left;vertical-align:top}
-.table th{background:var(--panel);color:var(--muted);font-weight:500}
+.table :is(th,td){padding:7px 9px;border:0 solid var(--line);border-bottom-width:1px;text-align:left;vertical-align:top}
+.table :is(th,td)+:is(th,td){border-left-width:1px}
+.table th{color:var(--muted);font-weight:500}
 .table .align-right{text-align:right}
 .table .align-center{text-align:center}
 

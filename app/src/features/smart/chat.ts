@@ -12,7 +12,7 @@ const pageChip = (path: string, title: string): Chip => ({ kind: "note", label: 
 
 /** A chat about the smart page at `path`, asked to improve how it is arranged without changing what it shows. */
 export function improveLayout(path: string, title: string): Promise<boolean> {
-  return runInChat("improve-smart-layout", [pageChip(path, title)]);
+  return runInChat("improve-smart-layout", [pageChip(path, title)], "", { ask: "What should look better? Or press Enter to start" });
 }
 
 /** A chat about the smart page at `path`, asked to fix the errors the page reported and the checks found. */

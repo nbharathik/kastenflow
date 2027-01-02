@@ -105,6 +105,7 @@
 
   &:hover {
     background: var(--notion-hover);
+    transition: background-color 0s var(--motion-rest);
   }
 }
 

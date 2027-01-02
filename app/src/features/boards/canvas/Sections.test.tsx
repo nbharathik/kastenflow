@@ -3,8 +3,9 @@
 // dot's, in the bar over it).
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { REST_MS } from "../../../lib/motion";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { derive } from "../../workspace/store-layout";
 import { useWorkspace } from "../../workspace/store";
@@ -86,7 +87,30 @@ describe("a section", () => {
     expect(within(bar).getByRole("button", { name: "Colour: Green" })).toBeTruthy();
     // Resize handles, four corners, and the lines between them draw nothing.
     expect(view.container.querySelectorAll(".kasten-resize-handle").length).toBe(4);
-    // Connection dots only appear under the pointer, not for a chosen frame.
+    // Connection dots come where the pointer rests, not for a chosen frame.
     expect(view.container.querySelectorAll(".kasten-side-handle")).toHaveLength(0);
+  });
+});
+
+describe("the dots to draw a line from", () => {
+  it("come on the thing the pointer rests on, not on what it passes, and go as it leaves", async () => {
+    const { view } = await open();
+    const sticky = view.container.querySelector<HTMLElement>('.react-flow__node[data-id="s1"]')!;
+    const dots = () => view.container.querySelectorAll(".kasten-side-handle").length;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.mouseEnter(sticky);
+      expect(dots()).toBe(0);
+      act(() => void vi.advanceTimersByTime(REST_MS));
+      expect(dots()).toBe(4);
+      fireEvent.mouseLeave(sticky);
+      expect(dots()).toBe(0);
+      fireEvent.mouseEnter(sticky);
+      fireEvent.mouseLeave(sticky);
+      act(() => void vi.advanceTimersByTime(REST_MS));
+      expect(dots()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

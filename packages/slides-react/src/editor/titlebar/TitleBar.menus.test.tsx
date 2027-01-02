@@ -60,7 +60,7 @@ describe("the search button of the bar", () => {
     click(button("Command palette"));
     expect(ui.state.dialog).toBe("insert");
     expect(chromeOf(ui).takePalette()).toBe("all");
-    expect(button("Command palette").getAttribute("data-tip")).toMatch(/Ctrl\+Shift\+P|⇧⌘P/);
+    expect(button("Command palette").getAttribute("title")).toMatch(/Ctrl\+Shift\+P|⇧⌘P/);
   });
 
   it("is also opened by the command for Alt+/, on the commands, from anywhere", async () => {

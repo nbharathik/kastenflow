@@ -7,6 +7,8 @@ import type { MenuEntry } from "../../../shell/Menu";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { groupDef } from "../model";
 import type { SubItems } from "../sub-items";
+import { hasLimit } from "../views/entries";
+import { limitItems, limitLabel } from "../views/EntriesFoot";
 import { cardPreview, cardSize, withCard, type CardPreview, type CardSize } from "../views/shown";
 import { boardPreview, colorDef, hidesEmpty, selectsOf, withBoardPreview, withColorBy, withGroupBy, withHideEmpty } from "../views/kanban/settings";
 import { showsCalcs, withCalcRow } from "../views/table/calc";
@@ -15,7 +17,6 @@ import { groupChoices, withGroup } from "../views/table/group";
 import { collapseAll, expandAll } from "../views/table/open-rows";
 import { listSpec } from "../views/list/groups";
 import { dateDefs, keysOf, laneDef } from "../views/timeline/items";
-import { SCALES, SCALE_LABELS, scaleOf } from "../views/timeline/layout";
 import type { Field } from "../filter/conditions";
 
 type Change = (next: TagView) => void;
@@ -106,7 +107,6 @@ function timelineItems(view: TagView, schema: TagSchema | null, onChange: Change
     { label: "Starts at", icon: icon("calendar"), submenu: choices(dates, keys.start, (start) => set({ start })) },
     { label: "Ends at", icon: icon("calendar-check"), submenu: choices([["", "No end (markers)"], ...dates.filter(([key]) => key !== keys.start)], keys.end ?? "", (end) => set({ end })) },
     { label: "Lanes by", icon: icon("group"), submenu: choices([["", "No lanes"], ...lanes], laneDef(view, schema)?.key ?? "", (group_by) => set({ group_by })) },
-    { label: "Scale", icon: icon("zoom-in"), submenu: choices(SCALES.map((s) => [s, SCALE_LABELS[s]] as const), scaleOf(view.scale), (scale) => onChange({ ...withTimeline(view, schema, {}), scale })) },
   ];
 }
 
@@ -174,6 +174,8 @@ interface Source {
   fields: readonly Field[];
   total: number;
   sub?: { menu: SubItems["menu"]; present: boolean };
+  /** It stands in a page, which has a number of entries of its own. */
+  inPage?: boolean;
   onChange: Change;
   onAddExisting?(): void;
   onForms?(): void;
@@ -182,7 +184,7 @@ interface Source {
   own?: readonly MenuEntry[];
 }
 
-export function moreItems({ view, schema, fields, total, sub, onChange, onAddExisting, onForms, onRenameTag, own }: Source): MenuEntry[] {
+export function moreItems({ view, schema, fields, total, sub, inPage = false, onChange, onAddExisting, onForms, onRenameTag, own }: Source): MenuEntry[] {
   const kind: MenuEntry[] =
     view.type === "kanban"
       ? boardItems(view, schema, onChange)
@@ -202,6 +204,7 @@ export function moreItems({ view, schema, fields, total, sub, onChange, onAddExi
     ...(freeGroups(view, schema).length > 0 ? [{ label: "Group by", icon: icon("group"), submenu: groupItems(view, schema, onChange) }] : []),
     ...kind,
     ...subItems(view, sub, onChange),
+    ...(hasLimit(view.type) ? [{ label: limitLabel(view), icon: icon("list"), submenu: limitItems(view, inPage, onChange) }] : []),
     ...(onAddExisting || onForms || onRenameTag ? ["divider" as const] : []),
     ...(onAddExisting ? [{ label: "Add existing pages…", icon: icon("list-plus"), onSelect: onAddExisting }] : []),
     ...(onForms ? [{ label: "Forms…", icon: icon("todo"), onSelect: onForms }] : []),

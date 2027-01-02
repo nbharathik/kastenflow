@@ -3,6 +3,7 @@
 // the keys. It draws on request (once per frame at most) and keeps no copy of
 // the places: it reads them from the layout as it draws.
 
+import { REST_MS } from "../../lib/motion";
 import { MAX_ZOOM, MIN_ZOOM, between, boundsOf, centreOn, fitBounds, panBy, toScreen, toWorld, zoomAt, type Camera } from "./camera";
 import { readPalette, type Palette } from "./colours";
 import { drawGraph, screenRadius } from "./draw";
@@ -30,7 +31,10 @@ export class GraphController {
   private ratio = 1;
   private model: Model = { nodes: [], edges: [], origin: [], neighbours: [] };
   private settings: Settings = { colourBy: "kind", selected: -1, nameAll: false, editable: true };
+  /** What is under the pointer, and what it rests on, which is lit up with its neighbours. */
+  private under = -1;
   private hover = -1;
+  private rest: ReturnType<typeof setTimeout> | undefined;
   private lit: Set<number> | null = null;
   private drag: Drag | null = null;
   private link: { from: number; x: number; y: number; over: number } | null = null;
@@ -86,6 +90,7 @@ export class GraphController {
     cancelAnimationFrame(this.pending);
     cancelAnimationFrame(this.flight);
     clearTimeout(this.click);
+    clearTimeout(this.rest);
     window.removeEventListener("mousemove", this.onMove);
     window.removeEventListener("mouseup", this.onUp);
     const c = this.canvas;
@@ -102,6 +107,8 @@ export class GraphController {
   update(model: Model, settings: Settings): void {
     if (model !== this.model) {
       this.model = model;
+      clearTimeout(this.rest);
+      this.under = -1;
       this.hover = -1;
       this.lit = null;
       this.treeFor = null;
@@ -259,21 +266,29 @@ export class GraphController {
     return [e.clientX - box.left, e.clientY - box.top];
   }
 
-  private setHover(index: number): void {
+  private light(index: number): void {
+    clearTimeout(this.rest);
     if (index === this.hover) return;
     this.hover = index;
     this.lit = index >= 0 ? neighbourhood(this.model, index) : null;
-    this.canvas.style.cursor = index >= 0 ? "pointer" : "";
     this.invalidate();
   }
 
+  /** The pointer is over `index` now. Crossing the graph lights up nothing. */
+  private pass(index: number): void {
+    if (index === this.under) return;
+    this.under = index;
+    this.canvas.style.cursor = index >= 0 ? "pointer" : "";
+    this.light(-1);
+    if (index >= 0) this.rest = setTimeout(() => this.light(index), REST_MS);
+  }
+
   private readonly onHover = (e: MouseEvent): void => {
-    if (this.drag) return;
-    this.setHover(this.nodeAt(...this.point(e)));
+    if (!this.drag) this.pass(this.nodeAt(...this.point(e)));
   };
 
   private readonly onLeave = (): void => {
-    if (!this.drag) this.setHover(-1);
+    if (!this.drag) this.pass(-1);
   };
 
   private readonly onDown = (e: MouseEvent): void => {
@@ -299,7 +314,7 @@ export class GraphController {
     } else if (this.settings.editable) {
       const over = this.nodeAt(x, y);
       this.link = { from: drag.index, x, y, over: over === drag.index ? -1 : over };
-      this.setHover(drag.index);
+      this.light(drag.index);
     }
     this.invalidate();
   };
@@ -311,7 +326,7 @@ export class GraphController {
     const link = this.link;
     this.drag = null;
     this.link = null;
-    this.canvas.style.cursor = this.hover >= 0 ? "pointer" : "";
+    this.canvas.style.cursor = this.under >= 0 ? "pointer" : "";
     if (!drag) return;
     const [x, y] = this.point(e);
     if (drag.mode === "node") {

@@ -61,6 +61,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 /** A key as YAML may write it: text, or a number such as 2026. */
 const keyOf = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : typeof value === "number" ? String(value) : null);
+/** A number of entries: 25, "25" or "all". */
+const limitIn = (value: unknown) => (value === "all" ? value : (typeof value === "number" || typeof value === "string") && Number.isInteger(Number(value)) && Number(value) > 0 ? Number(value) : null);
 const FILTER_OPS: readonly string[] = ["is", "is_not", "contains", "empty", "not_empty", "before", "after", "gt", "gte", "lt", "lte"];
 
 function readFilter(raw: unknown): ViewFilter | null {
@@ -100,6 +102,11 @@ export function readView(raw: unknown): TagView | null {
   }
   for (const key of ["sub_items", "hide_sub_items", "wrap", "freeze_title", "hide_empty", "largest_first", "numbers"] as const) {
     if (key in raw && typeof raw[key] !== "boolean") delete view[key];
+  }
+  for (const key of ["limit", "page_limit"] as const) {
+    const count = limitIn(raw[key]);
+    if (count) view[key] = count;
+    else delete view[key];
   }
   if ("filter_mode" in raw && raw.filter_mode !== "all" && raw.filter_mode !== "any") delete view.filter_mode;
   if ("density" in raw && raw.density !== "compact" && raw.density !== "comfortable") delete view.density;

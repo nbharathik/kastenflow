@@ -9,24 +9,18 @@
   box-sizing: border-box;
   height: var(--tl-bar);
   min-width: 6px;
+  margin-top: 4px;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   outline: none;
-  background: color-mix(in srgb, var(--tl-tone) 18%, var(--color-canvas));
+  background: color-mix(in srgb, var(--tl-tone) 20%, var(--color-canvas));
   color: var(--color-ink);
-  cursor: grab;
-  font-size: var(--text-12);
+  cursor: pointer;
+  font-size: var(--text-13);
+  line-height: 1;
+  /* The keys bring it clear of the scale, the names and what lies at the edges. */
+  scroll-margin: calc(var(--tl-head) + 12px) 24px 48px calc(var(--tl-names) + 24px);
   touch-action: none;
-  /* Here and not on the grid while it carries a bar, which would restyle everything in it. */
-  user-select: none;
-  -webkit-user-select: none;
-  transition:
-    background-color var(--motion-fast),
-    box-shadow var(--motion-fast);
-
-  &:hover {
-    background: color-mix(in srgb, var(--tl-tone) 28%, var(--color-canvas));
-  }
 
   &:focus-visible {
     box-shadow:
@@ -34,29 +28,59 @@
       0 0 0 4px var(--color-accent);
   }
 
+  /* Its page is beside the timeline. */
+  &[data-open] {
+    border-color: var(--color-accent);
+  }
+
   &[data-carried] {
     z-index: 5;
     box-shadow: var(--shadow-lift);
-    transition: none;
   }
 
   /* Calculated dates cannot be dragged. */
   &[data-locked] {
     border: 1px dashed var(--tl-tone);
-    cursor: default;
   }
 
   /* An end before the start is shown at the start, marked. */
   &[data-reversed] {
     border-color: var(--color-danger);
   }
+  &[data-done] {
+    color: var(--color-muted);
+  }
 }
 
+/* In sight as long as its bar is, beside the lanes' names. */
 .kasten-tl-name {
+  position: sticky;
+  left: var(--tl-names);
+  display: flex;
   min-width: 0;
-  flex: 1;
+  align-items: center;
+  gap: 6px;
+  padding: 0 7px;
+
+  & > .kasten-glyph,
+  & > svg {
+    flex: none;
+    font-size: var(--text-13);
+  }
+  /* A bar too short for its name has it at its side. */
+  &[data-outside] {
+    position: absolute;
+    left: 100%;
+    width: max-content;
+    max-width: 260px;
+  }
+}
+
+.kasten-tl-words {
+  min-width: 0;
   overflow: hidden;
-  padding: 0 8px;
+  font-weight: 500;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -68,42 +92,34 @@
   background: transparent;
   box-shadow: none;
 
-  &:hover {
-    background: transparent;
-  }
-
   &:focus-visible {
-    border-radius: var(--radius-md);
     box-shadow: 0 0 0 2px var(--color-accent);
   }
 
   & .kasten-tl-dot {
-    width: 12px;
-    height: 12px;
+    width: 11px;
+    height: 11px;
     flex: none;
     border: 1.5px solid var(--tl-tone);
+    border-radius: 2px;
     background: color-mix(in srgb, var(--tl-tone) 35%, var(--color-canvas));
     transform: rotate(45deg);
   }
 
+  &[data-open] .kasten-tl-dot {
+    border-color: var(--color-accent);
+  }
   &[data-reversed] .kasten-tl-dot {
     border-color: var(--color-danger);
   }
-
-  & .kasten-tl-name {
-    position: absolute;
-    left: 100%;
-    flex: none;
-    max-width: 180px;
-    padding: 0 4px;
-  }
 }
 
-/* The edges of a bar, wide enough to catch with a pointer. */
+/* The edges of a bar, wide enough to catch with a pointer; drawn once the mouse rests on the bar. */
 .kasten-tl-grip {
   position: absolute;
   top: 0;
   bottom: 0;
+  z-index: 1;
   width: 8px;
   cursor: ew-resize;
 
@@ -129,9 +145,28 @@
   }
 }
 
-.kasten-tl-bar:hover .kasten-tl-grip::after,
-.kasten-tl-bar:focus-visible .kasten-tl-grip::after {
-  opacity: 0.7;
+.kasten-tl-bar:hover .kasten-tl-grip::after {
+  opacity: 0.8;
+  transition-delay: var(--motion-rest);
+}
+.kasten-tl-bar:is(:focus-visible, [data-carried]) .kasten-tl-grip::after {
+  opacity: 0.8;
+}
+
+/* The days it would run, while it is moved. */
+.kasten-tl-days {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 @media (forced-colors: active) {

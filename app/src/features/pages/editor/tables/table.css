@@ -1,4 +1,5 @@
-/* A table in a page: thin warm borders and a tinted header row. A wide one
+/* A table in a page, as light as a database's: no frame and no fill, a thin
+   line under each row and a faint one between the columns. A wide one
    scrolls sideways in its own box instead of squeezing its columns, and never
    pushes the page. What is laid over it (view.ts, handles.ts, drag.ts) takes
    no room, so nothing moves when it appears. */
@@ -43,14 +44,18 @@
     position: relative;
     box-sizing: border-box;
     min-width: 48px;
-    border: 1px solid var(--notion-line-soft);
+    border: 0 solid var(--notion-line-soft);
+    border-bottom-width: 1px;
     padding: var(--cell-y, 7px) 9px;
     vertical-align: top;
     line-height: 1.5;
   }
 
+  & :is(th, td) + :is(th, td) {
+    border-left: 1px solid color-mix(in srgb, var(--notion-line-soft) 60%, transparent);
+  }
+
   & th {
-    background: var(--notion-code-bg);
     font-weight: 500;
     color: var(--notion-text-2);
   }
@@ -106,15 +111,9 @@
     place-items: center;
     z-index: 3;
     border-radius: var(--radius);
-    transition: opacity var(--motion-base) var(--ease-standard);
 
     &[data-show="false"]:not(:focus-visible) {
-      opacity: 0;
-    }
-
-    /* Come at once, leave softly. */
-    &[data-show="true"] {
-      transition-duration: var(--motion-fast);
+      visibility: hidden;
     }
   }
 
@@ -127,14 +126,6 @@
       border-radius: 3px;
       background: color-mix(in srgb, var(--notion-text) 54%, var(--notion-bg));
       box-shadow: 0 0 0 2px var(--notion-bg);
-    }
-
-    &[data-show="false"] {
-      pointer-events: none;
-    }
-
-    &:hover::before {
-      background: var(--notion-text-2);
     }
 
     &[aria-expanded="true"]::before,
@@ -167,9 +158,7 @@
     }
   }
 
-  /* "+" at the bottom and at the right edge: a thin grey bar beside the table.
-     The button begins at the table's edge, so the pointer never leaves it on
-     the way there. */
+  /* "+" at the bottom and at the right edge: a thin grey bar beside the table. */
   & .kasten-page-table-add {
     color: var(--notion-text-3);
     cursor: pointer;
@@ -180,14 +169,6 @@
       inset: 0;
       border-radius: var(--radius);
       background: var(--notion-hover);
-    }
-
-    &:hover {
-      color: var(--notion-text);
-    }
-
-    &:hover::before {
-      background: var(--notion-press);
     }
 
     &.is-row {

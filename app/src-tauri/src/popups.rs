@@ -13,6 +13,7 @@ use tauri::webview::NewWindowResponse;
 use tauri::{App, Url, WebviewWindowBuilder};
 
 use crate::closing::MAIN;
+use crate::main_window::OWN_FRAME;
 
 /// How soon after one popup another may open: a page that asks again and again opens one tab, not a hundred.
 const GAP: Duration = Duration::from_millis(1500);
@@ -68,6 +69,10 @@ fn open(throttle: &Throttle, address: &Url) {
 }
 
 /// Makes the main window from its entry in the configuration, with the handler for the windows a page asks for.
+///
+/// Its row of tabs is its top: a bar over it would only say the open tab's name once more. On Windows the page draws the
+/// buttons to minimize, maximize and close at the end of that row (src/shell/frame), and a press on what is free in it moves
+/// the window. A Mac keeps its bar with the system's buttons, without the name. The title stays, for the taskbar.
 pub fn build_main(app: &App) -> tauri::Result<()> {
     let Some(config) = app
         .config()
@@ -80,12 +85,15 @@ pub fn build_main(app: &App) -> tauri::Result<()> {
         return Ok(());
     };
     let throttle = std::sync::Arc::new(Throttle::default());
-    WebviewWindowBuilder::from_config(app.handle(), &config)?
+    let window = WebviewWindowBuilder::from_config(app.handle(), &config)?
         .on_new_window(move |address, _features| {
             open(&throttle, &address);
             NewWindowResponse::Deny
         })
-        .build()?;
+        .decorations(!OWN_FRAME);
+    #[cfg(target_os = "macos")]
+    let window = window.hidden_title(true);
+    window.build()?;
     Ok(())
 }
 

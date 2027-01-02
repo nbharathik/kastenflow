@@ -9,7 +9,7 @@
     min-height: 0;
 
     /* In a page the page scrolls: headers go with their rows. */
-    & :is(.ui-group-head, .ui-pickbar-place) {
+    & .ui-group-head {
       position: static;
     }
   }

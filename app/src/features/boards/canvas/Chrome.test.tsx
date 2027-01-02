@@ -40,7 +40,7 @@ beforeAll(mockReactFlow);
 beforeEach(async () => {
   localStorage.clear();
   forgetTrails();
-  useBoardPrefs.setState({ alwaysToolbar: false, minimap: false, doubleClick: "card" });
+  useBoardPrefs.setState({ minimap: false, doubleClick: "card" });
   vault = new MemoryVault(SEED);
   useWorkspace.setState({ client: vault, ready: true, notes: await vault.list(), ...derive(initialLayout()), stack: [], stackOpen: false, recent: [], toasts: [] });
   await useBoards.getState().load();
@@ -96,21 +96,13 @@ describe("the view control", () => {
     expect(view.container.querySelector(".react-flow__minimap")).toBeNull();
   });
 
-  it("is a bar that rests faintly: it and the others are chrome the board can hide", async () => {
+  it("is a bar as the others are, which the board can hide", async () => {
     await open();
     for (const name of ["View", "Tools", "Whiteboard actions"]) expect(screen.getByRole("toolbar", { name }).classList.contains("kasten-chrome")).toBe(true);
   });
 });
 
 describe("the tool strip", () => {
-  it("rests quietly unless the setting keeps it at full strength", async () => {
-    await open();
-    const strip = screen.getByRole("toolbar", { name: "Tools" });
-    expect(strip.hasAttribute("data-solid")).toBe(false);
-    act(() => useBoardPrefs.getState().set({ alwaysToolbar: true }));
-    expect(strip.hasAttribute("data-solid")).toBe(true);
-  });
-
   it("puts a sticky in the middle of the view from its button, and the pen and links behind More", async () => {
     await open();
     fireEvent.click(within(screen.getByRole("toolbar", { name: "Tools" })).getByRole("button", { name: "Sticky" }));

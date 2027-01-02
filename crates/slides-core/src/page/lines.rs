@@ -1,4 +1,4 @@
-//! What a line of a page can be: a heading, a rule, a list item, a row of a table, a quote, a picture. The block reader asks of each line.
+//! What a line of a page can be: a heading, a rule, a list item, a row of a table, a quote. The block reader asks of each line.
 
 use crate::markdown::fence_open;
 
@@ -177,28 +177,4 @@ pub(super) fn begins_block(lines: &[&str], i: usize) -> bool {
         || trimmed.starts_with("<summary")
         || trimmed.starts_with("<!--")
         || starts_table(lines, i)
-}
-
-/// `![alt](src)` as a whole line: the alt and the source (a title after the source is left off). Also `![[name.png]]`.
-pub(super) fn image_line(trimmed: &str) -> Option<(String, String)> {
-    if let Some(inner) = trimmed
-        .strip_prefix("![[")
-        .and_then(|t| t.strip_suffix("]]"))
-    {
-        let target = inner.split('|').next().unwrap_or(inner).trim();
-        let is_picture = ["png", "jpg", "jpeg", "gif", "webp", "svg", "avif"]
-            .iter()
-            .any(|ext| target.to_ascii_lowercase().ends_with(&format!(".{ext}")));
-        return (is_picture && !inner.contains("]]")).then(|| (String::new(), target.to_owned()));
-    }
-    let body = trimmed.strip_prefix("![")?;
-    let close = body.find("](")?;
-    let alt = &body[..close];
-    let rest = body[close + 2..].strip_suffix(')')?;
-    let src = rest.split_whitespace().next()?.trim_matches(['<', '>']);
-    // Two pictures on a line, or words after one, are a paragraph.
-    if src.is_empty() || rest.contains(')') || alt.contains(']') {
-        return None;
-    }
-    Some((alt.to_owned(), src.to_owned()))
 }

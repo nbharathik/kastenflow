@@ -22,7 +22,7 @@ export function CollapsedMenu({ session, ui }: { session: EditorSession; ui: Edi
   const ctx = useMemo(() => ({ session, ui }), [session, ui]);
   return (
     <div className="ks-menubar is-collapsed" role="menubar" aria-label="Menus">
-      <button type="button" className="ks-btn ks-menubar-item" role="menuitem" data-ks-keep-focus="" aria-label="Menu" data-tip="Menu" onMouseDown={(event) => event.preventDefault()} {...dd.trigger}>
+      <button type="button" className="ks-btn ks-menubar-item" role="menuitem" data-ks-keep-focus="" aria-label="Menu" title="Menu" onMouseDown={(event) => event.preventDefault()} {...dd.trigger}>
         <Icon name="list" size={16} />
         <span>Menu</span>
       </button>

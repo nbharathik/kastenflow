@@ -1,46 +1,46 @@
-// Where the open button goes on its thing, so that it never lies on words: in
-// a link in text, in the place of its icon; on a row, and on a link that has a
-// line to itself, in the free place furthest to the right, since the icon there
-// is the box to pick it; on a card, at the end of its title's line. A name
-// that fills the line is cut a little earlier while the button is there. Where
-// there is no place there is no button: the right-click menu has every way to
-// open it. Only the thing it is for is measured.
+// Where the open button goes: at the left of the name, in the place of the
+// icon that stands there, the same on a link, a row, a card, a tile and a
+// timeline's bar. So it never lies on words and nothing moves for it. Where a
+// name has no icon there is no button, nor where a control stands in its place
+// (a to-do's box, the boxes of links or rows being picked): the right-click
+// menu has every way to open it. Only the thing it is for is measured.
 
 import { TEXT_LINK } from "./find";
-import { wordsOf, type Word } from "./words";
 
-/** The button in a row and on a card (open-button.css), and in a line of text. */
+/** The button beside a name, and where the name leaves it less room or stands in a line of text. */
 export const SIZE = 24;
 export const SMALL = 20;
-/** Air between the button and what stands beside it. */
-const GAP = 4;
-/** Taller than this is a card and not a row. */
-const CARD = 80;
-/** Narrower than this is a chip, which has no place for it. */
-const CHIP = 140;
-/** What stays to be read of a name that makes room. */
-const NAME = 72;
-/** The letters of a line end a little inside its box, so a box may lie this far over it. */
-const AIR = 3;
-/** A few neighbours may lie over it: a long list beside it is not walked. */
-const NEAR = 6;
+/** A picture larger than this is the thing itself, and not its icon; one smaller is a dot. */
+const LARGEST = 32;
+const SMALLEST = 8;
+/** An icon stands no farther from its name. */
+const NEAR = 24;
+/** A look at more than this is no row or card any more. */
+const MOST = 400;
 
-export interface Box {
+const PICTURES = "svg, img, .kasten-glyph";
+const CONTROLS = "button, a[href], input, select, textarea, [role='button'], [role='checkbox'], [role='switch'], [role='menuitem']";
+/** Not what the thing is called: a look at what is in it, or words for a screen reader alone. */
+const QUIET = "[aria-hidden='true'], .sr-only";
+
+type Picture = HTMLElement | SVGElement;
+
+export interface Spot {
+  left: number;
+  top: number;
+  size: number;
+  /** The icon it takes the place of. */
+  icon: Picture;
+}
+
+interface Box {
   left: number;
   top: number;
   right: number;
   bottom: number;
 }
-export interface Spot {
-  left: number;
-  top: number;
-  size: number;
-  /** The name that is cut earlier, and by how much. */
-  room?: { el: HTMLElement; width: number };
-  /** The icon it takes the place of. */
-  icon?: HTMLElement;
-}
 
+const middle = (box: Box) => (box.top + box.bottom) / 2;
 const both = (a: Box, b: Box): Box => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
 const inside = (a: Box, b: Box) => a.left >= b.left - 1 && a.top >= b.top - 1 && a.right <= b.right + 1 && a.bottom <= b.bottom + 1;
 
@@ -55,54 +55,67 @@ function viewOf(el: HTMLElement): Box {
   return view;
 }
 
-/** The line the button stands on: the middle of what has one line, else the line of the title. */
-function lineOf(words: readonly Word[], box: Box): number {
-  const read = words.filter((word) => word.text);
-  const above = read.reduce<Word | null>((top, word) => (top === null || word.top < top.top ? word : top), null);
-  if (!above || read.every((word) => word.top < above.bottom - 2)) return (box.top + box.bottom) / 2;
-  const title = read.filter((word) => word.strong).reduce<Word | null>((top, word) => (top === null || word.top < top.top ? word : top), null) ?? above;
-  return (title.top + title.bottom) / 2;
+/** The first line of the thing's name, and the small pictures before it: the name is the first words that are heavier than the rest, as a title is, else the first of all. */
+function nameOf(el: HTMLElement): { text: Text; line: Box; before: Picture[] } | null {
+  const pictures: Picture[] = [];
+  let found: { text: Text; line: Box; before: Picture[] } | null = null;
+  const range = document.createRange();
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (node) =>
+    // What is in a picture is not looked at, nor words that are not the name's.
+    node.parentElement !== el && node.parentElement?.closest(PICTURES) && el.contains(node.parentElement.closest(PICTURES)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  );
+  for (let node = walker.nextNode(), looks = 0; node && looks < MOST; node = walker.nextNode(), looks++) {
+    if (node instanceof Element) {
+      if (node.matches(PICTURES)) pictures.push(node as Picture);
+      continue;
+    }
+    if (!(node instanceof Text) || node.data.trim() === "") continue;
+    const box = node.parentElement!;
+    const quiet = box.closest(QUIET);
+    if (quiet && el.contains(quiet)) continue;
+    const strong = Number(getComputedStyle(box).fontWeight) >= 500;
+    if (found && !strong) continue;
+    range.selectNodeContents(node);
+    const line = [...range.getClientRects()].find((one) => one.width > 1 && one.height > 1);
+    if (!line) continue;
+    found = { text: node, line, before: [...pictures] };
+    if (strong) break;
+  }
+  return found;
 }
 
-/** The place on a row or a card at `box`, of which `seen` is in sight, among its `words`; null where there is none. */
-export function placeIn(words: readonly Word[], box: Box, seen: Box): Spot | null {
-  const card = box.bottom - box.top > CARD;
-  const top = lineOf(words, box) - SIZE / 2;
-  const edge = seen.right - (card ? 2 * GAP : GAP);
-  const on = words.filter((word) => word.top < top + SIZE - AIR && word.bottom > top + AIR).sort((a, b) => b.right - a.right);
-  const at = (right: number): Spot | null => {
-    const spot = { left: right - SIZE, top, size: SIZE };
-    return inside({ ...spot, right, bottom: top + SIZE }, seen) ? spot : null;
-  };
-  if (on.length === 0) return at(edge);
-  let right = edge;
-  for (const word of on) {
-    if (word.right + GAP <= right - SIZE) return at(right);
-    right = Math.min(right, word.left - GAP);
+/** The icon at the left of the thing's name, and the room from its middle to the name. */
+function iconOf(el: HTMLElement): { icon: Picture; room: number } | null {
+  if (el.matches(TEXT_LINK)) {
+    const icon = el.querySelector<HTMLElement>(".kasten-mention-icon");
+    return icon && !icon.matches(CONTROLS) && icon.getBoundingClientRect().width > 0 ? { icon, room: 0 } : null;
   }
-  // The widest name gives way, up to what stands right of it.
-  const name = on.filter((word) => word.name).sort((a, b) => b.name!.right - b.name!.left - (a.name!.right - a.name!.left))[0]?.name;
+  const name = nameOf(el);
   if (!name) return null;
-  const others = on.filter((word) => word.name?.el !== name.el);
-  const end = Math.min(edge, name.right, ...others.filter((word) => word.left > name.left + NAME).map((word) => word.left - GAP));
-  if (end - SIZE - GAP - name.left < NAME) return null;
-  const spot = at(end);
-  return spot && { ...spot, room: { el: name.el, width: Math.ceil(name.right - end + SIZE + GAP) } };
+  const { text, line, before } = name;
+  for (const icon of before.reverse()) {
+    const box = icon.getBoundingClientRect();
+    if (box.width < SMALLEST || box.width > LARGEST || box.height > LARGEST) continue;
+    if (Math.abs(middle(box) - middle(line)) > line.bottom - line.top) continue;
+    if (box.right > line.left + 2 || line.left - box.right > NEAR) continue;
+    // A picture in a control of its own, such as a to-do's mark, is that control.
+    const control = icon.closest(CONTROLS);
+    if (control && el.contains(control) && !control.contains(text)) return null;
+    return { icon, room: line.left - (box.left + box.right) / 2 };
+  }
+  return null;
 }
 
 export function spotFor(el: HTMLElement): Spot | null {
+  const at = iconOf(el);
+  if (!at) return null;
+  const { icon, room } = at;
+  const box = icon.getBoundingClientRect();
   const view = viewOf(el);
-  if (el.matches(TEXT_LINK) && !el.classList.contains("is-block")) {
-    const icon = el.querySelector<HTMLElement>(".kasten-mention-icon");
-    const box = icon?.getBoundingClientRect();
-    if (!icon || !box || box.width === 0 || !inside(box, view)) return null;
-    return { left: Math.round((box.left + box.right - SMALL) / 2), top: Math.round((box.top + box.bottom - SMALL) / 2), size: SMALL, icon };
+  for (const size of room >= SIZE / 2 ? [SIZE, SMALL] : [SMALL]) {
+    const left = Math.round((box.left + box.right - size) / 2);
+    const top = Math.round((box.top + box.bottom - size) / 2);
+    if (inside({ left, top, right: left + size, bottom: top + size }, view)) return { left, top, size, icon };
   }
-  const box = el.getBoundingClientRect();
-  if (box.width < CHIP || box.height < SIZE) return null;
-  const seen = both(box, view);
-  const beside = el.parentElement && el.parentElement.childElementCount <= NEAR ? [...el.parentElement.children].filter((one) => one !== el) : [];
-  const words = [el, ...beside].flatMap((one) => wordsOf(one)).filter((word) => word.left < box.right && word.right > box.left && word.top < box.bottom && word.bottom > box.top);
-  const spot = placeIn(words, box, seen);
-  return spot && { ...spot, left: Math.round(spot.left), top: Math.round(spot.top) };
+  return null;
 }

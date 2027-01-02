@@ -4,6 +4,7 @@
 
 import type { Deck } from "@kasten-slides/wasm";
 import { type CSSProperties, type JSX, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 export interface ScaledSlideProps {
   /** The deck's size, in slide units. */
@@ -23,7 +24,8 @@ export function ScaledSlide({ size, className, children }: ScaledSlideProps): JS
     setWidth(node.clientWidth);
     if (typeof ResizeObserver === "undefined") return;
     // The observer's width has its fraction, which `clientWidth` rounds away: with that one a hairline of the frame shows beside the slide.
-    const watch = new ResizeObserver((entries) => setWidth(entries?.[0]?.contentRect?.width ?? node.clientWidth));
+    // Drawn before the window is painted, so that the slide never stands in its new room at its old size.
+    const watch = new ResizeObserver((entries) => flushSync(() => setWidth(entries?.[0]?.contentRect?.width ?? node.clientWidth)));
     watch.observe(node);
     return () => watch.disconnect();
   }, []);

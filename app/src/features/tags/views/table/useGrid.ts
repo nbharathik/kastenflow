@@ -17,6 +17,7 @@ import { setCell } from "../../save-value";
 import type { Column } from "./columns";
 import { HEAD_HEIGHT, ROW_HEIGHT, useLatest, type CellHandle, type SubApi, type TableCtx } from "./context";
 import { locate, moveFor, reveal, type Active, type Bounds, type CellAt } from "./grid";
+import { paneOf, scrolledBy } from "./pane";
 import { boxOf, type Box } from "./ranges";
 
 export interface Editing {
@@ -65,8 +66,11 @@ export interface GridLayout {
 
 const PLAIN: GridLayout = { rowHeight: ROW_HEIGHT };
 
+/** What its sideways bar covers of a table in a page, at the foot of what is in sight. */
+const ACROSS = 16;
+
 function boundsOf(el: HTMLElement | null, rows: number, cols: number, rowHeight: number): Bounds {
-  const height = el?.clientHeight ?? 0;
+  const height = el ? paneOf(el).clientHeight : 0;
   return { rows, cols, page: height > 0 ? Math.max(1, Math.floor((height - HEAD_HEIGHT) / rowHeight) - 1) : 10 };
 }
 
@@ -106,8 +110,12 @@ export function useGrid(
       if (!el || el.clientHeight === 0) return;
       const { rowHeight, itemOf, footHeight = 0 } = latest.current.layout;
       const place = itemOf?.[row] ?? row;
-      const top = reveal(el.scrollTop, el.clientHeight - footHeight, HEAD_HEIGHT + place * rowHeight, rowHeight, HEAD_HEIGHT);
-      if (top !== el.scrollTop) el.scrollTop = top;
+      const pane = paneOf(el);
+      // Where the table begins in what scrolls it: a page has text before it.
+      const begins = pane.scrollTop - scrolledBy(el, pane);
+      const covered = pane === el ? footHeight : ACROSS;
+      const top = reveal(pane.scrollTop, pane.clientHeight - covered, begins + HEAD_HEIGHT + place * rowHeight, rowHeight, HEAD_HEIGHT);
+      if (top !== pane.scrollTop) pane.scrollTop = top;
       if (col === 0 || el.clientWidth === 0) return;
       const { widths } = latest.current;
       let left = 0;

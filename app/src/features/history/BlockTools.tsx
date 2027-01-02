@@ -1,9 +1,10 @@
 // "Copy this part" and "Put it back", beside the block of an earlier version
-// that is under the pointer. With the keyboard they are one stop after the
+// that the pointer rests on. With the keyboard they are one stop after the
 // bar: up and down go from block to block.
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
+import { REST_MS } from "../../lib/motion";
 import { copyOrSay } from "../../lib/said";
 import { say } from "../../lib/say";
 import { IconButton } from "../../ui/Button";
@@ -54,15 +55,25 @@ export function BlockTools({ handle, then, before, page }: BlockToolsProps) {
   useEffect(() => {
     const column = dom.closest(".kasten-page-column");
     if (!column) return;
+    let rest: ReturnType<typeof setTimeout> | undefined;
     const over = (event: Event) => {
+      // On the tools themselves the block they are for stays.
       const block = blockOf(handle, event.target as Element);
-      if (block) setAt(block);
-      setHovered((was) => was || block !== null);
+      clearTimeout(rest);
+      if (!block) return;
+      rest = setTimeout(() => {
+        setAt(block);
+        setHovered(true);
+      }, REST_MS);
     };
-    const leave = () => setHovered(false);
+    const leave = () => {
+      clearTimeout(rest);
+      setHovered(false);
+    };
     column.addEventListener("pointerover", over);
     column.addEventListener("pointerleave", leave);
     return () => {
+      clearTimeout(rest);
       column.removeEventListener("pointerover", over);
       column.removeEventListener("pointerleave", leave);
     };

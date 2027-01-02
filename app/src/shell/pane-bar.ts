@@ -3,7 +3,7 @@
 // and outside it, so the view says it here, by tab: a view in a tab that is
 // not shown says nothing.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { create } from "zustand";
 
 import { useTabId } from "../features/workspace/pane-context";
@@ -27,20 +27,9 @@ export interface PaneBarParts {
 
 interface PaneBarState {
   of: Record<string, PaneBarParts>;
-  /** Tabs whose page has scrolled its title out of sight: the row names it then. */
-  titleAway: Record<string, true>;
-  setTitleAway(tab: string, away: boolean): void;
 }
 
-export const usePaneBars = create<PaneBarState>()((set, get) => ({
-  of: {},
-  titleAway: {},
-  setTitleAway(tab, away) {
-    if (Boolean(get().titleAway[tab]) === away) return;
-    const { [tab]: _, ...titleAway } = get().titleAway;
-    set({ titleAway: away ? { ...titleAway, [tab]: true } : titleAway });
-  },
-}));
+export const usePaneBars = create<PaneBarState>()(() => ({ of: {} }));
 
 /** Whether two sets of parts look the same. What they do may differ: the row always runs the newest. */
 function same(a: PaneBarParts, b: PaneBarParts): boolean {
@@ -81,23 +70,6 @@ export function usePaneBar(parts: PaneBarParts): boolean {
     [tab, holder],
   );
   return tab !== null;
-}
-
-/** Tells the row when the page's title (`ref`) has scrolled out above, so that it names the page. */
-export function useTitleInSight(ref: RefObject<HTMLElement | null>): void {
-  const tab = useTabId();
-  useEffect(() => {
-    const el = ref.current;
-    const root = el?.closest("[data-scroll-root]");
-    if (!tab || !el || !root || typeof IntersectionObserver !== "function") return;
-    const say = usePaneBars.getState().setTitleAway;
-    const watch = new IntersectionObserver(([last]) => last && say(tab, !last.isIntersecting && last.boundingClientRect.top < (last.rootBounds?.top ?? 0)), { root });
-    watch.observe(el);
-    return () => {
-      watch.disconnect();
-      say(tab, false);
-    };
-  }, [ref, tab]);
 }
 
 /** Which view last spoke for a tab: one that leaves takes away only its own words. */

@@ -136,7 +136,7 @@ function Change({ change, title, row }: { change: StoryChange; title: string; ro
           {words.detail && ` ${words.detail}`} <span className="kasten-story-quiet">{clock(commit.time)}</span>
         </span>
         {commit.approvedBy && commit.approvedBy !== "autonomous-mode" && <Pill tone="ok">You approved it</Pill>}
-        {commit.mode === "autonomous" && <Pill title="Made while agents were set to Autonomous">On its own</Pill>}
+        {commit.mode === "autonomous" && <Pill title="Made while agents were on Auto">On its own</Pill>}
         {isUndone && <Pill>Undone</Pill>}
         {!isUndone && (
           <button type="button" className={QUIET} aria-pressed={isLooked} onClick={() => onLook([key], !isLooked)}>

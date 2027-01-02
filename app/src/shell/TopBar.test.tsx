@@ -30,9 +30,11 @@ describe("the top bar", () => {
     useWorkspace.getState().go({ view: "highlights" });
     bar();
     expect(screen.getByText("Highlights")).toBeTruthy();
-    // It is where you are: a press lists the other views.
-    fireEvent.click(screen.getByRole("button", { name: "Highlights", current: "page" }));
+    // It is where you are: a press stays there, and the down arrow lists the other views.
+    const here = screen.getByRole("button", { name: "Highlights", current: "page" });
+    fireEvent.click(here);
     expect(useWorkspace.getState().place).toEqual({ view: "highlights" });
+    fireEvent.keyDown(here, { key: "ArrowDown" });
     expect(await screen.findByRole("dialog", { name: "Beside Highlights" })).toBeTruthy();
   });
 });

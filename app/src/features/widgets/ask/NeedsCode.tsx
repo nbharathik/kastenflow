@@ -20,7 +20,7 @@ export function NeedsCode({ why, wish, page, onDone }: Props) {
   const on = useSmartAvailable(page.path ? projectOfPath(page.path) : null);
   const make = () => {
     onDone();
-    void runInChat("make-smart-page", page.path ? [{ kind: "note", label: page.title, ref: [page.path] }] : [], `Make a smart page that does this: ${wish}`);
+    void runInChat("make-smart-page", page.path ? [{ kind: "note", label: page.title, ref: [page.path] }] : [], `Make a smart page that does this: ${wish}`, { said: true });
   };
   return (
     <div className="kasten-ask-row">

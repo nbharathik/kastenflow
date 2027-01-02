@@ -7,7 +7,7 @@
 // full-width row with the same icon and title, and nothing of the page's
 // text, which may be private and would have to be read from its file. An
 // embed on a line of its own (`![[Title]]`) shows the page itself
-// (embed-view.ts), a whiteboard, a database or a deck.
+// (embed-view.ts), a whiteboard, a database, a deck or a picture.
 
 import type { Ctx } from "@milkdown/kit/ctx";
 import type { Node } from "@milkdown/kit/prose/model";
@@ -16,6 +16,7 @@ import { $view } from "@milkdown/kit/utils";
 
 import { isDay, linkWords } from "../../../../lib/dates";
 import { onNewDay } from "../../../../lib/use-today";
+import { filesOf } from "../files";
 import { findLink, foundPage, isBoardTarget, isDatabaseTarget, isDeckTarget, isDiagramTarget, isFileTarget, linkHowOf, linksOf, parseWikiTarget, retarget, type PageLink } from "../links";
 import type { Popover } from "../ui/popover";
 import { el, withGlyph } from "../ui/dom";
@@ -30,8 +31,10 @@ import { EmbedCard, redrawDays } from "./embed-view";
 import { fileMention } from "./file-mention";
 import { chooseLink } from "./link-chooser";
 import { OPEN_LINK, type ClickKeys } from "./link-here";
+import { isPictureTarget, PictureEmbed } from "./picture-embed";
 import { isProjectViewTarget, ProjectViewEmbed } from "./project-view-embed";
 import { viewInHeading } from "../project-view";
+import { selectAt } from "../pick-links/plugin";
 import { isTickable } from "../pick-links/tickable";
 import { wikiLinkSchema } from "../wikilink";
 
@@ -56,14 +59,32 @@ export function refreshMentions(scope?: MentionScope): void {
 /** Whether an event came from an embedded page's header. */
 const inHead = (target: EventTarget | null) => target instanceof Element && Boolean(target.closest(".kasten-embed-head"));
 
+/** What shows in the place of an embed on a line of its own. */
+interface InPlace {
+  render(value: string): void;
+  /** Whether an event is for what is shown, so the page leaves it alone. */
+  owns(target: EventTarget | null): boolean;
+  destroy(): void;
+}
+
+/** What an embed can show, and the class that says so. */
+const KINDS = {
+  board: "kasten-board-embed",
+  database: "kasten-db-embed",
+  deck: "kasten-deck-embed",
+  diagram: "kasten-diagram-embed",
+  picture: "kasten-picture-embed",
+  project: "kasten-project-embed",
+  page: "",
+} as const;
+type Kind = keyof typeof KINDS;
+
+/** Those that act on a click on their header, and leave a press for picking their text. */
+const HEADED: ReadonlySet<Kind | undefined> = new Set<Kind>(["page", "deck", "diagram"]);
+
 class WikiLinkView implements NodeView {
   readonly dom: HTMLElement;
-  private card: EmbedCard | null = null;
-  private board: BoardEmbed | null = null;
-  private database: DatabaseEmbed | null = null;
-  private deck: DeckEmbed | null = null;
-  private diagram: DiagramEmbed | null = null;
-  private projectView: ProjectViewEmbed | null = null;
+  private inPlace: { kind: Kind; embed: InPlace } | null = null;
   private chooser: Popover | null = null;
   /** What the mention shows now; null while it shows nothing, or something in place. */
   private shown: string | null = null;
@@ -80,13 +101,13 @@ class WikiLinkView implements NodeView {
     this.dom = el("span", "kasten-mention", { contentEditable: "false" });
     this.dom.addEventListener("mousedown", (event) => {
       // An embedded whiteboard, database, deck or diagram takes its own clicks.
-      if (this.board?.owns(event.target) || this.database?.owns(event.target) || this.deck?.owns(event.target) || this.diagram?.owns(event.target) || this.projectView?.owns(event.target) || this.card?.owns(event.target)) return;
+      if (this.inPlace?.embed.owns(event.target)) return;
       // The middle button opens a new tab, as in a browser.
       if (event.button !== 0 && event.button !== 1) return;
       // A page, deck or diagram shown in place acts on a click (below): pressing it to
       // select its text or to drag its block opens nothing.
-      if (this.projectView) return;
-      if (this.card || this.deck || this.diagram) {
+      if (this.kind === "project" || this.kind === "picture") return;
+      if (HEADED.has(this.kind)) {
         if (inHead(event.target)) event.preventDefault();
         return;
       }
@@ -96,8 +117,8 @@ class WikiLinkView implements NodeView {
     // A page or deck shown in place opens from its header; a page not written
     // yet is made from a click anywhere on it, as it says.
     const clicked = (event: MouseEvent) => {
-      if (!(this.card || this.deck || this.diagram) || (event.button !== 0 && event.button !== 1)) return;
-      if (!inHead(event.target) && !(this.card && this.missing())) return;
+      if (!HEADED.has(this.kind) || (event.button !== 0 && event.button !== 1)) return;
+      if (!inHead(event.target) && !(this.kind === "page" && this.missing())) return;
       event.preventDefault();
       this.follow(event);
     };
@@ -110,7 +131,9 @@ class WikiLinkView implements NodeView {
     this.dom.addEventListener("contextmenu", (event) => {
       if (this.dom.classList.contains("kasten-embed") && !inHead(event.target)) return;
       const path = this.vaultPath();
-      if (path && linksOf(this.ctx).openMenu?.(event, path)) event.preventDefault();
+      const pos = this.getPos?.();
+      const select = this.view && pos !== undefined ? selectAt(this.ctx, this.view, pos) : undefined;
+      if (path && linksOf(this.ctx).openMenu?.(event, path, select)) event.preventDefault();
     });
     onOpenDay(this.dom, () => this.pickDay());
     this.render();
@@ -126,7 +149,7 @@ class WikiLinkView implements NodeView {
   /** Another day has begun: "Tomorrow" is now "Today". */
   newDay(): void {
     if (isDay(parseWikiTarget(String(this.node.attrs.value)).title)) this.render();
-    if (this.card) redrawDays(this.dom);
+    if (this.kind === "page") redrawDays(this.dom);
   }
 
   /** Opens the calendar on a day in a page that can be written; false for any other link. */
@@ -163,13 +186,7 @@ class WikiLinkView implements NodeView {
       stopDays = null;
     }
     this.chooser?.close();
-    this.board?.destroy();
-    this.database?.destroy();
-    this.deck?.destroy();
-    this.diagram?.destroy();
-    this.projectView?.destroy();
-    // A smart page shown in place stops with its page.
-    this.card?.reset();
+    this.inPlace?.embed.destroy();
   }
 
   update(node: Node, decorations: readonly Decoration[]): boolean {
@@ -183,7 +200,9 @@ class WikiLinkView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
-    if (this.board?.owns(event.target) || this.database?.owns(event.target) || this.deck?.owns(event.target) || this.diagram?.owns(event.target) || this.projectView?.owns(event.target) || this.card?.owns(event.target)) return true;
+    if (this.inPlace?.embed.owns(event.target)) return true;
+    // A click picks a picture, as the editor does it.
+    if (this.kind === "picture") return false;
     // A head's icon tool is a button the keyboard presses: the editor leaves its keys alone.
     if (event.type === "keydown" && event.target instanceof Element && event.target.closest(".kasten-embed-tool")) return true;
     return event.type === "mousedown" || event.type === "click";
@@ -251,8 +270,6 @@ class WikiLinkView implements NodeView {
     return this.aloneOnLine;
   }
 
-  /** What the link shows: a whiteboard, a database, a deck or a page in
-   * place, or a mention (a file that has no view of its own is one too). */
   /** Points the link at something else: one change of the page, taken back by one Undo. */
   private point(value: string): boolean {
     const pos = this.getPos?.();
@@ -261,8 +278,15 @@ class WikiLinkView implements NodeView {
     return true;
   }
 
-  private kind(value: string, embed: boolean): "board" | "database" | "deck" | "diagram" | "project" | "page" | "mention" {
-    if (!embed || !this.alone()) return "mention";
+  /** What the link shows in its place now; nothing while it is a mention. */
+  private get kind(): Kind | undefined {
+    return this.inPlace?.kind;
+  }
+
+  /** What the link is to show in its place: a page, a whiteboard, a picture and so on. Null for a mention, which a
+   * file that has no view of its own is too. */
+  private kindOf(value: string, embed: boolean): Kind | null {
+    if (!embed || !this.alone()) return null;
     if (isProjectViewTarget(value)) return "project";
     const target = parseWikiTarget(value).title;
     if (isBoardTarget(target)) return "board";
@@ -270,7 +294,27 @@ class WikiLinkView implements NodeView {
     if (isDeckTarget(target)) return "deck";
     // `![[x.drawio]]` is a diagram, never a page: it must not fall into the page embed.
     if (isDiagramTarget(target)) return "diagram";
-    return isFileTarget(target) ? "mention" : "page";
+    if (isPictureTarget(target) && filesOf(this.ctx)) return "picture";
+    return isFileTarget(target) ? null : "page";
+  }
+
+  private made(kind: Kind): InPlace {
+    switch (kind) {
+      case "board":
+        return new BoardEmbed(this.dom, this.ctx);
+      case "database":
+        return new DatabaseEmbed(this.dom, this.ctx);
+      case "deck":
+        return new DeckEmbed(this.dom, this.ctx, (next) => this.point(next));
+      case "diagram":
+        return new DiagramEmbed(this.dom, this.ctx);
+      case "picture":
+        return new PictureEmbed(this.dom, this.ctx);
+      case "project":
+        return new ProjectViewEmbed(this.dom, this.ctx);
+      case "page":
+        return new EmbedCard(this.dom, this.ctx, this.view);
+    }
   }
 
   /** A link to one block reads as its page and the block's first words, where they are at hand; never as the block's name. */
@@ -284,66 +328,24 @@ class WikiLinkView implements NodeView {
   private render(): void {
     const value = String(this.node.attrs.value);
     const embed = Boolean(this.node.attrs.embed);
-    const kind = this.kind(value, embed);
+    const kind = this.kindOf(value, embed);
     // Only after a day: a mention that shows the same as before is not drawn again, and would be left without its role and name.
     if (this.dom.classList.contains("is-day")) undrawDay(this.dom);
     // Whatever drew the link before goes away when it now shows another way.
-    if (kind !== "board" && this.board) {
-      this.board.destroy();
-      this.board = null;
+    if (this.inPlace && this.inPlace.kind !== kind) {
+      this.inPlace.embed.destroy();
+      this.inPlace = null;
     }
-    if (kind !== "database" && this.database) {
-      this.database.destroy();
-      this.database = null;
-    }
-    if (kind !== "deck" && this.deck) {
-      this.deck.destroy();
-      this.deck = null;
-    }
-    if (kind !== "diagram" && this.diagram) {
-      this.diagram.destroy();
-      this.diagram = null;
-    }
-    if (kind !== "project" && this.projectView) {
-      this.projectView.destroy();
-      this.projectView = null;
-    }
-    if (kind !== "page" && this.card) {
-      this.card.reset();
-      this.card = null;
-    }
-    if (kind !== "mention") {
+    if (kind) {
       this.shown = null;
-      this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : kind === "project" ? " kasten-project-embed" : parseWikiTarget(value).heading.startsWith("^") ? " is-one-block" : ""}`;
-      this.dom.title = "";
+      this.dom.className = ["kasten-embed", KINDS[kind] || (parseWikiTarget(value).heading.startsWith("^") ? "is-one-block" : "")].filter(Boolean).join(" ");
+      this.dom.removeAttribute("aria-description");
       // What is shown in place has buttons and a name of its own.
       this.dom.removeAttribute("role");
       this.dom.removeAttribute("aria-label");
       this.dom.dataset.wikiLink = value;
-    }
-    if (kind === "board") {
-      this.board ??= new BoardEmbed(this.dom, this.ctx);
-      return this.board.render(value);
-    }
-    if (kind === "database") {
-      this.database ??= new DatabaseEmbed(this.dom, this.ctx);
-      return this.database.render(value);
-    }
-    if (kind === "deck") {
-      this.deck ??= new DeckEmbed(this.dom, this.ctx, (next) => this.point(next));
-      return this.deck.render(value);
-    }
-    if (kind === "diagram") {
-      this.diagram ??= new DiagramEmbed(this.dom, this.ctx);
-      return this.diagram.render(value);
-    }
-    if (kind === "project") {
-      this.projectView ??= new ProjectViewEmbed(this.dom, this.ctx);
-      return this.projectView.render(value);
-    }
-    if (kind === "page") {
-      this.card ??= new EmbedCard(this.dom, this.ctx, this.view);
-      return this.card.render(value);
+      this.inPlace ??= { kind, embed: this.made(kind) };
+      return this.inPlace.embed.render(value);
     }
     const target = parseWikiTarget(value);
     const day = this.day();
@@ -364,16 +366,18 @@ class WikiLinkView implements NodeView {
     const here = !target.title && target.heading !== "";
     const block = !embed && !file && !here && this.alone();
     const className = `kasten-mention${block ? " is-block" : ""}${found || named || here ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
-    const tip = here ? "Go to this place on the page" : page || named ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
+    // For screen readers, where a click does not just open what the link names. Nothing pops up over a link.
+    const more = here || page || named ? "" : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
     const glyph = embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page"));
     // Links to pages not written yet are looked at again after every change to any page, thousands of them on a long page.
     const path = file?.path ?? page?.path ?? "";
     const role = this.tickable ? "checkbox" : "link";
-    const now = JSON.stringify([className, tip, value, glyph, label, path, role]);
+    const now = JSON.stringify([className, more, value, glyph, label, path, role]);
     if (now === this.shown) return;
     this.shown = now;
     this.dom.className = className;
-    this.dom.title = tip;
+    if (more) this.dom.setAttribute("aria-description", more);
+    else this.dom.removeAttribute("aria-description");
     this.dom.dataset.wikiLink = value;
     // Where it goes, for the open button that shows on it (shell/open-button).
     this.dom.dataset.linkPath = path;

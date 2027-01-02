@@ -6,12 +6,14 @@
   flex-direction: column;
   flex-shrink: 0;
   min-height: 0;
+  /* Below the row at the window's top (shell/frame/frame.css). */
+  margin-top: var(--bar-tabs);
   border-left: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-panel) 70%, var(--color-canvas));
 }
 
-.kasten-stack[data-state="closing"] {
-  animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+.kasten-stack-list {
+  padding: 0 max(0px, calc(12px - var(--bar))) 24px 12px;
 }
 
 .kasten-stack-card {
@@ -25,10 +27,16 @@
     box-shadow var(--motion-base) var(--ease-standard);
 }
 
-.kasten-stack-card:hover,
 .kasten-stack-card:focus-within {
   border-color: var(--color-line-hover);
   box-shadow: var(--shadow-hover);
+}
+.kasten-stack-card:hover {
+  border-color: var(--color-line-hover);
+  box-shadow: var(--shadow-hover);
+  transition:
+    border-color 0s var(--motion-rest),
+    box-shadow 0s var(--motion-rest);
 }
 
 .kasten-stack-card-bar {
@@ -42,4 +50,5 @@
 .kasten-stack-card-body {
   max-height: 60vh;
   overflow: auto;
+  scrollbar-gutter: stable;
 }

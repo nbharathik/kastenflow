@@ -6,7 +6,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ChatDock } from "../chat/ChatDock";
+import { MiniChat } from "../chat/MiniChat";
 import { resetChat, scriptedChat } from "../chat/test-kit";
 import { useBoards } from "../boards/store";
 import { useTags } from "../tags/store";
@@ -34,7 +34,7 @@ describe("agents writing while the person types", () => {
     const notesAt = vi.spyOn(vault, "notesAt");
     await useWorkspace.getState().connect({ client: vault });
     useWorkspace.getState().openPath("library/plan.md");
-    render(<ChatDock />);
+    render(<MiniChat />);
     const box = (await screen.findByRole("textbox", { name: "Message" })) as HTMLTextAreaElement;
     box.focus();
     expect(document.activeElement).toBe(box);
@@ -76,7 +76,7 @@ describe("agents writing while the person types", () => {
     render(
       <>
         <input aria-label="A property" />
-        <ChatDock />
+        <MiniChat />
       </>,
     );
     const field = screen.getByRole("textbox", { name: "A property" }) as HTMLInputElement;

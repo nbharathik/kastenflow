@@ -46,7 +46,7 @@ fn freer_settings_wait_for_a_yes_here_and_stricter_ones_hold_at_once() {
     assert_eq!(in_file(&two.b), AgentMode::Autonomous);
     assert_eq!(
         two.b.agents_waiting(),
-        ["Agents work in Autonomous instead of Balanced"]
+        ["Agents are on Auto instead of Balanced"]
     );
     // Another program on this computer, and the next start, say the same.
     let again = Kasten::open(two.b.root()).unwrap();

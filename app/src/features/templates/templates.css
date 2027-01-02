@@ -40,7 +40,8 @@
 .kasten-gallery-list {
   flex: 1;
   overflow-y: auto;
-  padding: 6px 8px 12px;
+  scrollbar-gutter: stable;
+  padding: 6px max(0px, calc(8px - var(--bar))) 12px 8px;
 }
 
 .kasten-gallery-list h3 {
@@ -62,6 +63,7 @@
 
 .kasten-gallery-item:hover {
   background: var(--notion-hover);
+  transition: background-color 0s var(--motion-rest);
 }
 
 .kasten-gallery-item[aria-selected="true"] {
@@ -214,6 +216,7 @@
 .kasten-gallery-preview {
   flex: 1;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   background: var(--notion-bg);
 }
 
@@ -322,13 +325,13 @@
 
 .kasten-tp th,
 .kasten-tp td {
-  padding: 5px 8px;
-  border: 1px solid var(--notion-line);
+  padding: 5px 16px 5px 0;
+  border-bottom: 1px solid var(--notion-line-soft);
   text-align: left;
 }
 
 .kasten-tp th {
-  background: var(--notion-gray-bg);
+  color: var(--notion-text-2);
   font-weight: 500;
 }
 
@@ -432,6 +435,7 @@
 /* The kits scroll under their heading. */
 .kasten-gallery-kits > .kasten-kits {
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 16px;
 }
 

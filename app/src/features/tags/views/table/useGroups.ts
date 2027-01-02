@@ -56,7 +56,7 @@ const EMPTY: ReadonlySet<string> = new Set();
 const folded = new Map<string, ReadonlySet<string>>();
 const MAX_FOLDED = 100;
 
-export function useGroups(tag: string, view: TagView, schema: TagSchema | null, columns: readonly Column[], listed: readonly NoteMeta[], pool: readonly NoteMeta[] | undefined, sub: SubTable): Grouped | null {
+export function useGroups(tag: string, view: TagView, schema: TagSchema | null, columns: readonly Column[], listed: readonly NoteMeta[], pool: readonly NoteMeta[] | undefined, sub: Pick<SubTable, "rows" | "meta">): Grouped | null {
   const spec = useMemo(() => groupSpec(view, schema), [view, schema]);
   const place = `${tag.toLowerCase()}|${view.name}`;
   const [, redraw] = useReducer((n: number) => n + 1, 0);

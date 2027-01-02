@@ -1,10 +1,11 @@
-// The small mark in the top bar that says autonomous agents are at work: only
-// while any scope is autonomous; its card opens on a press and
-// says where and until when, with Turn off and a way to the settings.
+// The small mark in the top bar that says agents are on Auto: only while any
+// scope is; its card opens on a press and says where and until when, with Turn
+// off and a way to the settings at the side.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useAgentPanel } from "../features/agents/panel/state";
 import { untilFor } from "../features/agents/policy";
 import { useAgentMode } from "../features/agents/store";
 import { MemoryVault } from "../features/workspace/preview/memory-vault";
@@ -12,11 +13,8 @@ import { useWorkspace } from "../features/workspace/store";
 import type { AgentPolicy } from "../lib/vault/types";
 import { AutonomousMark } from "./AutonomousMark";
 
-const opened = vi.hoisted(() => vi.fn());
-vi.mock("../features/workspace/views/settings/jump", () => ({ openSettingsAt: opened }));
-
 let vault: MemoryVault;
-const NAME = "Autonomous agents are on";
+const NAME = "Agents are on Auto";
 
 async function open(policy?: AgentPolicy) {
   vault = new MemoryVault({});
@@ -29,19 +27,19 @@ async function open(policy?: AgentPolicy) {
 }
 
 const mark = () => screen.queryByRole("button", { name: NAME });
-const card = () => screen.queryByRole("group", { name: "Autonomous agents" });
+const card = () => screen.queryByRole("group", { name: NAME });
 
 beforeEach(() => {
   localStorage.clear();
-  opened.mockClear();
+  useAgentPanel.getState().close();
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
-describe("the autonomous mark in the top bar", () => {
-  it("is not there on Balanced or Review everything", async () => {
+describe("the mark for Auto in the top bar", () => {
+  it("is not there on Balanced or Ask first", async () => {
     await open({ mode: "balanced", until: null, projects: {} });
     expect(mark()).toBeNull();
     cleanup();
@@ -49,7 +47,7 @@ describe("the autonomous mark in the top bar", () => {
     expect(mark()).toBeNull();
   });
 
-  it("shows while autonomous, with its card closed until asked", async () => {
+  it("shows while agents are on Auto, with its card closed until asked", async () => {
     await open({ mode: "autonomous", until: untilFor("hour", Date.now()), projects: {} });
     expect(mark()).toBeTruthy();
     expect(mark()!.getAttribute("aria-expanded")).toBe("false");
@@ -82,7 +80,7 @@ describe("the autonomous mark in the top bar", () => {
     fireEvent.click(mark()!);
     const info = card()!;
     expect(mark()!.getAttribute("aria-expanded")).toBe("true");
-    expect(info.textContent).toContain("Autonomous agents are on");
+    expect(info.textContent).toContain(NAME);
     expect(info.textContent).toContain("WhereAll your notes");
     expect(info.textContent).toMatch(/ForUntil \d{1,2}:\d{2}/);
     expect(within(info).getByRole("button", { name: "Turn off" })).toBeTruthy();
@@ -108,7 +106,7 @@ describe("the autonomous mark in the top bar", () => {
     expect(card()).toBeNull();
   });
 
-  it("names the projects when only they are autonomous", async () => {
+  it("names the projects when only they are on Auto", async () => {
     await open({ mode: "balanced", until: null, projects: { "note-taking": "autonomous", thesis: "review" } });
     fireEvent.click(mark()!);
     expect(card()!.textContent).toContain("WhereNote taking");
@@ -128,7 +126,7 @@ describe("the autonomous mark in the top bar", () => {
     await act(async () => fireEvent.click(within(card()!).getByRole("button", { name: "Turn off" })));
     expect(mark()).toBeNull();
     expect(await vault.agentPolicy()).toMatchObject({ mode: "balanced", until: null, active: "balanced" });
-    expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Autonomous agents are off.");
+    expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Auto is off.");
   });
 
   it("leaves the stricter project modes when it turns off", async () => {
@@ -138,11 +136,11 @@ describe("the autonomous mark in the top bar", () => {
     expect(await vault.agentPolicy()).toMatchObject({ projects: { thesis: "review" }, autonomousProjects: [] });
   });
 
-  it("opens the agent settings at the mode and closes the card", async () => {
+  it("opens the agent settings at the side and closes the card", async () => {
     await open({ mode: "autonomous", until: null, projects: {} });
     fireEvent.click(mark()!);
     fireEvent.click(within(card()!).getByRole("button", { name: "Agent settings" }));
-    expect(opened).toHaveBeenCalledWith({ group: "agents", row: "agents.mode" });
+    expect(useAgentPanel.getState().open).toBe(true);
     expect(card()).toBeNull();
   });
 

@@ -10,7 +10,7 @@ import { rowName } from "../../../lib/repeat";
 import { lineIcon } from "../../../ui/glyph";
 import { dateItems, dateRanges } from "../../calendar/dates";
 import { iconOf, titleOf } from "../../workspace/names";
-import { childrenOf, projectNotes } from "../../workspace/tree";
+import { pagesIn } from "../../workspace/tree";
 import type { ProjectParts } from "../project-data";
 
 const isTask = (note: NoteMeta) => note.kind !== "template" && note.tags.some((tag) => tag.toLowerCase() === "task");
@@ -78,24 +78,19 @@ export interface TreeLine {
   open: boolean;
 }
 
-const byTitle = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
-
-/** The project's pages as the lines of a tree: by title at the top, and sub-pages in their page's own order under those that are open. */
+/** The project's pages as the lines of a tree, in the order of the page they are in, and those inside a page under it while it is open. */
 export function linesOf(notes: readonly NoteMeta[], project: NoteMeta, isOpen: (path: string) => boolean): TreeLine[] {
   const out: TreeLine[] = [];
   const seen = new Set<string>([project.path]);
   const add = (note: NoteMeta, depth: number, parent: string | null) => {
     if (seen.has(note.path)) return;
     seen.add(note.path);
-    const inside = childrenOf(notes, note);
+    const inside = pagesIn(notes, note);
     const open = inside.length > 0 && isOpen(note.path);
     out.push({ id: note.path, note, depth, parent, inside: inside.length, open });
     if (open) for (const child of inside) add(child, depth + 1, note.path);
   };
-  const top = projectNotes(notes, project)
-    .filter((n) => n.kind === "page")
-    .sort((a, b) => byTitle.compare(titleOf(a), titleOf(b)));
-  for (const note of top) add(note, 0, null);
+  for (const note of pagesIn(notes, project)) add(note, 0, null);
   return out;
 }
 

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dayFrom } from "../../../../lib/dates";
+import { REST_MS } from "../../../../lib/motion";
 import type { NoteMeta, TaskRow, VaultClient } from "../../../../lib/vault/types";
 import { useTaskRows } from "../../../dashboard/task-rows";
 import * as actions from "../../../dashboard/todo-actions";
@@ -112,6 +113,33 @@ describe("a chart", () => {
     fireEvent.keyDown(plot, { key: "ArrowRight" });
     fireEvent.keyDown(plot, { key: "ArrowRight" });
     expect(document.querySelector(".kasten-w-chart-said")!.textContent).toMatch(/^Nov18.h$/);
+  });
+
+  it("reads the value the pointer rests on and follows it from there, and a pressed one at once; passing by reads none", () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 200));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      show("chart: Hours\ncolumns: Month | Hours\nrow: Oct | 12\nrow: Nov | 18");
+      const said = () => /^(Oct|Nov)?/.exec(document.querySelector(".kasten-w-chart-said")!.textContent!)![0];
+      const plot = screen.getByRole("group", { name: /^Hours, 2 values/ });
+      const drawn = plot.querySelector("svg")!;
+      const to = (x: number, type: "pointerMove" | "pointerDown" = "pointerMove") => fireEvent[type](drawn, { clientX: x, clientY: 60 });
+      to(560);
+      expect(said()).toBe("");
+      act(() => void vi.advanceTimersByTime(REST_MS));
+      expect(said()).toBe("Nov");
+      to(60);
+      expect(said()).toBe("Oct");
+      fireEvent.pointerLeave(plot);
+      to(560);
+      fireEvent.pointerLeave(plot);
+      act(() => void vi.advanceTimersByTime(REST_MS));
+      expect(said()).toBe("");
+      to(560, "pointerDown");
+      expect(said()).toBe("Nov");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("groups a question by day, with nothing on the other days", () => {

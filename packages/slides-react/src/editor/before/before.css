@@ -57,6 +57,7 @@
 }
 button.ks-bp-row:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-bp-row > svg {
   flex: none;

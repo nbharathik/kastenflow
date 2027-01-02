@@ -1,5 +1,5 @@
-// The window's chats: every thread this session, the one the Chat view and
-// the dock show, and the AI providers.
+// The window's chats: every thread this session, the ones its two chats
+// (front.ts) and the Chat view show, and the AI providers.
 // Events from the backend fold into threads (thread.ts); streamed text
 // waits for the next frame (stream.ts). A thread with something in it is
 // kept on the backend between runs (store-persist.ts): it is listed when the
@@ -12,11 +12,13 @@ import { registerLastWrite } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import type { AdoptFailure, Binding, DeletedArchived, ThreadSummary } from "./agent-types";
 import { forgetCapabilities } from "./capabilities";
+import { answerAgain } from "./agents/again";
 import { autoApplyIfSmall } from "./changes/auto";
 import { connectChat, type ChatClient } from "./client";
+import { useFront, type ChatForm } from "./front";
 import { giveBack } from "./message-drafts";
 import { onOtherVault } from "./other-vault";
-import { chatModelFor, keepModel, keepSettings } from "./prefs";
+import { chatModelFor, keepModel, keepSettings, lastWrites } from "./prefs";
 import { outcomeOf, touched } from "./store-events";
 import { fieldActions } from "./store-fields";
 import { historyActions } from "./store-history";
@@ -25,13 +27,14 @@ import { learnFromTrial, trials } from "./store-learn";
 import { persistence, setActive } from "./store-persist";
 import { selectionActions } from "./store-selection";
 import { sendActions } from "./store-send";
+import { shownActions, shownIn } from "./store-shown";
 import { FrameQueue, TEXT_PACE } from "./stream";
 import { isEmptyThread, newThread, type Chip, type SentAttachment, type Thread } from "./thread";
 import { applyEvent, endTurn } from "./thread-turn";
 import { latestFirst } from "./thread-versions";
 import type { ChangesInfo, ChatEvent, ChatProvider, GenerationSettings, ProviderDraft } from "./types";
 import { useUnread, workingCount } from "./unread";
-import type { WriteChoice } from "./writes";
+import { fieldsOf, type WriteChoice } from "./writes";
 
 export { flushSaves } from "./store-persist";
 
@@ -44,8 +47,12 @@ export interface ChatState {
   threads: Record<string, Thread>;
   /** Thread ids, the latest used first. */
   order: string[];
-  /** The thread the Chat view and the dock show. */
+  /** The thread the chat in front shows, and the Chat view. */
   active: string | null;
+  /** The thread the other of the window's two chats shows; the two change places as that one comes to the front. */
+  behind: string | null;
+  /** Which chat is in front, as front.ts says: kept here too, so that it never differs from whose thread is whose. */
+  front: ChatForm;
   /** Counts what turns have found out about a model (a reasoning effort it
    * took or refused), so the pickers read what was kept again. */
   learned: number;
@@ -72,9 +79,9 @@ export interface ChatState {
   saveProvider(provider: ProviderDraft, key: string | null): Promise<void>;
   removeProvider(name: string): Promise<void>;
   confirmProvider(name: string): Promise<void>;
-  /** A new thread, shown at once with `open`. Its page chip follows the page
+  /** A new thread, shown at once with `open`: by the chat in front, unless `in` names one. Its page chip follows the page
    * being looked at unless `follow` is false (a thread about one page). */
-  start(options?: { id?: string; context?: Chip[]; open?: boolean; follow?: boolean }): string;
+  start(options?: { id?: string; context?: Chip[]; open?: boolean; in?: ChatForm; follow?: boolean }): string;
   /** A new chat the backend knows: `from` stays in the list and its tie (to a page, deck…) moves to the new one. The id of the new chat. */
   newThreadFrom(from: string | null, options?: { context?: Chip[]; open?: boolean; follow?: boolean }): Promise<string>;
   /** Moves a chat to Archived (it stays saved, and "Move back to the list" undoes it). Whether it went; a chat that is answering stays and says so. */
@@ -99,8 +106,10 @@ export interface ChatState {
   setSelection(id: string, chip: Chip): void;
   /** "Add to chat": keeps the snippet with the thread, up to five. False when the thread is full. */
   keepSelection(id: string, chip: Chip): boolean;
-  /** Shows a thread; a saved one is brought in first. */
+  /** Shows a thread in the chat in front; a saved one is brought in first. One that the other chat has is not shown twice: that chat comes to the front with it. */
   open(id: string): void;
+  /** The thread of the chat in front goes on in the other one, which comes to the front; the chat it was in begins anew. */
+  handOver(): void;
   /** Brings a saved thread into the window. Whether it is there. */
   adopt(id: string): Promise<boolean>;
   /** Whether the message went. While the model works it is queued for its next
@@ -145,9 +154,9 @@ export interface ChatState {
   pinned(id: string, message: string, path: string): void;
   /** The thread's session was undone, or (false) the undo was taken back. */
   undone(id: string, undone?: boolean): void;
-  /** Whether the thread's writes are made at once ("Apply directly") or wait as staged changes. */
+  /** Whether the thread's writes are made at once (Auto) or wait as staged changes. */
   setDirect(id: string, direct: boolean): void;
-  /** How the thread's writes reach the vault: ask first (the default), apply directly, auto, or not at all (look only). */
+  /** How the thread's writes reach the vault: see writes.ts. */
   setWrites(id: string, choice: WriteChoice): void;
   /** What the thread has staged, as the backend last said; none when nothing waits. */
   setChanges(id: string, changes: ChangesInfo | undefined): void;
@@ -217,9 +226,13 @@ export const useChat = create<ChatState>()((set, get, api) => {
       return went;
     },
   };
-  // The window's chat button shows that a thread works without loading the chat.
+  // The window's chat buttons show that a thread works without loading the chat.
   api.subscribe((s, before) => {
     if (s.threads !== before.threads) useUnread.getState().setWorking(workingCount(s));
+    for (const form of ["popup", "side"] as const) {
+      const id = shownIn(s, form);
+      useUnread.getState().setChat(form, id, id !== null && Boolean(s.threads[id]?.streaming));
+    }
   });
   // What was written while offline goes when the connection returns.
   if (typeof window !== "undefined") window.addEventListener("online", () => void get().flushOffline());
@@ -231,6 +244,8 @@ export const useChat = create<ChatState>()((set, get, api) => {
     threads: {},
     order: [],
     active: null,
+    behind: null,
+    front: useFront.getState().front,
     learned: 0,
     saved: {},
     savedLoaded: false,
@@ -264,7 +279,7 @@ export const useChat = create<ChatState>()((set, get, api) => {
     },
 
     forgetThreads() {
-      set({ threads: {}, order: [], active: null, saved: {}, savedLoaded: false, adoptFailures: {}, failedOpen: null, notKept: {} });
+      set({ threads: {}, order: [], active: null, behind: null, saved: {}, savedLoaded: false, adoptFailures: {}, failedOpen: null, notKept: {} });
     },
 
     async loadProviders() {
@@ -301,27 +316,18 @@ export const useChat = create<ChatState>()((set, get, api) => {
       set({ providers, providersError: null });
     },
 
-    start({ id, context = [], open = false, follow } = {}) {
+    start({ id, context = [], open = false, in: place, follow } = {}) {
       // Chips a thread starts with were chosen, not followed.
-      const thread = newThread({ ...(id ? { id } : {}), context: context.map((chip) => ({ ...chip, origin: chip.origin ?? "added" })), follow });
+      const made = newThread({ ...(id ? { id } : {}), context: context.map((chip) => ({ ...chip, origin: chip.origin ?? "added" })), follow });
+      // As its changes were last chosen to reach the notes; the message box says it.
+      const writes = lastWrites();
+      const thread = writes === "ask" ? made : { ...made, ...fieldsOf(writes) };
       set((s) => ({
         threads: { ...s.threads, [thread.id]: thread },
         order: [thread.id, ...s.order],
-        ...(open ? { active: thread.id, failedOpen: null } : {}),
+        ...(!open ? {} : place && place !== s.front ? { behind: thread.id } : { active: thread.id, failedOpen: null }),
       }));
       return thread.id;
-    },
-
-    open(id) {
-      if (get().threads[id]) return set({ active: id, failedOpen: null });
-      if (!get().saved[id]) return;
-      // A chat put away here (Archived) is the person's to bring back.
-      kept.allow(id);
-      void kept.adopt(id).then((there) => {
-        if (there) set({ active: id, failedOpen: null });
-        // Not an empty new thread: the view says it could not be read and offers a way on.
-        else if (get().adoptFailures[id]) set({ failedOpen: id });
-      });
     },
 
     adopt: (id) => kept.adopt(id),
@@ -329,6 +335,7 @@ export const useChat = create<ChatState>()((set, get, api) => {
     ...sent,
     ...selectionActions(get, update),
     ...historyActions(api, kept),
+    ...shownActions(api, kept),
 
     async stop(id) {
       const thread = get().threads[id];
@@ -370,7 +377,7 @@ export const useChat = create<ChatState>()((set, get, api) => {
         // An empty chat was never saved; a written one stays listed, now under Archived.
         if (!written) delete saved[id];
         else if (saved[id]) saved[id] = { ...saved[id], archived: true, bound: null };
-        return { threads, saved, order: s.order.filter((o) => o !== id), active: s.active === id ? null : s.active };
+        return { threads, saved, order: s.order.filter((o) => o !== id), active: s.active === id ? null : s.active, behind: s.behind === id ? null : s.behind };
       });
       // The backend lets it go from memory; the saved copy stays.
       await get()
@@ -422,7 +429,9 @@ export const useChat = create<ChatState>()((set, get, api) => {
         if (was && !get().threads[event.chat]?.streaming) useUnread.getState().note(event.chat, outcome);
         void kept.flush(event.chat);
       }
-      // On Auto, what is small and safe is applied now the turn is over; the rest stays staged.
+      // What was allowed for the whole chat is not asked twice.
+      answerAgain(event);
+      // On Balanced, what is small and safe is applied now the turn is over; the rest stays staged.
       if (event.kind === "done" && !event.stopped) void autoApplyIfSmall(event.chat);
       if (event.kind === "done" || event.kind === "error") {
         const client = get().client;
@@ -434,6 +443,11 @@ export const useChat = create<ChatState>()((set, get, api) => {
       }
     },
   };
+});
+
+// The chat that comes to the front brings its own thread.
+useFront.subscribe(({ front }) => {
+  if (useChat.getState().front !== front) useChat.setState((s) => ({ front, active: s.behind, behind: s.active, failedOpen: null }));
 });
 
 onOtherVault(() => useChat.getState().forgetThreads());

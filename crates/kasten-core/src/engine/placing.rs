@@ -38,7 +38,10 @@ pub struct Placed {
 }
 
 /// The paths a placing op touched: every move's two ends and the rest.
-fn touched(moves: &[(String, String)], rest: impl IntoIterator<Item = String>) -> Vec<String> {
+pub(super) fn touched(
+    moves: &[(String, String)],
+    rest: impl IntoIterator<Item = String>,
+) -> Vec<String> {
     moves
         .iter()
         .flat_map(|(from, to)| [from.clone(), to.clone()])
@@ -47,15 +50,15 @@ fn touched(moves: &[(String, String)], rest: impl IntoIterator<Item = String>) -
 }
 
 /// What a placing op did after its notes moved, for the paths it reports.
-struct Settled {
+pub(super) struct Settled {
     /// The comments and highlights files taken along, both ends of each.
-    files: Vec<String>,
+    pub(super) files: Vec<String>,
     /// The boards whose cards now point at the new paths.
-    boards: Vec<String>,
+    pub(super) boards: Vec<String>,
     /// The other notes whose links were rewritten.
-    relinked: Vec<String>,
+    pub(super) relinked: Vec<String>,
     /// The notes whose links could not be rewritten.
-    skipped: Vec<String>,
+    pub(super) skipped: Vec<String>,
 }
 
 /// The bytes the files at `paths` hold now, so a failed op can give them back.
@@ -109,22 +112,7 @@ impl Kasten {
         saved: &[(String, Vec<u8>)],
     ) -> Result<(Settled, Rollback)> {
         let mut done = Rollback::default();
-        let result = (|| -> Result<Settled> {
-            let carried = companions::carry(vault, moves, &mut done)?;
-            let files = carried.into_iter().flat_map(|(a, b)| [a, b]).collect();
-            let boards = crate::board::relink_boards_with(vault, moves, &mut done)?;
-            // A note that cannot be rewritten keeps its old links (it is
-            // reported, not a reason to undo the move); the ones that were
-            // written are in `done` like every other step.
-            let kept = self.keep_after_with(vault, notes, moves, &mut done)?;
-            Ok(Settled {
-                files,
-                boards,
-                relinked: kept.written,
-                skipped: kept.skipped,
-            })
-        })();
-        match result {
+        match self.settle_with(vault, notes, moves, &mut done) {
             Ok(settled) => Ok((settled, done)),
             Err(err) => {
                 done.put_back();
@@ -132,6 +120,30 @@ impl Kasten {
                 Err(err)
             }
         }
+    }
+
+    /// The steps of `settle`, each noted in `done`: on an error the caller
+    /// puts them back, with its own.
+    pub(super) fn settle_with(
+        &self,
+        vault: &Vault,
+        notes: &[NoteMeta],
+        moves: &[(String, String)],
+        done: &mut Rollback,
+    ) -> Result<Settled> {
+        let carried = companions::carry(vault, moves, done)?;
+        let files = carried.into_iter().flat_map(|(a, b)| [a, b]).collect();
+        let boards = crate::board::relink_boards_with(vault, moves, done)?;
+        // A note that cannot be rewritten keeps its old links (it is
+        // reported, not a reason to undo the move); the ones that were
+        // written are in `done` like every other step.
+        let kept = self.keep_after_with(vault, notes, moves, done)?;
+        Ok(Settled {
+            files,
+            boards,
+            relinked: kept.written,
+            skipped: kept.skipped,
+        })
     }
 }
 
@@ -155,7 +167,7 @@ fn unsettle<T>(
 
 impl Kasten {
     /// Runs one placing op as one commit, which its answer names.
-    fn place(
+    pub(super) fn place(
         &self,
         actor: &Actor,
         op: &str,

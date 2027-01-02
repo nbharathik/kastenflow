@@ -8,6 +8,7 @@ import { lazyNow } from "../../lib/lazy-now";
 import { movePageToTrash } from "../../features/projects/trash/request";
 import { usePrefs } from "../../features/workspace/prefs";
 import { useWorkspace } from "../../features/workspace/store";
+import { goesInside } from "../../features/workspace/tree";
 import { laterPart } from "../../lib/later";
 import { useShell } from "../../lib/store";
 import { IconButton } from "../../ui/Button";
@@ -16,10 +17,9 @@ import { RowWindow } from "../../ui/RowWindow";
 import { useListField, useListState, type ListKeys } from "../../ui/useListKeys";
 import { SearchField } from "../../ui/SearchField";
 import { PointMenu } from "../PointMenu";
-import { projectKey } from "../../features/workspace/project-order";
 import { TreeDrag } from "./drag";
 import { headMenu } from "./head-menu";
-import { listedProjects } from "./landing";
+import { keysAtTop } from "./landing";
 import { addTo, foldRow, foldSection, startRename } from "./open-row";
 import type { PickedMenu } from "./PickedBar";
 import { hasMenu, rowMenu } from "./row-menu";
@@ -111,7 +111,10 @@ export function SideTree({ onAbove, enter }: Props) {
     move: (ids) => {
       const row = tree.row(ids[0]!);
       if (keys.state.picked.size > 0) setAsking("move");
-      else if (row?.note && row.kind === "note") useShell.getState().setMoving(row.path);
+      else if (row?.note && row.kind === "note") {
+        if (goesInside(row.note)) useShell.getState().setMoving(row.path);
+        else useWorkspace.getState().toast(`“${row.title}” stays where it is`);
+      }
     },
     tag: (ids) => {
       if (keys.state.picked.size === 0) keys.pick(ids[0]!);
@@ -201,7 +204,7 @@ export function SideTree({ onAbove, enter }: Props) {
   const around = (of: Row) => ({
     picked: keys.state.picked.has(of.id),
     picking,
-    projects: listedProjects(tree.section(of.id)!).map((r) => projectKey(r.note!)),
+    top: keysAtTop(tree.section(of.id)!),
     pick: () => {
       keys.pick(of.id);
       keys.focus();

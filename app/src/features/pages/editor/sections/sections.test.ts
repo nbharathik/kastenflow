@@ -2,7 +2,7 @@
 // folding (which never touches the file), the guards that keep the caret
 // and edits honest, and the folds kept per page.
 
-import { TextSelection } from "@milkdown/kit/prose/state";
+import { NodeSelection, TextSelection } from "@milkdown/kit/prose/state";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { findText, useTestEditor } from "../../../../test/editor";
@@ -84,7 +84,7 @@ describe("where a page splits", () => {
     expect(sectionTitle(editor.doc, sectionsOf(editor.doc)[0]!)).toBe("One.");
   });
 
-  it("draws a divider as a line with two icons and no words; the title is only a tooltip", () => {
+  it("draws a divider as a line with two icons and no words, named for a screen reader only", () => {
     editor.open(PAGE);
     const dividers = [...editor.view.dom.querySelectorAll<HTMLElement>(".kasten-divider:not(.is-nested)")];
     expect(dividers).toHaveLength(3);
@@ -95,12 +95,16 @@ describe("where a page splits", () => {
     const button = dividers[0]!.querySelector<HTMLButtonElement>(".kasten-divider-fold")!;
     const present = dividers[0]!.querySelector<HTMLButtonElement>(".kasten-divider-present")!;
     expect(dividers[0]!.querySelector(".kasten-divider-tools")!.textContent).toBe("");
-    expect(button.title).toBe("Fold this section");
-    dividers[0]!.dispatchEvent(new MouseEvent("mouseenter"));
-    expect(button.title).toBe("Fold “Plan”");
-    expect(present.title).toBe("Present from “Plan”");
-    expect(present.getAttribute("aria-label")).toBe("Present from here");
     expect(button.getAttribute("aria-label")).toBe("Fold section");
+    expect(present.getAttribute("aria-label")).toBe("Present from here");
+    // The pointer that passes changes nothing; picked, the divider has its icons and they say what they are for.
+    dividers[0]!.dispatchEvent(new MouseEvent("mouseenter"));
+    expect(button.getAttribute("aria-label")).toBe("Fold section");
+    editor.view.dispatch(editor.view.state.tr.setSelection(NodeSelection.create(editor.doc, sectionsOf(editor.doc)[1]!.divider!)));
+    expect(dividers[0]!.classList.contains("ProseMirror-selectednode")).toBe(true);
+    expect(button.getAttribute("aria-label")).toBe("Fold “Plan”");
+    expect(present.getAttribute("aria-label")).toBe("Present from “Plan”");
+    expect(button.title + present.title).toBe("");
     button.click();
     expect(hidden().map((node) => node.textContent)).toEqual(["Plan", "Book the guesthouse."]);
     expect(editor.view.dom.querySelector(".kasten-divider.is-folded")).not.toBeNull();

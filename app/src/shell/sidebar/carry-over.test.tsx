@@ -1,7 +1,7 @@
 // What 1.2.5 saved, word for word as its own code wrote it after a project
 // was pinned and one moved, a page pinned, a project starred, Slides pinned
 // and Journal unpinned, Pages folded, a project opened and the edge dragged:
-// this version shows the same.
+// this version shows the same, with the pages under the projects in one section.
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
@@ -34,11 +34,10 @@ it("shows a sidebar arranged in 1.2.5 as it was", async () => {
   await useWorkspace.getState().connect({ client: new MemoryVault(VAULT) });
   render(<SidebarDock open edge />);
   expect([...document.querySelectorAll(".side-view-name")].map((el) => el.textContent)).toEqual(["Home", "Inbox", "Tasks", "Calendar", "Slides"]);
-  expect(screen.getAllByRole("group").flatMap((el) => el.dataset.section ?? [])).toEqual(["Favourites", "Projects", "Pages"]);
+  expect(screen.getAllByRole("group").flatMap((el) => el.dataset.section ?? [])).toEqual(["Favourites", "Pages"]);
   expect(titles("Favourites")).toEqual(["Project 2"]);
   // The pinned one first and open, with its pinned page on top.
-  expect(titles("Projects")).toEqual(["Project 3", "album paper", "accuracy cache", "Project 0", "Project 2", "Project 1", "Project 4"]);
-  expect(section("Projects").querySelectorAll('[aria-label="Pinned"]')).toHaveLength(2);
-  expect(titles("Pages")).toEqual([]);
+  expect(titles("Pages")).toEqual(["Project 3", "album paper", "accuracy cache", "Project 0", "Project 2", "Project 1", "Project 4", "Loose"]);
+  expect(section("Pages").querySelectorAll('[aria-label="Pinned"]')).toHaveLength(2);
   expect(document.querySelector<HTMLElement>(".side-dock")!.style.getPropertyValue("--side-w")).toBe("304px");
 });

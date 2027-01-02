@@ -28,6 +28,11 @@ describe("the cards of “Go on with”", () => {
     expect(goOnCards(list, [], from({ notes }), NOW).map((c) => c.title)).toEqual(["D", "A"]);
   });
 
+  it("leave out Home, which one goes on with by being there", () => {
+    const notes = [note("library/home.md", "Home", { props: { home: true } }), note("library/a.md", "A")];
+    expect(goOnCards([work("library/home.md"), work("library/a.md")], [], from({ notes }), NOW).map((c) => c.title)).toEqual(["A"]);
+  });
+
   it("are what was opened last as long as no work is known, never more than fit", () => {
     const notes = Array.from({ length: 9 }, (_, i) => note(`library/${i}.md`, `N${i}`));
     const cards = goOnCards([], notes.map((n) => n.path), from({ notes }), NOW);

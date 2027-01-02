@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 
 import { lazyPart } from "../lazy.tsx";
+import { Make } from "../make/lazy-make.tsx";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useUiState } from "../useUi.ts";
@@ -14,7 +15,7 @@ const Waiting = ({ ui }: DialogSwitchProps): JSX.Element => <HoldKeys onClose={(
 const Switch = lazyPart<DialogSwitchProps>(() => import("./DialogSwitch.tsx").then((module) => module.DialogSwitch), Waiting);
 
 /** Loads the dialogs now, so that none of them waits on the network or the disk when it is asked for. */
-export const preloadDialogs = Switch.preload;
+export const preloadDialogs = (): Promise<unknown> => Promise.all([Switch.preload(), Make.preload()]);
 
 /** The dialog that is open, if any. */
 export function Dialogs({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element | null {

@@ -78,9 +78,14 @@ test("the pendulum of the talk is alive, not a picture of one", () => {
   assert.ok(document.querySelector("[data-ks-animation]"), "a place for the animation on its slide");
 });
 
-test("the footer leads to every guide", () => {
-  const linked = new Set([...page.querySelectorAll(".site-footer a")].map((a) => /docs\/([\w-]+\.md)$/.exec(a.getAttribute("href"))?.[1]));
-  for (const file of readdirSync(new URL("../docs", import.meta.url))) if (file.endsWith(".md")) assert.ok(linked.has(file), file);
+test("the page leads to guides that are there, and to the list of all of them", () => {
+  const files = new Set(readdirSync(new URL("../docs", import.meta.url)));
+  const hrefs = [...page.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+  const guides = hrefs.map((href) => /docs\/([\w-]+\.md)(?:#.*)?$/.exec(href)?.[1]).filter(Boolean);
+  assert.ok(guides.includes("guide.md"));
+  for (const guide of guides) assert.ok(files.has(guide), guide);
+  assert.ok(hrefs.includes("https://github.com/owner/kasten#guides"));
+  assert.match(readFileSync(new URL("../README.md", import.meta.url), "utf8"), /^#+ Guides$/m, "the README has the list under that name");
 });
 
 test("the words keep to plain punctuation: no long dashes, no dots between words", () => {

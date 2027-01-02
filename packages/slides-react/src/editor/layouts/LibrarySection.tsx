@@ -64,11 +64,11 @@ export function LibrarySection({ session, deck, imageUrl, view }: LibrarySection
                 <span className="ks-lm-meta">{here ? <span className="ks-lm-badge">In this deck</span> : <span>Not in this deck yet</span>}</span>
               </div>
               <div className="ks-lm-actions" role="group" aria-label={`Actions for ${item.layout.label}`}>
-                <button type="button" className="ks-btn ks-icon-btn" aria-label={here ? `${item.layout.label} is in this deck already` : `Add ${item.layout.label} to this deck`} data-tip={here ? "This deck has a copy" : "Add a copy to this deck"} disabled={here !== undefined} onClick={() => copyLibraryLayout(session, item.layout)}>
+                <button type="button" className="ks-btn ks-icon-btn" aria-label={here ? `${item.layout.label} is in this deck already` : `Add ${item.layout.label} to this deck`} title={here ? "This deck has a copy" : "Add a copy to this deck"} disabled={here !== undefined} onClick={() => copyLibraryLayout(session, item.layout)}>
                   <Icon name="download" />
                 </button>
                 {library.remove ? (
-                  <button type="button" className="ks-btn ks-icon-btn" aria-label={`Take ${item.layout.label} out of My layouts`} data-tip="Take out of My layouts" onClick={() => setTaking(item)}>
+                  <button type="button" className="ks-btn ks-icon-btn" aria-label={`Take ${item.layout.label} out of My layouts`} title="Take out of My layouts" onClick={() => setTaking(item)}>
                     <Icon name="trash" />
                   </button>
                 ) : null}

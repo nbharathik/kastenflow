@@ -12,9 +12,9 @@ import type { CellProblems } from "../tags/formula/rows";
 import { useFormulasOf } from "../tags/formula/use-formulas-of";
 import { useTags } from "../tags/store";
 import type { ViewSource } from "../tags/views/types";
+import { homeIn } from "../workspace/as-project";
 import { placeOf } from "../workspace/links";
 import { titleOf } from "../workspace/names";
-import { newPageHome } from "../workspace/page/new-page-home";
 import { useWorkspace } from "../workspace/store";
 import { noteAt } from "../workspace/tree";
 import { addLinks, readForm, reorder, takeOut, withKind, withSettings, type PagesForm, type PagesKind } from "./form";
@@ -148,7 +148,7 @@ async function addPage(title: string, props: Record<string, unknown>, page: () =
     return null;
   }
   const values = Object.fromEntries(Object.entries(props).filter(([, v]) => v !== null && v !== undefined && v !== ""));
-  const made = await create({ kind: "page", title: title.trim(), props: values, ...newPageHome(noteAt(notes, page())) }, false);
+  const made = await create({ kind: "page", title: title.trim(), props: values, ...(await homeIn(noteAt(notes, page()))) }, false);
   if (!made) return null;
   if (!link(made.meta.path)) toast(`“${titleOf(made.meta)}” was made, but is not in this view`, { label: "Open", run: () => openPath(made.meta.path) });
   return made.meta;

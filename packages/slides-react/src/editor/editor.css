@@ -38,6 +38,8 @@
   --ks-fast: 90ms;
   --ks-base: 140ms;
   --ks-slow: 200ms;
+  /* How long the pointer rests on a thing before that lights up or brings its tools. Passing by brings nothing. */
+  --ks-rest: 200ms;
   --ks-ease: cubic-bezier(0.2, 0, 0, 1);
   /* How far a small thing rises as it comes, and the size a menu or a dialog grows from. */
   --ks-rise: 4px;
@@ -236,38 +238,6 @@
 }
 .ks-icon {
   flex: none;
-}
-
-/* Tooltips come from data-tip, after a short wait, below the control. */
-[data-tip]:hover::after,
-[data-tip]:focus-visible::after {
-  content: attr(data-tip);
-  position: absolute;
-  z-index: 60;
-  top: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 3px 8px;
-  border-radius: var(--ks-radius);
-  background: #262524;
-  color: #f4f3f1;
-  font-size: 11.5px;
-  white-space: nowrap;
-  pointer-events: none;
-  animation: ks-tip 0s linear 400ms both;
-}
-/* A control whose menu is open needs no tooltip over it: the menu says it. */
-[data-tip][aria-expanded="true"]:hover::after,
-[data-tip][aria-expanded="true"]:focus-visible::after {
-  content: none;
-}
-@keyframes ks-tip {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 /* ---- fields */

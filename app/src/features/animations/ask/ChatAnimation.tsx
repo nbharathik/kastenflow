@@ -116,7 +116,7 @@ export function ChatAnimation({ code, closed, place }: { code: string; closed: b
             )}
           </div>
         )}
-        <div className="kasten-ask-row">
+        <div className="kasten-animation-ask-row">
           {run?.doing?.doing === "mending" && (
             <Button size="sm" icon="stop" onClick={() => stopBlock(code)}>
               Stop
@@ -133,7 +133,7 @@ export function ChatAnimation({ code, closed, place }: { code: string; closed: b
     <div className="kasten-chat-animation">
       <Living program={made} />
       <Remains result={made.result} />
-      <div className="kasten-ask-row">
+      <div className="kasten-animation-ask-row">
         {runs && (
           <>
             <Button size="sm" disabled={busy} title={page ? `Add it to “${pageTitle ?? page}”` : "Keep it in the vault"} onClick={toPage}>

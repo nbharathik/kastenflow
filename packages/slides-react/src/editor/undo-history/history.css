@@ -32,6 +32,7 @@
 }
 .ks-hist-row:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-hist-row:focus-visible {
   outline: 2px solid var(--ks-accent);

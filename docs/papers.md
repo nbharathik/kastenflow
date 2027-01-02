@@ -138,7 +138,7 @@ The page keeps plain text, which you can also type yourself:
 | `[see @a; @b]` | Several works, with a word before |
 | `[-@key]` | The year alone |
 
-Point at a citation for its title, a link and **Copy citation**. Put the cursor in it to edit the
+Rest the mouse on a citation for its title, a link and **Copy citation**. Put the cursor in it to edit the
 text. `Ctrl+click`, or `Ctrl+Enter` with the cursor in it, opens the reference. A key that is in
 none of your files shows in a warning colour.
 
