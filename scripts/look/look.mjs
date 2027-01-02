@@ -120,9 +120,9 @@ async function install() {
 /** As a person does it in the app: Settings, About, Check now, What's new, Install and restart. */
 async function updateInApp(page) {
   const old = run.pid;
-  await page.keyboard.press("Control+,");
+  await page.getByRole("button", { name: /^Settings/ }).last().click({ timeout: 8000 });
   await wait(3000);
-  await page.locator(".kasten-set-nav .kasten-set-item", { hasText: "About" }).click({ timeout: 8000 });
+  await page.locator(".kasten-set-nav button").filter({ hasText: /^About/ }).first().click({ timeout: 8000 });
   await wait(1500);
   await page.getByRole("button", { name: "Check now" }).click({ timeout: 8000 });
   await wait(6000);
