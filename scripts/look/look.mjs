@@ -69,7 +69,8 @@ let browser = null;
 function start() {
   run = spawn(app, [], {
     stdio: "ignore",
-    env: { ...process.env, KASTEN_VAULT: vault, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --remote-allow-origins=*` },
+    // With a vault of its own the app would be open more than once; here it is once, as on a person's computer.
+    env: { ...process.env, KASTEN_VAULT: vault, KASTEN_SINGLE_INSTANCE: "1", WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --remote-allow-origins=*` },
   });
   run.gone = new Promise((done) => run.on("exit", (code) => done(code ?? "stopped")));
   return run;
@@ -417,6 +418,10 @@ async function look() {
     await wait(2000);
     await page.keyboard.press("Escape");
     await wait(1500);
+    await beside.getByRole("button", { name: "Close", exact: true }).click({ timeout: 5000 }).catch((err) => say(false, "no button to close the presenter's window", String(err?.message ?? err).slice(0, 200)));
+    await wait(1500);
+    const windows = await desk.json(`windows|${run.pid}`);
+    say(!windows.some((w) => w.visible && /presenter view/i.test(w.title)), "its button closes the presenter's window", windows.map((w) => w.title).filter(Boolean).join("  "));
   });
   await step("PowerPoint", async () => {
     await find(page, "slides", 3500);
@@ -444,9 +449,43 @@ async function look() {
     await shot("project");
   });
   await step("terminal", async () => {
-    await find(page, "new terminal", 9000);
-    say(null, "terminal", await page.evaluate(() => [document.querySelectorAll(".xterm").length, document.querySelector(".xterm-rows, .xterm-accessibility")?.textContent?.trim().slice(0, 160) ?? null]));
+    const said = () => page.evaluate(() => [...document.querySelectorAll(".xterm-rows")].map((rows) => rows.textContent.replace(/\s+/g, " ").trim().slice(-300)));
+    await find(page, "new terminal", 5000);
     await shot("terminal");
+    await page.getByText("Shell", { exact: true }).first().click();
+    await wait(8000);
+    await page.keyboard.type("echo one-$env:OS-%OS%", { delay: 30 });
+    await page.keyboard.press("Enter");
+    await wait(3000);
+    const first = await said();
+    say(/one-\S*Windows_NT/.test(first.join(" ")), "a shell starts, takes what is typed and answers", first);
+    await shot("terminal-shell");
+    // The button at the end of the open tab, as a person presses it.
+    const tab = page.locator(".kasten-tab.is-active").last();
+    await tab.hover();
+    await tab.locator(".kasten-tab-close").click({ timeout: 5000 });
+    await wait(1500);
+    say(null, "asked on closing its tab", await page.evaluate(() => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].map((d) => d.textContent.slice(0, 160))));
+    await find(page, "new terminal", 4000);
+    await shot("terminal-running");
+    const running = await page.evaluate(() => document.querySelector(".kasten-term-start")?.textContent.slice(0, 200) ?? null);
+    say(/Running/.test(running ?? ""), "its tab closed, the main page lists it", running);
+    await page.locator('.kasten-term-group[aria-label="Running"] [role="row"]').first().click();
+    await wait(3000);
+    const again = await said();
+    say(/one-\S*Windows_NT/.test(again.join(" ")), "opened from there, all it said is still there", again);
+    await page.keyboard.type("echo two", { delay: 30 });
+    await page.keyboard.press("Enter");
+    await wait(2000);
+    await page.getByRole("button", { name: "Split view" }).first().click();
+    await wait(700);
+    await page.getByRole("menuitem", { name: "Another terminal beside it" }).click();
+    await wait(4000);
+    await shot("terminal-split");
+    say(null, "split", await said());
+    await page.getByRole("button", { name: "End Shell" }).first().click({ timeout: 5000 });
+    await wait(2500);
+    say(null, "ended", await page.evaluate(() => [...document.querySelectorAll(".kasten-term-start")].map((d) => d.textContent.slice(0, 160))));
   });
   await step("second start", async () => {
     const before = await mainWindow();
@@ -477,7 +516,7 @@ async function look() {
     say(gone !== null || !left?.visible, "the button closes the window", gone !== null ? `the app ended with ${gone}` : "it waits in the tray");
     await shot("closed");
     if (gone !== null) return;
-    const again = spawn(app, [], { stdio: "ignore", env: { ...process.env, KASTEN_VAULT: vault } });
+    const again = spawn(app, [], { stdio: "ignore", env: { ...process.env, KASTEN_VAULT: vault, KASTEN_SINGLE_INSTANCE: "1" } });
     await wait(6000);
     const back = await mainWindow();
     say(back?.visible && !back.small, "starting it again brings the window back", back);
