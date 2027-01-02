@@ -8,6 +8,7 @@
   grid-template-rows: auto repeat(var(--weeks), minmax(82px, 1fr));
   min-height: 0;
   overflow: hidden auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-2xl);
   background: var(--color-canvas);
@@ -262,6 +263,7 @@
   min-height: 0;
   margin-top: 4px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 /* The parts of a day, as the arrows go through them. */
@@ -274,6 +276,7 @@
 
 .kasten-cal-weekgrid-in {
   overflow: auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-2xl);
   background: var(--color-canvas);

@@ -1,0 +1,14 @@
+/* A picture shown by its name (picture-embed.ts): as any picture on a line of
+   its own, with no frame. */
+
+.kasten-page-editor .kasten-embed.kasten-picture-embed {
+  border: 0;
+  cursor: default;
+
+  & img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+  }
+}

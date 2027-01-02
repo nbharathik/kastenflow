@@ -162,7 +162,8 @@ describe("the card's menu", () => {
     open("Photo organiser");
     fireEvent.click(screen.getByRole("menuitem", { name: /^Move earlier/ }));
     expect(titles()).toEqual(["Photo organiser", "Garden", "Trip"]);
-    expect(usePrefs.getState().projectOrder.indexOf("photos")).toBeLessThan(usePrefs.getState().projectOrder.indexOf("garden"));
+    // The others stay listed by title.
+    expect(usePrefs.getState().projectOrder).toEqual(["photos"]);
     show(/^Paused/);
     open("Trip");
     expect(screen.queryByRole("menuitem", { name: /^Move earlier/ })).toBeNull();

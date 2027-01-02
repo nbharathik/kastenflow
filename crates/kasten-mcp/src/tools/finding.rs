@@ -260,7 +260,10 @@ pub(crate) fn asked_for(
     }
     match plugins::owner_of(&name) {
         Some(id) if !plugins::is_on(k, id) => Err(plugins::off_sentence(k, id)),
-        _ => Ok((name, arguments)),
+        _ => {
+            let arguments = crate::blanks::left_out(&name, arguments);
+            Ok((name, arguments))
+        }
     }
 }
 

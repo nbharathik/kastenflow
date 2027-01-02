@@ -99,6 +99,30 @@ describe("useLeaveGhost", () => {
     expect(document.body.querySelector("[data-ghost]")).toBeNull();
   });
 
+  it("leaves it scrolled as it was, with what was drawn in it", async () => {
+    motion("on");
+    const drawn = vi.fn();
+    const of = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: drawn } as never);
+    const moved: [string, number, number][] = [];
+    const to = vi.spyOn(Element.prototype, "scrollTo").mockImplementation(function (this: Element, ...at: unknown[]) {
+      moved.push([this.className, at[0] as number, at[1] as number]);
+    });
+    const view = render(<Ghosting />);
+    const box = document.getElementById("gone")!;
+    box.innerHTML = '<div class="list"></div><canvas width="20" height="10"></canvas><div class="still"></div>';
+    const canvas = box.querySelector("canvas")!;
+    box.querySelector(".list")!.scrollTop = 120;
+    view.unmount();
+    await Promise.resolve();
+    expect(moved).toEqual([["list", 0, 120]]);
+    expect(drawn).toHaveBeenCalledWith(canvas, 0, 0);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    of.mockRestore();
+    to.mockRestore();
+  });
+
   it("leaves nothing when motion is off", async () => {
     motion("off");
     render(<Ghosting />).unmount();

@@ -43,7 +43,7 @@
 }
 .ks-notes-grip:hover::after {
   background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
-  transition-delay: 120ms;
+  transition-delay: var(--ks-rest);
 }
 .ks-notes-grip:focus-visible::after,
 .ks-notes-grip.is-active::after {
@@ -110,8 +110,9 @@
   min-height: 0;
   width: 100%;
   margin: 0;
-  padding: 8px 18px 14px;
+  padding: 8px max(0px, calc(18px - var(--bar, 0px))) 14px 18px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   outline: none;
   color: var(--ks-ink);
   cursor: text;
@@ -171,11 +172,4 @@
   right: 10px;
   z-index: 6;
   height: 26px;
-}
-/* At the window's edge: its words go to the left of it. */
-.ks-notes-aloud[data-tip]:hover::after,
-.ks-notes-aloud[data-tip]:focus-visible::after {
-  left: auto;
-  right: 0;
-  transform: none;
 }

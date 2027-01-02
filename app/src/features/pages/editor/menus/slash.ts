@@ -25,10 +25,11 @@ import { insertWidget } from "../widgets/insert";
 import { colorBlocks, insertBlock } from "./block-ops";
 import { askFromCursor } from "../ai/ask-here";
 import { readActions, withActions } from "./ai-choices";
-import { goesOn, matchChoices, projectChoices, slashChoices, type Choice } from "./catalog";
+import { goesOn, matchChoices, viewChoices, slashChoices, type Choice } from "./catalog";
 import { startCitePick } from "../cite/cite-pick";
 import { startDeckPick } from "./deck-pick";
-import { placeEmbed, startLink } from "./mention";
+import { placeEmbed } from "./embed-spot";
+import { startLink } from "./mention";
 import { whenLeft, withoutMark } from "./own-mark";
 import { startSmartPick } from "./smart-pick";
 import { isFixedText } from "./places";
@@ -173,10 +174,11 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   return colorBlocks(action.mark, action.color);
 }
 
-/** What the menu has on this page: with the views of its project, when it is in one. */
+/** What the menu has on this page: with the views of its project, when it is in one. On the page that is Home its parts come first. */
 const choicesOf = (ctx: Ctx): Choice[] => {
   const views = linksOf(ctx).projectViews?.() ?? [];
-  return [...withActions(slashChoices(), views.length > 0), ...projectChoices(views)];
+  const project = views.filter(({ home }) => !home);
+  return [...viewChoices(views.filter(({ home }) => home)), ...withActions(slashChoices(), project.length > 0), ...viewChoices(project)];
 };
 
 /** What the page can take where the menu is open. */

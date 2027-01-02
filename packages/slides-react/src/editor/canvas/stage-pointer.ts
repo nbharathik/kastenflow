@@ -8,7 +8,6 @@ import type { CanvasController, PointerInfo } from "./controller.ts";
 import type { useEdgeScroll } from "./edge-scroll.ts";
 import { clearSelection } from "./outside.ts";
 import type { usePan } from "./pan.ts";
-import type { useStageZoom } from "./stage-zoom.ts";
 import { isOnIt } from "./press-target.ts";
 import { spendReady } from "./ready.ts";
 
@@ -29,7 +28,6 @@ interface Deps {
   controller: CanvasController;
   stage: RefObject<HTMLDivElement | null>;
   pan: ReturnType<typeof usePan>;
-  glide: ReturnType<typeof useStageZoom>;
   edge: ReturnType<typeof useEdgeScroll>;
   /** The last keys held, for the steps of a drag that goes on without the pointer moving. */
   held: MutableRefObject<Keys>;
@@ -37,7 +35,7 @@ interface Deps {
 }
 
 /** The pointer handlers of the stage itself (not of the slide on it, which has its own). */
-export function useStagePointer({ session, controller, stage, pan, glide, edge, held, toInfo }: Deps) {
+export function useStagePointer({ session, controller, stage, pan, edge, held, toInfo }: Deps) {
   // A selection rectangle that began on the grey stage: its pointer is the stage's, not the slide's.
   const fromStage = useRef(false);
   return {
@@ -51,7 +49,6 @@ export function useStagePointer({ session, controller, stage, pan, glide, edge, 
       const room = stage.current;
       const at = room?.getBoundingClientRect();
       if (room && at && ((room.clientWidth > 0 && event.clientX - at.left >= room.clientWidth) || (room.clientHeight > 0 && event.clientY - at.top >= room.clientHeight))) return;
-      glide.settle();
       stage.current?.focus({ preventScroll: true });
       spendReady(session);
       clearSelection(session, event);

@@ -11,6 +11,8 @@ pub use record::RECORD_PATH;
 
 use serde::{Deserialize, Serialize};
 
+use crate::studio::folder_of_page;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PublishKind {
@@ -27,12 +29,25 @@ pub struct PublishAsk {
     pub kind: PublishKind,
     /// The note's path, the project's `_project.md`, or the deck's.
     pub path: String,
-    /// A single page: its sub-pages go with it.
+    /// A page: its sub-pages go with it. Those of a project's page are
+    /// everything in the project.
     #[serde(default)]
     pub subpages: bool,
     /// Paths of pages the person left out by hand.
     #[serde(default)]
     pub skip: Vec<String>,
+}
+
+impl PublishAsk {
+    /// Whether it asks for all of a project, as one or as its page with what
+    /// is inside it.
+    pub(crate) fn whole_project(&self) -> bool {
+        match self.kind {
+            PublishKind::Project => true,
+            PublishKind::Page => self.subpages && folder_of_page(&self.path).is_some(),
+            PublishKind::Deck => false,
+        }
+    }
 }
 
 /// One page as it may leave the vault: no frontmatter, nothing about who or when.
@@ -63,6 +78,8 @@ pub enum LeftOutWhy {
     Skipped,
     Journal,
     File,
+    /// A project of its own inside it, which is published by itself.
+    Project,
     Unreadable,
 }
 

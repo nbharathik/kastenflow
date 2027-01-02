@@ -22,7 +22,7 @@ export function HourWeek(props: GridProps) {
   const { days, today, items, tasks, mentions, made, events, colors, dragging, lit } = props;
   const week = useMemo(() => days[0] ?? [], [days]);
   return (
-    <div className="kasten-cal-hourweek" data-glide="share" style={{ "--hour": `${HOUR_PX}px` } as CSSProperties}>
+    <div className="kasten-cal-hourweek" style={{ "--hour": `${HOUR_PX}px` } as CSSProperties}>
       <div className="kasten-cal-hourweek-in">
         <WeekGrid {...props} hours />
         <HourBody week={week} today={today} items={items} tasks={tasks} mentions={mentions} made={made} events={events} colors={colors} dragging={dragging} lit={lit} />

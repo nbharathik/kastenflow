@@ -335,4 +335,21 @@ describe("a diagram that cannot be opened", () => {
     await waitFor(() => expect(view.container.querySelector("iframe")).not.toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
   });
+
+  it("opens also when the rest comes in the moment the notice is drawn", async () => {
+    await setup(INSTALLED);
+    const { xml } = await vault.diagram(path);
+    const read = vault.diagram.bind(vault);
+    vault.diagram = async (at) => ({ ...(await read(at)), xml: xml.slice(0, xml.length / 2) });
+    const drawn = new MutationObserver(() => {
+      if (!screen.queryByRole("alert")) return;
+      drawn.disconnect();
+      vault.diagram = read;
+      diagramChanged(path);
+    });
+    drawn.observe(document.body, { childList: true, subtree: true });
+    const view = render(<DiagramEditor path={path} />);
+    await waitFor(() => expect(view.container.querySelector("iframe")).not.toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

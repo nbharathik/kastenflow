@@ -8,7 +8,7 @@ import { webTitle } from "../../../lib/api";
 import { isDay } from "../../../lib/dates";
 import { noteLink } from "../../../lib/kasten-links";
 import { showOpenMenu } from "../../../shell/open-menu";
-import { showInside } from "../../../shell/sidebar/tree-state";
+import { selectItem } from "../../../shell/select-entry";
 import type { VaultClient } from "../../../lib/vault/types";
 import { openAiPanel } from "../../chat/panels/state";
 import type { LinkHow, LinkProvider } from "../../pages/editor/links";
@@ -18,6 +18,7 @@ import { showSpot, spotOfLink } from "../../sources/highlight-request";
 import { iconOf, titleOf } from "../names";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
+import { homeIn } from "../as-project";
 import { animationLinks } from "./animation-links";
 import { blockLinks } from "./block-links";
 import { boardLinks } from "./board-links";
@@ -25,7 +26,7 @@ import { databaseLinks } from "./database-links";
 import { deckLinks } from "./deck-links";
 import { diagramLinks } from "./diagram-links";
 import { moveBlockLinks } from "./move-blocks";
-import { HOLDS_PAGES, newPageHome } from "./new-page-home";
+import { HOLDS_PAGES } from "./new-page-home";
 import { pageFiles } from "./page-files";
 import { readLayout } from "./page-layout";
 import { smartLinks } from "./smart-links";
@@ -51,9 +52,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
           return null;
         }
         // A page's sub-page, or from a journal day or a card a page of its own.
-        const made = await workspace.create({ kind: "page", title, ...newPageHome(noteAt(workspace.notes, session.path)) }, false);
-        // The sidebar shows where it went, unless the person folded this page's row.
-        if (made?.meta.parent && !open) showInside(session.path);
+        const made = await workspace.create({ kind: "page", title, ...(await homeIn(noteAt(workspace.notes, session.path))) }, false);
         if (made && open) useWorkspace.getState().openPath(made.meta.path, linksOpen);
         return made ? pageLink(made.meta, useWorkspace.getState().notes) : null;
       },
@@ -96,8 +95,8 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
       ...peopleLinks(),
       webTitle,
       placeName,
-      openMenu: (event, path) => {
-        showOpenMenu(event, path);
+      openMenu: (event, path, select) => {
+        showOpenMenu(event, path, select && [selectItem(select.picked, select.run)]);
         return true;
       },
       ...databaseLinks(() => (HOLDS_PAGES.has(noteAt(useWorkspace.getState().notes, session.path)?.kind ?? "") ? session.path : null)),

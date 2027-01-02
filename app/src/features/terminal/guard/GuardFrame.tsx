@@ -3,10 +3,8 @@
 
 import "./guard.css";
 
-import { lazy, Suspense, useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 
-import { useLeaveGhost } from "../../../lib/presence";
-import { useTakesRoom } from "../../../lib/room-glide";
 import { say } from "../../../lib/say";
 import { useNarrow } from "../../../lib/use-narrow";
 import { SideEdge } from "../../../ui/SideEdge";
@@ -31,7 +29,6 @@ interface Props {
 
 export function GuardFrame({ session, label, running, children }: Props) {
   const frame = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(frame, BESIDE);
   const { open, asked } = usePanel(session);
   const { report } = useReport(session);
@@ -52,31 +49,19 @@ export function GuardFrame({ session, label, running, children }: Props) {
   return (
     <div ref={frame} className="kg-frame" data-over={narrow || undefined}>
       {session !== null && <SessionBar session={session} label={label} running={running} />}
-      <div ref={body} className="kg-body">
+      <div className="kg-body">
         <div className="kg-main" inert={narrow && open !== null}>
           {children}
         </div>
         {session !== null && open !== null && (
-          <Beside room={body}>
+          <div className="kg-beside">
             <Suspense fallback={<div className="kg-panel" />}>
               <Panel session={session} label={label} running={running} takeFocus={asked} onClose={() => setPanel(session, { open: null })} />
             </Suspense>
-          </Beside>
+            <SideEdge of="changes" label="Resize the changes" edge="left" min={300} max={900} rest={360} />
+          </div>
         )}
       </div>
-    </div>
-  );
-}
-
-/** The column the changes stand in. It slides in, also while their code is still on its way, and out. */
-function Beside({ room, children }: { room: RefObject<HTMLElement | null>; children: ReactNode }) {
-  const column = useRef<HTMLDivElement>(null);
-  useTakesRoom(column, () => room.current);
-  useLeaveGhost(column, 140, true);
-  return (
-    <div ref={column} className="kg-beside">
-      {children}
-      <SideEdge of="changes" label="Resize the changes" edge="left" min={300} max={900} rest={360} />
     </div>
   );
 }

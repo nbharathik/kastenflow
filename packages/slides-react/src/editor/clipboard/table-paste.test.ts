@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { newDeck } from "../../test/engine.ts";
+import { plainText } from "../factory.ts";
 import { insertComposite } from "../insert-composite.ts";
 import { MemoryHost } from "../memory-host.ts";
 import { EditorSession } from "../session/session.ts";
@@ -23,6 +24,7 @@ async function open(layout = "title-body") {
   session.select([]);
   return { session, ui: new EditorUi() };
 }
+const empty = (rows: number, columns: number) => Array.from({ length: rows }, () => Array.from({ length: columns }, () => plainText("")));
 const kinds = (session: EditorSession) => session.slide.elements.map((element) => [element.type, element.placeholder ?? null]);
 
 describe("a table on the clipboard", () => {
@@ -50,7 +52,7 @@ describe("a table on the clipboard", () => {
 describe("a table or a chart copied from another slide", () => {
   it.each(["table", "chart"])("takes the place of the empty slot it lands on: %s", async (what) => {
     const { session, ui } = await open();
-    if (what === "table") insertTable(session, 3, 3);
+    if (what === "table") insertTable(session, empty(3, 3));
     else insertComposite(session, "chart");
     const box = session.elements.boxOf(session.slide.elements[1]!);
     const clip = session.clipboard.copy()!;
@@ -65,7 +67,7 @@ describe("a table or a chart copied from another slide", () => {
 
   it("leaves alone a slot it does not lie on, and one with words", async () => {
     const { session, ui } = await open("two-columns");
-    insertTable(session, 2, 2);
+    insertTable(session, empty(2, 2));
     const clip = session.clipboard.copy()!;
     session.slides.add({ layout: "two-columns" });
     session.select([]);

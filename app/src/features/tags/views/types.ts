@@ -50,6 +50,8 @@ export interface ViewProps extends ViewSource {
   searched?: boolean;
   /** Leaves out the view's own bar, for a view inside a dashboard. */
   bare?: boolean;
+  /** It stands in a page: as high as what it shows, and the page is what scrolls it. */
+  inPage?: boolean;
   /** More at the foot of a board's columns that is not its pages (to-do lines), by the column's option. Keep it while nothing changed. */
   foot?: ReadonlyMap<string, ColumnFoot>;
 }

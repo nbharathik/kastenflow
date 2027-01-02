@@ -5,7 +5,7 @@
 
 @layer components {
   /* The board takes the page's height, so its columns scroll on their own. */
-  .kasten-tagdb:has(> .kasten-tagdb-body > .kasten-kanban) {
+  .kasten-tagdb:not(.is-in-page):has(> .kasten-tagdb-body > .kasten-kanban) {
     height: 100%;
   }
 
@@ -107,10 +107,12 @@
     position: relative;
     min-height: 0;
     flex: 1;
-    margin: 0 -4px;
-    padding: 2px 4px 0;
+    /* The scroll bar stands in the gap beside the column. */
+    margin: 0 calc(-1 * max(4px, var(--bar))) 0 -4px;
+    padding: 2px max(0px, calc(4px - var(--bar))) 0 4px;
     overflow-x: hidden;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     /* What was reckoned and what was measured is made good by hand. */
     overflow-anchor: none;
     scrollbar-width: thin;
@@ -120,7 +122,7 @@
     content: "";
     position: absolute;
     top: var(--gap-top);
-    right: 4px;
+    right: max(0px, calc(4px - var(--bar)));
     left: 4px;
     height: var(--gap-height);
     border-radius: var(--radius-xl);
@@ -137,6 +139,42 @@
   .kasten-kanban .kasten-newline-cell {
     padding: 0 var(--space-2);
     gap: var(--space-2);
+  }
+
+  /* In a page the columns are as high as their cards, and the page is what
+     moves them up and down. The sideways bar is AcrossBar's, which stays in
+     sight: so nothing here cuts off what sticks to the page's edges. */
+  .kasten-kanban.is-in-page {
+    height: auto;
+    min-height: 0;
+  }
+  .kasten-kanban.is-in-page .kasten-kanban-board {
+    --stay: 32px;
+    flex: none;
+    scrollbar-width: none;
+  }
+  /* A column's head stays in sight over its cards (ui/across.css). */
+  .kasten-kanban.is-in-page .kasten-kanban-head {
+    position: relative;
+    z-index: 2;
+    background: var(--color-canvas);
+  }
+  /* A carried card makes the longest column longer: its end shows over what follows, which stays where it is. */
+  .kasten-kanban.is-in-page[data-carrying] .kasten-kanban-board {
+    margin-bottom: -160px;
+    padding-bottom: 160px;
+  }
+  .kasten-kanban.is-in-page .kasten-kanban-cards {
+    margin-right: -4px;
+    padding-right: 4px;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+  .kasten-kanban.is-in-page .kasten-kanban-cards[data-gap]::before {
+    right: 4px;
+  }
+  .kasten-kanban.is-in-page .kasten-kanban-foot {
+    position: static;
   }
 
   .kasten-kanban-out {

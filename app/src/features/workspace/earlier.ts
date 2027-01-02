@@ -4,7 +4,8 @@
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { isoDay } from "../../lib/dates";
-import { readSets, setOf, setOfWindow, type TabSet } from "./tab-sets";
+import { setOf, setOfWindow } from "./gather-tabs";
+import { readSets, type TabSet } from "./tab-sets";
 import type { Layout, Pane } from "./layout";
 import { keep, kept } from "./vault-window";
 

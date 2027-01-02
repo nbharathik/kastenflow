@@ -25,6 +25,7 @@
     flex: 1;
     flex-direction: column;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .inbox-rows {
     flex-shrink: 0;
@@ -64,6 +65,7 @@
     flex: 1;
     flex-direction: column;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .inbox-item {
     display: flex;

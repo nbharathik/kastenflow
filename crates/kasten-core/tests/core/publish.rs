@@ -358,6 +358,61 @@ fn what_was_published_keeps_its_folders_whatever_it_is_called_now() {
 }
 
 #[test]
+fn a_page_on_the_web_goes_on_as_it_went_out_once_it_is_a_project() {
+    let (t, k) = open();
+    note(
+        &t,
+        "library/garden.md",
+        "id: GARDEN\ntitle: Garden",
+        "Beds\n",
+    );
+    note(
+        &t,
+        "library/herbs.md",
+        "id: HERBS\ntitle: Herbs\nparent: GARDEN",
+        "Basil\n",
+    );
+    k.reindex().unwrap();
+    let alone = publish(&k, &ask(PublishKind::Page, "library/garden.md"));
+    k.page_to_project("library/garden.md", LATER).unwrap();
+    let home = "projects/garden/_project.md";
+    // A page made in the project lies in its folder and names no parent.
+    note(
+        &t,
+        "projects/garden/pages/mint.md",
+        "id: MINT\ntitle: Mint",
+        "secret-mint\n",
+    );
+    note(
+        &t,
+        "projects/shed/_project.md",
+        "id: SHED\ntitle: Shed\ntype: project\nparent: GARDEN",
+        "secret-shed\n",
+    );
+    k.reindex().unwrap();
+    let now = only(&k);
+    assert_eq!(now.item.id, alone.id);
+    assert_eq!(now.item.path, home);
+    assert_eq!((now.changed, now.added, now.gone), (0, 0, 0));
+
+    let mut asked = ask(PublishKind::Page, home);
+    assert_eq!(slugs(&k.publish_source(&asked).unwrap()), [""]);
+    // All of it, asked for as a page or as a project, has the same address.
+    asked.subpages = true;
+    for whole in [asked, ask(PublishKind::Project, home)] {
+        let source = k.publish_source(&whole).unwrap();
+        assert_eq!(source.slug, alone.slug);
+        assert_eq!(slugs(&source), ["", "herbs", "mint"]);
+        let left: Vec<_> = source
+            .left_out
+            .iter()
+            .map(|l| (l.title.as_str(), l.why))
+            .collect();
+        assert_eq!(left, [("Shed", LeftOutWhy::Project)]);
+    }
+}
+
+#[test]
 fn the_list_says_what_changed_and_finds_a_page_that_was_moved_locked_or_trashed() {
     let (t, k) = open();
     let about = "projects/trip/pages/about.md";

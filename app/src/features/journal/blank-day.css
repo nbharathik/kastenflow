@@ -16,6 +16,7 @@
 
   height: 100%;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding-top: 32px;
   color: var(--notion-text);
   font-family: var(--notion-font);

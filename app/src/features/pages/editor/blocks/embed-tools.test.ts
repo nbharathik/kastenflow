@@ -1,6 +1,5 @@
 // The small tools in an embed's head are icons: no words, a name for screen
-// readers and a tooltip, reachable by keyboard, and shown whenever the embed is
-// pointed at, holds the focus or is being worked on.
+// readers and a tooltip, reachable by keyboard, and always there.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -39,13 +38,11 @@ describe("the embeds' heads", () => {
     }
   });
 
-  it("show the tools on hover, on keyboard focus and while the embed is worked on", () => {
+  it("have their tools all the time, and dim only one that has nothing to do", () => {
     const css = source("embed-tools.css");
-    expect(css).toMatch(/\.kasten-embed-tool\s*\{[^}]*opacity:\s*0/);
-    expect(css).toContain(":hover .kasten-embed-tool");
-    expect(css).toContain(":focus-within .kasten-embed-tool");
-    expect(css).toContain(".kasten-embed-tool:focus-visible");
-    expect(css).toContain('[data-active="true"] .kasten-embed-tool');
+    expect(css).not.toMatch(/:hover\s+\.kasten-embed-tool/);
+    expect(css.match(/opacity:\s*[\d.]+/g)).toEqual(["opacity: 0.35"]);
+    expect(css).toMatch(/&:disabled\s*\{[^}]*opacity:\s*0\.35/);
   });
 
   it("leave nothing hidden by opacity in the embeds' styles without a focus reveal", () => {

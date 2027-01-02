@@ -132,7 +132,7 @@ export function PageWindow({ place, connect = connectVault }: { place: Place; co
                 <IconButton icon="back" label="Back" onClick={() => stepBack()} />
               </span>
             )}
-            <PaneBody key={tab.id} tab={tab} fadeOnMount={false} />
+            <PaneBody key={tab.id} tab={tab} />
           </PaneContext.Provider>
         )}
       </main>

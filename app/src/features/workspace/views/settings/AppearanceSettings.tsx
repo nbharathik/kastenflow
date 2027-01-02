@@ -74,7 +74,7 @@ export function AppearanceSettings() {
                 aria-label={accent.charAt(0).toUpperCase() + accent.slice(1)}
                 title={accent.charAt(0).toUpperCase() + accent.slice(1)}
                 onClick={() => prefs.set({ accent })}
-                className={`size-6 rounded-full ring-offset-2 ring-offset-canvas transition ${prefs.accent === accent ? "ring-2 ring-ink/70" : "hover:scale-110"}`}
+                className={`size-6 rounded-full ring-offset-2 ring-offset-canvas transition ${prefs.accent === accent ? "ring-2 ring-ink/70" : "hover:ring-2 hover:ring-line-strong"}`}
                 style={{ background: `var(--swatch-${accent})` }}
               />
             ))}

@@ -17,7 +17,6 @@ import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { tipIfCut, useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
 import { renameFile } from "./file-acts";
-import { NamingField } from "./NamingField";
 import { hasMenu } from "./row-menu";
 import type { SideRow as Row } from "./rows";
 import { rename, useTreeState } from "./tree-state";
@@ -40,14 +39,6 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
   const hidden = useHiddenFromAi(kind === "note" || kind === "file" || folder ? row.path : null, folder);
   const pickable = note !== null && kind === "note";
   const dot = kind === "note" && row.extra ? DOTS[row.extra] : undefined;
-  if (kind === "none") {
-    return (
-      <div className="ui-row side-row side-none" style={indented(row.depth)}>
-        {title}
-      </div>
-    );
-  }
-  if (kind === "naming") return <NamingField />;
   return (
     <div
       id={keys?.domId(row.id)}
@@ -57,14 +48,14 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
       aria-level={row.depth + 2}
       aria-expanded={row.fold !== null ? row.open : undefined}
       aria-selected={pickable ? picked : undefined}
-      aria-current={row.active ? "page" : undefined}
+      aria-current={row.active ? "page" : row.holds ? "location" : undefined}
       data-row={row.id}
       data-flip={row.id}
       data-row-path={kind === "note" || kind === "file" ? (row.path ?? undefined) : undefined}
       data-kind={kind}
       data-current={current ? "" : undefined}
       data-picked={picked ? "" : undefined}
-      data-open={row.active ? "" : undefined}
+      data-open={row.active || row.holds ? "" : undefined}
       data-quiet={row.quiet ? "" : undefined}
       draggable={(kind === "note" || kind === "file") && !renaming}
       className="ui-row side-row"

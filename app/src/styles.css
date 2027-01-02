@@ -5,6 +5,7 @@
 @import "tailwindcss";
 @import "./fonts.css";
 @import "./ui/ui.css";
+@import "./ui/table.css";
 @import "./ui/seen.css";
 @import "./motion.css";
 @import "./easy-read.css";
@@ -162,6 +163,8 @@
   --z-float: 30;
   --z-surface: 55;
   --z-overlay: 60;
+  /* The window's own buttons (shell/frame): over a dialog and what it dims, and under a menu that needs the room. */
+  --z-window: 65;
   --z-popover: 70;
   --z-submenu: 80;
   --z-toast: 90;
@@ -188,8 +191,8 @@
   --motion-fast: 90ms;
   --motion-base: 140ms;
   --motion-slow: 200ms;
-  /* How long the pointer rests on a block before its tools come. */
-  --motion-rest: 250ms;
+  /* How long the pointer rests on a thing before that lights up or brings its tools (lib/motion.ts has it too). Passing by brings nothing. */
+  --motion-rest: 200ms;
   --ease-*: initial;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --default-transition-duration: var(--motion-fast);
@@ -435,6 +438,17 @@ body {
   background-color: color-mix(in srgb, var(--color-muted) 55%, transparent);
 }
 
+/* The room of a scroll bar is kept, whether there is one or not: words never move sideways as what they stand in gets too long for its
+   box, or short enough. Every box that scrolls says so itself (test/steady.test.ts); here are those without a style of their own.
+   `--bar` is how wide a bar is on this computer (lib/bar-width.ts): a margin it stands in is that much smaller. */
+:root {
+  --bar: 0px;
+}
+:where(.overflow-y-auto, .overflow-auto):not([data-scroll-root]),
+[data-scroll-root]:has(> .ui-frame:not(.is-full)) {
+  scrollbar-gutter: stable;
+}
+
 /* How close together rows and blocks stand (Settings). What can be pressed stays 24px tall. */
 [data-sidebar="compact"] nav[aria-label="Sidebar"] {
   --row-nav: 24px;
@@ -501,6 +515,7 @@ body {
   .kasten-side-panel,
   .kasten-page-source,
   .kasten-page-footer,
+  .kasten-headings,
   .kasten-page-tail,
   .kasten-page-controls,
   .kasten-toasts,

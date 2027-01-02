@@ -199,7 +199,7 @@ describe("the PDF reader", () => {
     expect(thread.context).toEqual([
       { kind: "pdf", label: "A Zettelkasten primer · pp. 1-2 + 3 highlights", ref: [PRIMER, "pages:1-2", `highlights:${FIRST},${SECOND},${THIRD}`], origin: "added" },
     ]);
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
   });
 
   it("explains a highlight in the chat from its popover", async () => {

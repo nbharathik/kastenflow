@@ -61,6 +61,7 @@
 .ks-pc-text {
   max-height: 46vh;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 8px 12px;
   border: 1px solid var(--ks-line-strong);
   border-radius: var(--ks-radius-md);

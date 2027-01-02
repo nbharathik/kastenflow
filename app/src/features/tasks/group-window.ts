@@ -4,6 +4,7 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
+import { atOnce } from "../../lib/at-once";
 import type { ListKeys } from "../../ui/useListKeys";
 import type { TaskGroup } from "./filters";
 
@@ -61,7 +62,7 @@ export function useGroupWindow(scroller: RefObject<HTMLElement | null>, keys: Li
     if (!box) return;
     measure();
     box.addEventListener("scroll", measure, { passive: true });
-    const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(atOnce(measure));
     sized?.observe(box);
     return () => {
       box.removeEventListener("scroll", measure);

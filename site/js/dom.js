@@ -65,17 +65,3 @@ export function mark() {
 
 /** Resolves after `ms`, or at once when motion is reduced. */
 export const wait = (ms) => new Promise((done) => setTimeout(done, still ? 0 : ms));
-
-/** Runs `run` once, when `el` is first well in view. */
-export function whenSeen(el, run) {
-  if (!("IntersectionObserver" in window)) return run();
-  const seen = new IntersectionObserver(
-    (entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      seen.disconnect();
-      run();
-    },
-    { threshold: 0.35 },
-  );
-  seen.observe(el);
-}

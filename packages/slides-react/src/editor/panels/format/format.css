@@ -298,25 +298,6 @@
   outline-offset: -2px;
 }
 
-/* Tooltips stay inside the panel, which is often at the edge of the window: at the
-   right of a row they open leftward, and the first two buttons of a row open rightward. */
-.ks-sp-body .ks-sp-buttons > [data-tip]:hover::after,
-.ks-sp-body .ks-sp-buttons > [data-tip]:focus-visible::after,
-.ks-sp-body .ks-sp-cluster.is-end > [data-tip]:hover::after,
-.ks-sp-body .ks-sp-cluster.is-end > [data-tip]:focus-visible::after,
-.ks-sp-body .ks-segmented > [data-tip]:last-child:hover::after,
-.ks-sp-body .ks-segmented > [data-tip]:last-child:focus-visible::after {
-  left: auto;
-  right: 0;
-  transform: none;
-}
-.ks-sp-body .ks-sp-buttons > [data-tip]:nth-child(-n + 2):hover::after,
-.ks-sp-body .ks-sp-buttons > [data-tip]:nth-child(-n + 2):focus-visible::after {
-  left: 0;
-  right: auto;
-  transform: none;
-}
-
 /* The panel is narrow: a row of choices with words on them takes a little less room. */
 .ks-sp-body .ks-seg {
   min-width: 26px;

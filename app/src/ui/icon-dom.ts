@@ -18,6 +18,7 @@ export function iconElement(name: IconName, size = 16, strokeWidth = 1.75): SVGS
     "stroke-linecap": "round",
     "stroke-linejoin": "round",
     "aria-hidden": "true",
+    "data-icon": name,
   };
   for (const [key, value] of Object.entries(attrs)) svg.setAttribute(key, value);
   for (const [tag, parts] of ICONS[name]) {

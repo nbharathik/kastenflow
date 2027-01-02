@@ -1,7 +1,7 @@
 // A database's views as quiet tabs. The chosen one has a menu: rename,
-// duplicate, show as another kind, delete. "+" adds a view. Tabs are dragged
-// into order, or moved with Alt and an arrow key; a double click or F2
-// renames.
+// duplicate, show as another kind, delete. "+" adds a view. Where not all of
+// them fit, a button beside them lists all. Tabs are dragged into order, or
+// moved with Alt and an arrow key; a double click or F2 renames.
 
 import "./bar/bar.css";
 
@@ -10,6 +10,7 @@ import { useLayoutEffect, useState, type KeyboardEvent } from "react";
 import { scrollAcross } from "../../lib/scroll-column";
 import type { TagSchema, TagView, TagViewKind } from "../../lib/vault/types";
 import { Menu, openRowMenu, type MenuEntry } from "../../shell/Menu";
+import { useScrollEdges } from "../../shell/scroll-edges";
 import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
 import { useWorkspace } from "../workspace/store";
@@ -38,14 +39,21 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
   const undated = !(schema?.properties ?? []).some((p) => p.type === "date");
   const reorder = (from: number, to: number) => onSave([...moveSort(views, from, to)], views[active]!.name, { text: `Moved the view “${views[from]!.name}”` });
   const { list, onPointerDown } = useReorder<HTMLDivElement>("x", reorder);
+  const more = useScrollEdges(list, views);
 
   // The chosen tab is in sight, also when there are more than fit. Only the row moves:
   // scrollIntoView would take the page along to a database further down on it.
   const chosen = views[active]?.name;
+  const clipped = more.start || more.end;
   useLayoutEffect(() => {
-    const tab = list.current?.querySelector('[aria-selected="true"]');
-    if (tab && list.current) scrollAcross(tab, list.current);
-  }, [chosen, list]);
+    const row = list.current;
+    const tab = row?.querySelector('[aria-selected="true"]')?.parentElement;
+    if (!row || !tab) return;
+    scrollAcross(tab, row);
+    // Past the first and the last is only the row's own edge, which is no view out of sight.
+    if (!tab.nextElementSibling) row.scrollLeft = row.scrollWidth;
+    else if (!tab.previousElementSibling) row.scrollLeft = 0;
+  }, [chosen, clipped, list]);
 
   /** Runs `make` with a schema that has a date: a timeline places pages by one, so a database without gets one first. */
   const dated = async (kind: TagViewKind, make: (schema: TagSchema | null) => void) => {
@@ -116,7 +124,7 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
 
   return (
     <div className="kasten-bar-tabs">
-      <div ref={list} role="tablist" aria-label="Views" className="kasten-bar-tablist" onPointerDown={onPointerDown}>
+      <div ref={list} role="tablist" aria-label="Views" className={`kasten-bar-tablist${more.start ? " is-clipped-start" : ""}${more.end ? " is-clipped-end" : ""}`} onPointerDown={onPointerDown}>
         {views.map((view, i) =>
           renaming === i ? (
             <RenameField
@@ -145,6 +153,11 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
           ),
         )}
       </div>
+      {clipped && (
+        <Menu label="All views" align="left" buttonClass="ui-icon-btn is-sm kasten-bar-tool" items={views.map((view, i) => ({ id: view.name, label: view.name, icon: small(KIND_ICONS[view.type]), checked: i === active, onSelect: () => onSelect(i) }))}>
+          <Icon name="chevron-down" className="size-[15px]" />
+        </Menu>
+      )}
       <Menu label="Add a view" align="left" buttonClass="ui-icon-btn is-sm kasten-bar-tool" items={kinds(add)}>
         <Icon name="plus" className="size-[15px]" />
       </Menu>

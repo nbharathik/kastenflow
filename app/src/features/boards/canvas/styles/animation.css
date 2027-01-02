@@ -43,6 +43,10 @@
   border-radius: var(--radius-md);
   background: var(--color-canvas);
 }
+.kasten-animation-card[data-picked] .ka[data-quiet]:not(:fullscreen) .ka-row {
+  opacity: 1;
+  pointer-events: auto;
+}
 .kasten-animation-card .ka-row[aria-hidden="true"] {
   display: none;
 }

@@ -133,6 +133,40 @@ it("a picture that changed under the same name can be sent", async () => {
   }
 });
 
+it("sends a page that is a project by now as it went out, alone", async () => {
+  await (api.send as unknown as () => Promise<unknown>)();
+  const path = "projects/alpha/_project.md";
+  state.items[0]!.path = path;
+  usePublish.setState({ request: { kind: "project", path, title: "Alpha" } });
+  render(<PublishDialog />);
+  const all = await screen.findByRole<HTMLInputElement>("checkbox", { name: "With its sub-pages" });
+  expect(all.checked).toBe(false);
+  expect(api.source).toHaveBeenLastCalledWith({ kind: "page", path, subpages: false, skip: [] });
+  expect(screen.getByText("Nothing changed since it was published")).toBeTruthy();
+  fireEvent.click(all);
+  await waitFor(() => expect(api.source).toHaveBeenLastCalledWith({ kind: "page", path, subpages: true, skip: [] }));
+});
+
+it("publishes a project whole, or its page alone", async () => {
+  const path = "projects/alpha/_project.md";
+  usePublish.setState({ request: { kind: "project", path, title: "Alpha" } });
+  render(<PublishDialog />);
+  const all = await screen.findByRole<HTMLInputElement>("checkbox", { name: "With its sub-pages" });
+  expect(all.checked).toBe(true);
+  expect(api.source).toHaveBeenLastCalledWith({ kind: "project", path, subpages: true, skip: [] });
+  fireEvent.click(all);
+  await waitFor(() => expect(api.source).toHaveBeenLastCalledWith({ kind: "page", path, subpages: false, skip: [] }));
+});
+
+it("a project published by an earlier version has nothing to send until something changed", async () => {
+  await (api.send as unknown as () => Promise<unknown>)();
+  Object.assign(state.items[0]!, { kind: "project", path: "projects/alpha/_project.md" });
+  usePublish.setState({ request: { kind: "project", path: "projects/alpha/_project.md", title: "Alpha" } });
+  render(<PublishDialog />);
+  expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "With its sub-pages" })).checked).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Update" }).disabled).toBe(true);
+});
+
 it("names the repository the pages are kept in", async () => {
   state.site = { ...SITE, public: true };
   render(<PublishDialog />);

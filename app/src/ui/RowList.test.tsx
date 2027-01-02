@@ -11,7 +11,7 @@ import { Row } from "./Row";
 import { RowGroup } from "./RowGroup";
 import { RowList } from "./RowList";
 import { RowWindow } from "./RowWindow";
-import { useListField, useListKeys, useListState, type ListOptions } from "./useListKeys";
+import { ROW_OPENED, useListField, useListKeys, useListState, type ListOptions } from "./useListKeys";
 
 const onOpen = vi.fn();
 const onNew = vi.fn();
@@ -74,6 +74,15 @@ describe("RowList", () => {
     fireEvent.click(within(screen.getByRole("toolbar")).getByRole("button", { name: "Let go" }));
     expect(picked()).toEqual([]);
     expect(screen.queryByRole("toolbar", { name: "Picked animals" })).toBeNull();
+  });
+
+  it("goes on from a row that was opened beside with the button at its icon", () => {
+    render(<List />);
+    act(() => void screen.getByText("Bee").dispatchEvent(new CustomEvent(ROW_OPENED, { bubbles: true })));
+    expect([current(), document.activeElement]).toEqual(["Bee", grid()]);
+    key("ArrowDown");
+    expect(current()).toBe("Cat");
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it("does nothing while a field has the focus or something else took the key", () => {

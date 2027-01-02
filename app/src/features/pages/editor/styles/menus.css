@@ -7,8 +7,9 @@
   max-width: 320px;
   max-height: min(60vh, 440px);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
-  padding: 4px;
+  padding: 4px max(0px, calc(4px - var(--bar))) 4px 4px;
   border-radius: var(--radius-lg);
   background: var(--notion-menu-bg);
   box-shadow: var(--notion-shadow);
@@ -118,8 +119,8 @@
   color: var(--notion-text-2);
 }
 
-/* The handle beside the hovered block: "+" and the grip (menus/handle.ts).
-   It is placed with a transform, so following the pointer never lays out. */
+/* The handle beside a block: "+" and the grip (menus/handle.ts).
+   It is placed with a transform, so moving it never lays out. */
 .kasten-page-editor .milkdown {
   position: relative;
 }
@@ -274,7 +275,7 @@
 
 /* The bar over picked words (menus/toolbar-view.ts). It is placed with a
    transform and only fades. */
-.kasten-toolbar {
+.kasten-text-bar {
   position: absolute;
   top: 0;
   left: 0;
@@ -302,14 +303,14 @@
   }
 }
 
-.kasten-toolbar-line {
+.kasten-text-bar-line {
   width: 1px;
   height: 18px;
   margin: 0 3px;
   background: var(--notion-line-soft);
 }
 
-.kasten-toolbar-item {
+.kasten-text-bar-item {
   display: grid;
   width: 28px;
   height: 28px;
@@ -341,14 +342,14 @@
   }
 }
 
-.kasten-page-editor .milkdown .kasten-toolbar-item:focus-visible {
+.kasten-page-editor .milkdown .kasten-text-bar-item:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-inset);
 }
 
 /* The AI panel (ai/AiPanel.tsx) takes the selection's place below it, and a link's field stands where the bar would. */
-.kasten-page-editor:has(.kasten-ai-host) .kasten-toolbar,
-.milkdown:has(:is(.milkdown-link-preview, .milkdown-link-edit)[data-show="true"]) .kasten-toolbar {
+.kasten-page-editor:has(.kasten-ai-host) .kasten-text-bar,
+.milkdown:has(:is(.milkdown-link-preview, .milkdown-link-edit)[data-show="true"]) .kasten-text-bar {
   display: none;
 }
 
@@ -388,7 +389,8 @@
 
 .kasten-lang-list {
   overflow-y: auto;
-  padding: 2px 4px 6px;
+  scrollbar-gutter: stable;
+  padding: 2px max(0px, calc(4px - var(--bar))) 6px 4px;
 }
 
 .kasten-lang-option {

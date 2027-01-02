@@ -4,7 +4,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { isDay, noon } from "../../core/dates";
-import { pageLanguage, type Block, type Footnote, type Inline, type Item, type Page, type Target } from "../../render/index";
+import { leadsTo, pageLanguage, type Block, type Footnote, type Inline, type Item, type Page, type Target } from "../../render/index";
 import { useApp } from "../context";
 import { Icon } from "../parts";
 import type { Route } from "../routes";
@@ -295,7 +295,8 @@ function InlineView({ node }: { node: Inline }): ReactNode {
 }
 
 /** Where a target leads in this app; null when it leads nowhere a person can go. */
-export function routeOf(target: Target, here: string): Route | null {
+export function routeOf(to: Target, here: string): Route | null {
+  const target = leadsTo(to);
   switch (target.to) {
     case "note": {
       const day = /^journal\/\d{4}\/(\d{4}-\d\d-\d\d)\.md$/.exec(target.path)?.[1];
@@ -343,6 +344,8 @@ export function TargetLink({ target, className, title, children }: { target: Tar
     );
   }
   const route = routeOf(target, path);
+  // A part of the app's Home is no page that is missing: it is drawn on the computer, and here it is its name.
+  if (!route && target.to === "view") return <span className={className}>{children}</span>;
   if (!route) {
     return (
       <span className={`${className} nowhere`} title="There is no page with this name yet">
@@ -375,6 +378,8 @@ export function toHeading(heading: string, root: ParentNode = document): boolean
 }
 
 function Mention({ target, label }: { target: Target; label: string }) {
+  // A part of the app's Home named in a sentence leads nowhere here.
+  if (target.to === "view") return label;
   const icon = target.to === "file" ? FILE_ICONS[target.kind] : target.to === "tag" ? "tag" : null;
   const emoji = target.to === "note" && target.icon && !target.icon.startsWith("icon:") && !/[A-Za-z0-9/.]/.test(target.icon) ? target.icon : "";
   return (

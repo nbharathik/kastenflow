@@ -69,6 +69,7 @@
   margin: 0;
   padding: 12px;
   overflow: auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--ks-line);
   border-radius: var(--ks-radius-md);
   color: var(--ks-ink);

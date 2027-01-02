@@ -2,14 +2,9 @@
    wrapped cells, a loose title column). Tokens only, so light and dark follow
    the theme. */
 
-/* A group's header row: as high as a row, a little darker than the rows. */
+/* A group's header row: as high as a row. */
 .kasten-table-group {
-  --cell-bg: color-mix(in srgb, var(--color-ink) 3%, var(--color-canvas));
   font-weight: 500;
-
-  &:hover {
-    --cell-bg: color-mix(in srgb, var(--color-ink) 5%, var(--color-canvas));
-  }
 
   & > .kasten-table-cell {
     border-right-color: transparent;

@@ -86,7 +86,7 @@ export function PosterField({ session, value, onPick, label = "Poster" }: Poster
                   role="listitem"
                   className={`ks-btn ks-cs-pic${picture.path === path ? " is-on" : ""}`}
                   aria-label={picture.name}
-                  data-tip={picture.name}
+                  title={picture.name}
                   onClick={() => {
                     menu.close();
                     onPick(picture.path);

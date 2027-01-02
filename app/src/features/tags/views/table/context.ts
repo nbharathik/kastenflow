@@ -11,7 +11,7 @@ import type { SubDrop } from "./sub-drop";
 
 /** Row and header heights, in px; rows are all one height so they can be
  * windowed. They match --row-h and --head-h in table.css. */
-export const ROW_HEIGHT = 34;
+export const ROW_HEIGHT = 36;
 export const HEAD_HEIGHT = 34;
 
 /** Where the active cell goes after an edit: Tab moves on, Shift+Tab back. */

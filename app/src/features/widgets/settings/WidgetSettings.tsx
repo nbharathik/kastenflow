@@ -122,7 +122,7 @@ function PartForm({ part, root, change }: { part: Part; root: Part; change(chang
           {open ? "Less" : "More"}
         </Button>
       )}
-      {open && <div data-fold-body="" className="kasten-w-set-form">{more.map(row)}</div>}
+      {open && <div className="kasten-w-set-form">{more.map(row)}</div>}
     </FoldBox>
   );
 }

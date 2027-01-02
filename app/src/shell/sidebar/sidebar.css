@@ -5,7 +5,7 @@
 @layer theme, base, crepe, components, utilities;
 
 @layer components {
-  /* Its place beside the page. The page takes the room at once; the sidebar slides over it. */
+  /* Its place beside the page, there or gone in one picture with the page's own. */
   .side-dock {
     position: relative;
     width: var(--side-w);
@@ -20,26 +20,15 @@
     inset: 0 auto 0 0;
     width: var(--side-w);
     max-width: calc(100vw - var(--space-12));
-    transition:
-      translate var(--motion-slow) var(--ease-standard),
-      opacity var(--motion-slow) var(--ease-standard),
-      visibility 0s;
   }
   .side-dock:not([data-state="open"]) > .side-slide {
     z-index: var(--z-surface);
   }
   .side-dock[data-state="hidden"] > .side-slide {
     visibility: hidden;
-    translate: -100% 0;
-    transition-delay: 0s, 0s, var(--motion-slow);
   }
   .side-dock[data-state="over"] > .side-slide {
     box-shadow: var(--shadow-pop);
-  }
-  /* Less motion: it fades where it stands. */
-  :root[data-motion-reduced] .side-dock[data-state="hidden"] > .side-slide {
-    opacity: 0;
-    translate: none;
   }
   .side-edge {
     position: absolute;
@@ -98,7 +87,10 @@
     min-height: 84px;
     flex: 0 1 auto;
     margin-top: 6px;
+    /* As wide as the pages under them, which keep the room of their scroll bar. */
+    padding-right: max(0px, calc(var(--bar) - 6px));
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .side-view {
     display: flex;
@@ -119,6 +111,7 @@
   }
   .side-view:hover {
     background: var(--color-hover);
+    transition: background-color 0s var(--motion-rest);
   }
   .side-view:is(:active, [aria-current]) {
     background: var(--color-selected);
@@ -154,8 +147,10 @@
     min-height: 112px;
     flex: 1 1 0;
     margin: 0 -6px;
-    padding: 0 6px var(--space-2);
+    /* The scroll bar stands in the margin; its room is kept (styles.css). */
+    padding: 0 max(0px, calc(6px - var(--bar))) var(--space-2) 6px;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .side-tree-box {
     position: relative;
@@ -201,7 +196,8 @@
     font-weight: 500;
   }
   .side .side-tree.is-nav:not([data-by-keys]) .side-head:hover {
-    background: linear-gradient(var(--color-hover), var(--color-hover)), var(--color-panel);
+    background: color-mix(in srgb, var(--color-ink) 6%, var(--color-panel));
+    transition: background-color 0s var(--motion-rest);
   }
   .side-head-name {
     min-width: 0;
@@ -239,9 +235,6 @@
     rotate: 90deg;
   }
 
-  .side-none {
-    color: var(--color-muted);
-  }
   /* A name being typed has its own frame. */
   .side .side-tree .side-row:has(.side-field) {
     outline: none;
@@ -316,12 +309,6 @@
     font-size: var(--text-13);
     user-select: text;
     -webkit-user-select: text;
-  }
-  .side-naming {
-    display: flex;
-    height: var(--row-nav);
-    align-items: center;
-    padding: 0 2px 0 var(--side-gutter);
   }
 
   /* Dragging: the row stays behind faint, a line or a wash shows where it would land. */
@@ -483,6 +470,7 @@
     min-height: 0;
     flex: 0 1 auto;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .side-all-head {
     padding: var(--space-2) var(--space-2) var(--space-1);
@@ -540,6 +528,7 @@
   }
   .side-order:not(.is-held) .side-order-row:hover {
     background: var(--color-hover);
+    transition: background-color 0s var(--motion-rest);
   }
   .side-order-grip {
     display: grid;

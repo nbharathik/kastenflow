@@ -6,6 +6,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { editorKeys } from "../features/shortcuts/editor-keys";
 import { journalOf } from "../features/journal/day-path";
 import { goToSlides } from "../features/slides/return-to-slides";
+import { isHomePlace } from "../features/workspace/home-page";
 import { useWorkspace, type OpenHow } from "../features/workspace/store";
 import { openSettingsAt } from "../features/workspace/views/settings/jump";
 import { Icon } from "../ui/Icon";
@@ -16,7 +17,8 @@ import { PointMenu } from "./PointMenu";
 
 /** Whether `id` is the view in the focused tab; a page in the journal folder is the journal, and a project's journal is the project. */
 export function useActive(id: string): boolean {
-  return useWorkspace(({ place }) => {
+  return useWorkspace(({ place, notes }) => {
+    if (id === "home") return isHomePlace(notes, place);
     if (id === "journal") return place.view === "journal" ? journalOf(place.path) === null : place.view === "page" && Boolean(place.path?.startsWith("journal/"));
     return showsNav(place, id);
   });

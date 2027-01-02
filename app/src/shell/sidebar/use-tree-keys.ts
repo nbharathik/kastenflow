@@ -18,9 +18,6 @@ import { foldRow, foldSection, newNear, openRow, pathOfRow, startRename, stepRow
 import type { SideRow, SideSection } from "./rows";
 import { SECTION_VIEW } from "./sections";
 
-/** Rows that say something and do nothing. */
-const SILENT = new Set(["none", "naming"]);
-
 export interface Tree {
   sections: readonly SideSection[];
   row(id: string): SideRow | undefined;
@@ -47,15 +44,15 @@ interface Acts {
   above(): void;
 }
 
-/** The row that stands for the open page: in its own section rather than among the Favourites or the recent ones. */
+/** The row that stands for the open page, or the one it lies in: in its own section rather than among the Favourites or the recent ones. */
 function activeRow({ sections }: Tree): SideRow | undefined {
-  const rows = sections.filter((s) => !s.folded).flatMap((s) => s.rows.filter((r) => r.active));
+  const rows = sections.filter((s) => !s.folded).flatMap((s) => s.rows.filter((r) => r.active || r.holds));
   return rows.find((r) => r.section !== "Favourites" && r.section !== "Recent") ?? rows[0];
 }
 
 export function useTreeKeys(tree: Tree, acts: Acts): { keys: ListKeys; onKeyDown(event: KeyboardEvent): void } {
   const { sections } = tree;
-  const rows = useMemo<ListGroup[]>(() => sections.map((s) => ({ id: s.head, folded: s.folded, items: s.rows.filter((r) => !SILENT.has(r.kind)).map((r) => r.id) })), [sections]);
+  const rows = useMemo<ListGroup[]>(() => sections.map((s) => ({ id: s.head, folded: s.folded, items: s.rows.map((r) => r.id) })), [sections]);
   const peeked = usePeek((s) => (s.peek?.mode === "side" ? s.peek.path : null));
   /** Where a "Show more" stood that the keys were on: the first of the rows it brought takes them. */
   const brought = useRef<{ section: string; at: number } | null>(null);
@@ -103,15 +100,14 @@ export function useTreeKeys(tree: Tree, acts: Acts): { keys: ListKeys; onKeyDown
       const section = tree.section(id);
       const row = tree.row(id);
       if (!section) return null;
-      const next = (from: number) => section.rows.slice(from).find((r) => !SILENT.has(r.kind));
       if (!row) {
         if (section.folded === right) foldSection(section.id, !right);
-        else if (right) return next(0)?.id ?? null;
+        else if (right) return section.rows[0]?.id ?? null;
         return null;
       }
       if (right) {
         if (!row.open) foldRow(row, true);
-        const inside = row.open ? next(section.rows.indexOf(row) + 1) : undefined;
+        const inside = row.open ? section.rows[section.rows.indexOf(row) + 1] : undefined;
         return inside?.parent === row.id ? inside.id : null;
       }
       return row.open && foldRow(row, false) ? null : (row.parent ?? section.head);

@@ -33,7 +33,7 @@ describe("a row", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("opens the explanation on hover, keeps it when clicked, and closes it with Escape or a click elsewhere", () => {
+  it("opens the explanation with a click and not because the pointer passes, and closes it with Escape or a click elsewhere", () => {
     render(
       <>
         <Row id="appearance.zoom">{control}</Row>
@@ -43,8 +43,6 @@ describe("a row", () => {
     const help = screen.getByRole("button", { name: "About Interface size" });
     const tip = help.parentElement!;
     fireEvent.mouseEnter(tip);
-    expect(screen.getByRole("status")).toBeTruthy();
-    fireEvent.mouseLeave(tip);
     expect(screen.queryByRole("status")).toBeNull();
 
     fireEvent.click(help);

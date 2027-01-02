@@ -1,6 +1,6 @@
 // A widget in a page, with what a person can do to it: its settings, changing
 // it by asking, and its lines as text. The buttons stand at its top right and
-// show on hover, while something in it has the keys, and while it is picked.
+// come with a click: while something in it has the keys, and while it is picked.
 
 import "./page-widget.css";
 

@@ -29,7 +29,7 @@ impl Kasten {
         let record = Record::read(&self.vault)?;
         let notes = self.list()?;
         let mut source = source::gather(&self.vault, &Tree::of(&notes), ask, &record.items)?;
-        if ask.kind == PublishKind::Project {
+        if ask.whole_project() {
             source.left_out.extend(self.project_files(&source.path)?);
         }
         Ok(source)

@@ -1,5 +1,5 @@
 // Settings → AI agents → How much agents may do: three cards, the time box that
-// Autonomous brings, a mode per project, and the plain states around them.
+// Auto brings, a mode per project, and the plain states around them.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,8 +50,8 @@ describe("Settings → how much agents may do", () => {
     await open();
     expect(screen.queryByRole("button", { name: "Allow on this computer" })).toBeNull();
     const view = useAgentMode.getState().view!;
-    act(() => useAgentMode.setState({ view: { ...view, waiting: ["Agents work in Autonomous instead of Balanced"] } }));
-    expect(screen.getByRole("listitem").textContent).toBe("Agents work in Autonomous instead of Balanced");
+    act(() => useAgentMode.setState({ view: { ...view, waiting: ["Agents are on Auto instead of Balanced"] } }));
+    expect(screen.getByRole("listitem").textContent).toBe("Agents are on Auto instead of Balanced");
     vi.mocked(invoke).mockResolvedValueOnce({ ...view, mode: "autonomous", waiting: [] });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Allow on this computer" })));
     expect(invoke).toHaveBeenCalledWith("allow_agents_waiting");
@@ -61,27 +61,27 @@ describe("Settings → how much agents may do", () => {
   it("offers three modes with a sentence each, on Balanced to begin with", async () => {
     const group = await open();
     const radios = within(group).getAllByRole("radio");
-    expect(radios.map((r) => r.getAttribute("aria-labelledby") && document.getElementById(r.getAttribute("aria-labelledby")!)?.textContent)).toEqual(["Review everything", "Balanced", "Autonomous"]);
+    expect(radios.map((r) => r.getAttribute("aria-labelledby") && document.getElementById(r.getAttribute("aria-labelledby")!)?.textContent)).toEqual(["Ask first", "Balanced", "Auto"]);
     await vi.waitFor(() => expect((within(group).getByRole("radio", { name: "Balanced" }) as HTMLInputElement).checked).toBe(true));
-    expect(within(group).getByRole("radio", { name: "Review everything" }).getAttribute("aria-describedby")).toBeTruthy();
-    expect(group.textContent).toContain("Every change an agent wants to make waits for you");
-    // The time box belongs to Autonomous: not shown before.
+    expect(within(group).getByRole("radio", { name: "Ask first" }).getAttribute("aria-describedby")).toBeTruthy();
+    expect(group.textContent).toContain("Every change waits for your OK.");
+    // The time box belongs to Auto: not shown before.
     expect(screen.queryByRole("radiogroup", { name: "For" })).toBeNull();
   });
 
   it("sets the vault's mode with one click", async () => {
     const group = await open();
     await vi.waitFor(() => expect(within(group).getByRole("radio", { name: "Balanced" }).hasAttribute("disabled")).toBe(false));
-    await act(async () => fireEvent.click(within(group).getByRole("radio", { name: "Review everything" })));
+    await act(async () => fireEvent.click(within(group).getByRole("radio", { name: "Ask first" })));
     expect(saved).toEqual([{ mode: "review", until: null, projects: {} }]);
-    expect((within(group).getByRole("radio", { name: "Review everything" }) as HTMLInputElement).checked).toBe(true);
+    expect((within(group).getByRole("radio", { name: "Ask first" }) as HTMLInputElement).checked).toBe(true);
   });
 
-  it("starts Autonomous for an hour and offers the other time boxes", async () => {
+  it("starts Auto for an hour and offers the other time boxes", async () => {
     const group = await open();
-    await vi.waitFor(() => expect(within(group).getByRole("radio", { name: "Autonomous" }).hasAttribute("disabled")).toBe(false));
+    await vi.waitFor(() => expect(within(group).getByRole("radio", { name: "Auto" }).hasAttribute("disabled")).toBe(false));
     const before = Date.now();
-    await act(async () => fireEvent.click(within(group).getByRole("radio", { name: "Autonomous" })));
+    await act(async () => fireEvent.click(within(group).getByRole("radio", { name: "Auto" })));
     expect(saved).toHaveLength(1);
     expect(saved[0]!.mode).toBe("autonomous");
     const end = Date.parse(saved[0]!.until!);
@@ -97,10 +97,10 @@ describe("Settings → how much agents may do", () => {
     expect(screen.getByText("On until you turn it off")).toBeTruthy();
   });
 
-  it("leaving Autonomous drops the time box", async () => {
+  it("leaving Auto drops the time box", async () => {
     const group = await open();
-    await vi.waitFor(() => expect(within(group).getByRole("radio", { name: "Autonomous" }).hasAttribute("disabled")).toBe(false));
-    await act(async () => fireEvent.click(within(group).getByRole("radio", { name: "Autonomous" })));
+    await vi.waitFor(() => expect(within(group).getByRole("radio", { name: "Auto" }).hasAttribute("disabled")).toBe(false));
+    await act(async () => fireEvent.click(within(group).getByRole("radio", { name: "Auto" })));
     await act(async () => fireEvent.click(within(group).getByRole("radio", { name: "Balanced" })));
     expect(saved.at(-1)).toEqual({ mode: "balanced", until: null, projects: {} });
     expect(screen.queryByRole("radiogroup", { name: "For" })).toBeNull();
@@ -114,7 +114,7 @@ describe("Settings → how much agents may do", () => {
     await vi.waitFor(() => expect(thesis.hasAttribute("disabled")).toBe(false));
     await act(async () => fireEvent.change(thesis, { target: { value: "review" } }));
     expect(saved).toEqual([{ mode: "balanced", until: null, projects: { thesis: "review" } }]);
-    // Autonomous in a project starts a time box too.
+    // Auto in a project starts a time box too.
     const trip = screen.getByRole("combobox", { name: "Agents in Trip" });
     await act(async () => fireEvent.change(trip, { target: { value: "autonomous" } }));
     expect(saved[1]!.projects).toEqual({ thesis: "review", trip: "autonomous" });
@@ -138,7 +138,7 @@ describe("Settings → how much agents may do", () => {
     const group = await open();
     await vi.waitFor(() => expect(within(group).getByRole("radio", { name: "Balanced" }).hasAttribute("disabled")).toBe(false));
     vi.spyOn(vault, "setAgentPolicy").mockRejectedValueOnce(new Error("Could not write the settings"));
-    await act(async () => fireEvent.click(within(group).getByRole("radio", { name: "Review everything" })));
+    await act(async () => fireEvent.click(within(group).getByRole("radio", { name: "Ask first" })));
     expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Could not write the settings");
     expect((within(group).getByRole("radio", { name: "Balanced" }) as HTMLInputElement).checked).toBe(true);
   });

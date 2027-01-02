@@ -5,7 +5,7 @@ import type { Element, ExpandComposite, ExpandedComposite } from "@kasten-slides
 
 import { INSERTABLE, isCompositeType } from "../composite-kinds.ts";
 import { insertComposite } from "../insert-composite.ts";
-import { slideLink } from "../slide-link.ts";
+import { isFilled } from "../make/kinds.ts";
 import { selectedElements } from "../session/scope.ts";
 import { openPalette } from "./chrome.ts";
 import type { Command } from "./types.ts";
@@ -17,9 +17,6 @@ import type { Command } from "./types.ts";
  */
 export const ungroupable = (element: Element): boolean => isCompositeType(element.type) && element.type !== "math";
 
-/** What a new QR code holds when the slide links to nothing: an address to look at and then change. */
-export const SAMPLE_QR_ADDRESS = "https://example.com";
-
 const insertCommands: Command[] = INSERTABLE.map(
   (spec): Command => ({
     id: `insert.${spec.kind}`,
@@ -28,20 +25,20 @@ const insertCommands: Command[] = INSERTABLE.map(
     run: ({ session, ui }) => {
       // A page or a video is made from an address, and a citation from the works chosen: a dialog asks for them.
       if (spec.asks) ui.openDialog(spec.asks);
-      // A QR code starts as the address the slide links to, so that the slide can hand its page out.
-      else if (spec.kind === "qr") insertComposite(session, "qr", { address: slideLink(session.slide) ?? SAMPLE_QR_ADDRESS });
+      // What is made of numbers or words is chosen and filled in first.
+      else if (spec.kind === "chart" || isFilled(spec.kind)) ui.openMake({ kind: spec.kind });
       else insertComposite(session, spec.kind);
     },
   }),
 );
 
-/** The other charts the menu offers by name; "Chart" is the bar chart. The type can be switched in the format options afterwards. */
+/** The charts that are also looked for by name: the window of a chart opens on them. */
 const chartCommands: Command[] = (["line", "pie"] as const).map(
   (chart): Command => ({
     id: `insert.chart.${chart}`,
-    label: chart === "line" ? "Line chart" : "Pie chart",
+    label: chart === "line" ? "Line chart…" : "Pie chart…",
     icon: chart === "line" ? "chart-line" : "chart-pie",
-    run: ({ session }) => void insertComposite(session, "chart", { chart }),
+    run: ({ ui }) => ui.openMake({ kind: "chart", chart }),
   }),
 );
 

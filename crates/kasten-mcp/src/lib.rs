@@ -5,6 +5,7 @@
 
 mod agent_guide;
 pub mod animation_words;
+mod blanks;
 mod board_help;
 pub mod bridge;
 pub mod build;

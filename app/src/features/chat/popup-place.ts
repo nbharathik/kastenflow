@@ -1,5 +1,5 @@
-// Where the pop-up chat stands and how large it is: one of the four corners of
-// the area beside the sidebar, and a size the person drags. Kept in the
+// Where the mini chat stands and how large it is: one of the four corners of
+// the pages' room, and a size the person drags. Kept in the
 // browser's storage like the width of the chat at the side; what is stored is
 // checked, since anything may be there.
 
@@ -17,7 +17,7 @@ export interface Area {
 }
 
 export const POPUP = { width: 380, height: 560, minWidth: 320, minHeight: 320, maxWidth: 720, maxHeight: 1000 } as const;
-/** From the pop-up, and from the AI button, to the window's edges. */
+/** From the mini chat, and from the AI button, to the edges of that room. */
 export const GAP = 12;
 /** How large the AI button is (ai-button.css), and what stays free between it and what stands over it. */
 export const BUTTON = 32;
@@ -26,8 +26,10 @@ export const APART = 8;
 export const OVER_BUTTON = GAP + BUTTON + APART;
 /** The tabs and the pane's row stay free. */
 export const UNDER_BARS = 84;
-/** Narrower than this, the pop-up has the whole width, from the bottom. */
-export const SHEET_BELOW = 560;
+/** The row of tabs, where the window's own buttons are (`--bar-tabs`). */
+const TABS = 36;
+/** Narrower than this, it has the whole width, from the bottom. */
+export const SHEET_BELOW = 440;
 export const PLACE_KEY = "kasten.chat.popup";
 
 const CORNERS: readonly Corner[] = ["br", "bl", "tr", "tl"];
@@ -67,8 +69,8 @@ export function limitsIn(area: Area, corner: Corner, button: boolean): { maxWidt
   const { top, bottom } = edgesOf(corner, button);
   return {
     maxWidth: Math.min(POPUP.maxWidth, Math.max(0, area.width - GAP * 2)),
-    // Under a low window's bars there would be too little: it may then reach up to the window's edge.
-    maxHeight: Math.min(POPUP.maxHeight, area.height - top - bottom >= POPUP.minHeight ? area.height - top - bottom : Math.max(0, area.height - bottom - 8)),
+    // Under a low window's bars there would be too little: it may then reach up to the tabs.
+    maxHeight: Math.min(POPUP.maxHeight, area.height - top - bottom >= POPUP.minHeight ? area.height - top - bottom : Math.max(0, area.height - TABS - bottom - 8)),
   };
 }
 

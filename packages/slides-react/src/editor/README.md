@@ -108,7 +108,7 @@ into it are applied with `applyIntoLast`, which keeps them in the step that made
 `openContextMenu`, `setPreviewStep`, `setFullScreen`/`toggleFullScreen`, `setLintBadges`/`toggleLintBadges`, `setNewSlides`,
 `playTransition`/`endTransitionPreview` (the Transitions panel plays what is picked on the slide beside it), `zoomBy(factor, about?, to?)`
 (a wheel or a pinch: continuous, about a place in the window) and `takeZoomIntent()` (what the canvas reads of the last zoom).
-`setZoom(zoom, { about, instant })` says which place stays where it is and whether the zoom glides. `useUiState(ui)` draws a
+`setZoom(zoom, { about })` says which place stays where it is. `useUiState(ui)` draws a
 component again only for the keys it read while drawing (a component that reads none follows every change, and `actionsRevision`
 always reaches every caller). `ui.actions` holds what
 the host lets the editor do: `present`, `exportAs`, `print`, `close`, `home` (the title bar's Home button and Alt+Home appear only when the host gives it; `close` is Back, the place the person came from), and `fullScreen` (optional). `ui.areas` notes where the focus
@@ -122,7 +122,7 @@ setting, which also zeroes its `--motion-*` tokens, mapped to `--ks-fast`), and,
 asks to reduce motion. `play(node, keyframes, options)` does nothing in a browser without `Element.animate`. The filmstrip
 moves rows by FLIP from the layout's own numbers (`filmstrip/row-motion.ts`), never by measuring. The durations and the
 easing are the host's tokens: `--ks-fast`, `--ks-base`, `--ks-slow` and `--ks-ease` (KastenFlow maps `--motion-*` and
-`--ease-standard` onto them), read through `fastMs`, `moveMs`, `slowMs` and `EASE`.
+`--ease-standard` onto them), read through `fastMs`, `moveMs` and `EASE`.
 
 ### A gesture on the slide (`canvas/`)
 
@@ -139,10 +139,10 @@ gap marks, which fade out), the selection rectangle, the shape being drawn, the 
 is taken away in the event that ends the gesture, before the operation is applied; Escape glides what was slid back.
 
 `stage-zoom.ts` zooms about the pointer for a wheel with Ctrl or a pinch (a listener that is not passive), and for any other zoom
-(`ui.setZoom(zoom, { about, instant })`) lays the slide out at its new size and lets the browser glide it from the old one; the
-stage scrolls to keep the place under `about` where it was. `pan.ts` pans with the middle button or Space held, `edge-scroll.ts`
+(`ui.setZoom(zoom, { about })`) draws the slide once at its new size; the stage scrolls to keep the place under `about` where it was. `pan.ts` pans with the middle button or Space held, `edge-scroll.ts`
 carries the stage when a drag reaches its edge. `glide.ts` glides the elements an undo, a redo, an align or a quarter turn moved
-(`state.settle`; `session.glide(change)` marks such a change) and fades another slide in.
+(`state.settle`; `session.glide(change)` marks such a change). What takes room in the window (the strip, a panel, the column, the
+notes, a fold) is there or gone in one picture with the slide beside it: words that move step by step are seen to blur and shake.
 
 Taps of the arrow keys on the same elements, with nothing between them, are one step of undo (`ElementCommands.nudge`,
 `BURST_MS`). The filmstrip's drag holds copies of the thumbnails under the pointer (`DragBadge`), closes the rows up behind them

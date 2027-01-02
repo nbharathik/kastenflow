@@ -4,6 +4,8 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
+import { atOnce } from "./at-once";
+
 /** Rows drawn above and below the ones on screen. */
 const OVERSCAN = 6;
 /** The height taken for the pane when it cannot be measured. */
@@ -22,11 +24,16 @@ export interface Windowed<E extends HTMLElement = HTMLUListElement> {
   after: number;
 }
 
-/** What scrolls the list: the pane's scroller or a view's own box marked `data-scroll-rows` or `data-scroll-list`, or else the nearest box that scrolls. */
-function scrollerOf(el: HTMLElement | null): HTMLElement | null {
+const scrolls = (box: HTMLElement) => /auto|scroll/.test(getComputedStyle(box).overflowY);
+
+/** What scrolls a list: the pane's scroller, a page's own, a view's box marked `data-scroll-rows` or `data-scroll-list`, or else the nearest box that scrolls. */
+export function scrollerOf(el: HTMLElement | null): HTMLElement | null {
+  // A page scrolls by itself, but not in the side peek, where what is around it does.
+  const page = el?.closest<HTMLElement>(".kasten-page-main");
   const root = el?.closest<HTMLElement>("[data-scroll-root], [data-scroll-rows], [data-scroll-list]");
+  if (page && !(root && page.contains(root)) && scrolls(page)) return page;
   if (root) return root;
-  for (let box = el?.parentElement ?? null; box; box = box.parentElement) if (/auto|scroll/.test(getComputedStyle(box).overflowY)) return box;
+  for (let box = el?.parentElement ?? null; box; box = box.parentElement) if (scrolls(box)) return box;
   return null;
 }
 
@@ -60,7 +67,7 @@ export function useWindow<E extends HTMLElement = HTMLUListElement>(count: numbe
     scroller?.addEventListener("scroll", measure, { passive: true });
     window.addEventListener("resize", measure);
     // The pane may grow without the window, and what stands above the list may push it down: every box round the list tells.
-    const watch = new ResizeObserver(measure);
+    const watch = new ResizeObserver(atOnce(measure));
     for (let box: HTMLElement | null = list.current; box; box = box === scroller ? null : box.parentElement) watch.observe(box);
     return () => {
       watch.disconnect();

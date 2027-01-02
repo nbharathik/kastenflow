@@ -9,12 +9,11 @@ import { holdCover } from "../ui/covers.ts";
 import { popoverLayer, wearLookOf } from "../ui/popover-layer.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useUiState } from "../useUi.ts";
-import { textAt } from "./cells.ts";
 import { besideChart } from "./place.ts";
 import { SheetGrid } from "./SheetGrid.tsx";
 import { SourcePane, canTakeTables } from "./SourcePane.tsx";
 import { followsTable, placeName } from "./source.ts";
-import { type ChartElement, type ChartSheet as Sheet, tableOf } from "./state.ts";
+import type { ChartElement, ChartSheet as Sheet } from "./state.ts";
 import "./chart-sheet.css";
 
 interface Props {
@@ -101,9 +100,6 @@ export function ChartSheet({ session, ui, sheet, chart, mark }: Props): JSX.Elem
     else sheet.close();
   };
 
-  const table = tableOf(chart);
-  const picked = sheet.shown(table, state.at);
-  const says = picked.odd && !state.typing ? `“${picked.text}” is not a number. The chart has ${textAt(table, state.at) || "nothing"} here.` : state.note;
   const context = { session, ui };
 
   return createPortal(
@@ -137,7 +133,7 @@ export function ChartSheet({ session, ui, sheet, chart, mark }: Props): JSX.Elem
           <>
             <SheetGrid sheet={sheet} state={state} chart={chart} theme={session.deck.theme} />
             <p className="ks-chs-says" role="status">
-              {says}
+              {sheet.says(chart)}
             </p>
             {followsTable(chart) || canTakeTables(session.host) ? (
               <div className="ks-chs-foot">

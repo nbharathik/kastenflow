@@ -45,7 +45,7 @@ function Pages(props: ViewProps) {
         <RowList label={list.label} keys={keys} still={typing.at !== null} {...list.handlers}>
           {groups
             ? groups.map((group) => (
-                <RowGroup key={group.head} id={group.head} name={group.label} mark={<GroupMark group={group} spec={list.spec!} schema={props.schema} />} onNew={list.canMakeIn ? list.newIn : undefined} newLabel="New page">
+                <RowGroup key={group.head} id={group.head} name={group.label} count={group.total} mark={<GroupMark group={group} spec={list.spec!} schema={props.schema} />} onNew={list.canMakeIn ? list.newIn : undefined} newLabel="New page">
                   {lines(group.paths)}
                   {list.canMakeIn && <NewLine glides head={group.head} group={group.label} typing={typing} keys={keys} />}
                 </RowGroup>

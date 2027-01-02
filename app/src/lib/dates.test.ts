@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysInMonth, isDay, isoDay, longDay, relativeTime, stampDay, startOfWeek, dueWords } from "./dates";
+import { daysInMonth, dueBrief, dueWords, isDay, isoDay, longDay, mentionDay, relativeTime, stampDay, startOfWeek } from "./dates";
 
 describe("isDay", () => {
   it("accepts days that exist, leap days included", () => {
@@ -103,6 +103,24 @@ describe("when a to-do is due, in a list", () => {
     expect(dueWords(today, today, "14:30")).toMatch(/^\S+ 14:30$/);
     expect(dueWords("2026-12-25", today)).not.toMatch(/25/);
     expect(dueWords("2026-12-26", today, "14:30")).toBe(`${words("2026-12-26", {})}, 14:30`);
-    expect(dueWords("2027-01-05", today)).toBe(words("2027-01-05", { year: "numeric" }));
+    // Near by, a day of the next year is clear without it.
+    expect(dueWords("2027-01-05", today)).toBe(words("2027-01-05", {}));
+    expect(dueWords("2027-07-05", today)).toBe(words("2027-07-05", { year: "numeric" }));
+  });
+
+  it("is shorter where there is little room: the weekday alone within a week, then the day", () => {
+    const today = "2026-12-24";
+    const brief = (day: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, options).format(new Date(`${day}T12:00`));
+    expect(dueBrief(today, today, "14:30")).toMatch(/^\S+ 14:30$/);
+    expect(dueBrief("2026-12-27", today, "14:30")).toBe(`${brief("2026-12-27", { weekday: "short" })} 14:30`);
+    expect(dueBrief("2027-01-20", today, "14:30")).toBe(`${brief("2027-01-20", { month: "short", day: "numeric" })}, 14:30`);
+    expect(dueBrief("2027-01-20", today)).toBe(brief("2027-01-20", { month: "short", day: "numeric" }));
+  });
+});
+
+describe("a day named in a text", () => {
+  it("has its year where no day is given to read it from", () => {
+    expect(mentionDay("2026-12-26", "")).toMatch(/2026/);
+    expect(mentionDay("2026-12-26", "2026-12-20")).not.toMatch(/2026/);
   });
 });

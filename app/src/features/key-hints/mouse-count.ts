@@ -6,7 +6,7 @@
 
 import { exampleOpen } from "../../lib/example";
 import { editing, modalOpen } from "../../lib/keys";
-import { splitTip } from "../../ui/Tooltips";
+import { splitTip } from "../../ui/tip";
 import { formatBinding, isMac } from "../shortcuts/keymap";
 import { GO_KEYS, goLabel, viewName } from "../shortcuts/go-keys";
 import { useKeys, writtenKey } from "../shortcuts/store";

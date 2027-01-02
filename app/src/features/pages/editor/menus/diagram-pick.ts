@@ -11,8 +11,7 @@ import { linksOf, type DiagramLink, type LinkProvider } from "../links";
 import type { Rect } from "../ui/dom";
 import { closesWith } from "../ui/close-with-editor";
 import { Popover, type MenuItem, type MenuSection } from "../ui/popover";
-import { markSpot, takeSpot } from "./embed-spot";
-import { placeEmbed } from "./mention";
+import { markSpot, placeEmbed, takeSpot } from "./embed-spot";
 import { findTitles } from "./mention-sections";
 
 const MOST = 8;

@@ -3,6 +3,7 @@
 
 import { useCallback, useLayoutEffect, useState, type RefObject } from "react";
 
+import { atOnce } from "../../lib/at-once";
 import { usePeek } from "../peek/store";
 import { openAt } from "../workspace/page/jump";
 import { usePlaceState } from "../workspace/place-state";
@@ -18,7 +19,7 @@ function useWide(frame: RefObject<HTMLElement | null>): boolean {
     if (!el) return;
     const look = () => setWide(el.clientWidth >= WIDE);
     look();
-    const watch = new ResizeObserver(look);
+    const watch = new ResizeObserver(atOnce(look));
     watch.observe(el);
     return () => watch.disconnect();
   }, [frame]);

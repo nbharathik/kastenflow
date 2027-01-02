@@ -20,6 +20,8 @@ describe("preview excerpts", () => {
       ["an $ unclosed one", "an $ unclosed one"],
       ["empty $$ here", "empty $$ here"],
       ["See ![A chart](../assets/a.png) here!", "See A chart here!"],
+      ["![[plan.png|300]] and ![[map.png|300x200]] and ![[Trip|The trip]]", "plan.png and map.png and The trip"],
+      ["![[Trip#Day 1|300]] [[Trip|300]]", "Trip 300"],
       [String.raw`$\frac{*a*}{[[b]]}$`, String.raw`\frac{*a*}{[[b]]}`],
       // Only punctuation is escaped: TeX and Windows paths keep their backslashes.
       [String.raw`Area $\pi r^2$ in C:\Users, not \$5 or \*this\*`, String.raw`Area \pi r^2 in C:\Users, not $5 or *this*`],

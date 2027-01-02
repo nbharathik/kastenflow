@@ -11,6 +11,7 @@ import { NumberField } from "../../ui/Fields.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Popover, usePopover } from "../../ui/Popover.tsx";
 import "./format.css";
+import { useWords } from "./live.ts";
 import type { Mixed } from "./values.ts";
 
 /** A label on the left and its control on the right. */
@@ -205,21 +206,17 @@ interface TextFieldProps {
 
 /** A line or a few lines of text. Enter or leaving the box commits (in a few lines Enter is a new line, and Ctrl+Enter commits); Escape puts back what was there. */
 export function TextField({ label, value, mixed, onCommit, placeholder, multiline, disabled, invalid }: TextFieldProps) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value, mixed]);
+  const words = useWords(value, mixed, onCommit);
   const id = useId();
-  const commit = () => {
-    if (text !== value) onCommit(text);
-  };
   const shared = {
     id,
-    value: text,
+    value: words.text,
     disabled,
     "aria-label": label,
     "aria-invalid": invalid || undefined,
     placeholder: mixed ? "Mixed" : placeholder,
-    onChange: (event: { target: { value: string } }) => setText(event.target.value),
-    onBlur: commit,
+    onChange: (event: { target: { value: string } }) => words.type(event.target.value),
+    onBlur: words.leave,
   };
   return multiline ? (
     <textarea
@@ -227,8 +224,8 @@ export function TextField({ label, value, mixed, onCommit, placeholder, multilin
       rows={3}
       {...shared}
       onKeyDown={(event) => {
-        if (event.key === "Escape") setText(value);
-        else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) commit();
+        if (event.key === "Escape") words.back();
+        else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) words.commit();
       }}
     />
   ) : (
@@ -236,8 +233,8 @@ export function TextField({ label, value, mixed, onCommit, placeholder, multilin
       className="ks-input ks-sp-text"
       {...shared}
       onKeyDown={(event) => {
-        if (event.key === "Enter") commit();
-        else if (event.key === "Escape") setText(value);
+        if (event.key === "Enter") words.commit();
+        else if (event.key === "Escape") words.back();
       }}
     />
   );

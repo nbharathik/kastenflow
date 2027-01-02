@@ -2,6 +2,7 @@ import "./found.css";
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { atOnce } from "../../../lib/at-once";
 import type { DeckHits, SlideHas, SlideHit } from "../../../lib/vault/types";
 import type { MenuEntry } from "../../../shell/Menu";
 import { PointMenu } from "../../../shell/PointMenu";
@@ -84,7 +85,7 @@ export function useColumns(keys: ListKeys, shown: unknown): number {
     if (!grid) return;
     const read = () => setColumns(Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(" ").filter((size) => size.endsWith("px")).length));
     read();
-    const watcher = new ResizeObserver(read);
+    const watcher = new ResizeObserver(atOnce(read));
     watcher.observe(grid);
     return () => watcher.disconnect();
   }, [keys, shown]);

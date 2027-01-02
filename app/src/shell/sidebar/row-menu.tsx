@@ -11,14 +11,14 @@ import { wholeProjectItem } from "../../features/projects/whole-menu";
 import { startNewDeck } from "../../features/slides/store";
 import { editorKeys } from "../../features/shortcuts/editor-keys";
 import { titleOf } from "../../features/workspace/names";
+import { ADD_PAGE, addPageIn } from "../../features/workspace/page/add-page";
 import { HOLDS_PAGES } from "../../features/workspace/page/new-page-home";
 import { nestNote } from "../../features/workspace/placing";
-import { usePrefs } from "../../features/workspace/prefs";
-import { moveProject, setArchived } from "../../features/workspace/project-actions";
-import { groupOf, projectKey } from "../../features/workspace/project-order";
+import { arrangement, setArchived, stepAtTop, togglePinned } from "../../features/workspace/project-actions";
+import { groupOf, isArchived, keyOfPath } from "../../features/workspace/project-order";
 import { moveStep, siblingsOf } from "../../features/workspace/reorder";
 import { useWorkspace } from "../../features/workspace/store";
-import { movable, projects, treeOf } from "../../features/workspace/tree";
+import { goesInside, holderOf, movable, projects } from "../../features/workspace/tree";
 import { useShell } from "../../lib/store";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon, type IconName } from "../../ui/Icon";
@@ -39,8 +39,8 @@ export interface MenuAround {
   picked: boolean;
   /** Something is picked already: the next one is picked with a click. */
   picking: boolean;
-  /** The projects listed beside this one, in order, by their keys. */
-  projects: readonly string[];
+  /** What is listed at the top of its section, in order, by its keys. */
+  top: readonly string[];
   pick(): void;
   rename(): void;
 }
@@ -50,9 +50,7 @@ export function addPage(row: SideRow): void {
   const { note } = row;
   if (!note || !HOLDS_PAGES.has(note.kind)) return;
   if (!row.open) setOpen(note.path, true);
-  const { newPage } = useWorkspace.getState();
-  if (note.kind === "project") newPage({ project: note.project });
-  else newPage({ parent: note.path });
+  addPageIn(note);
 }
 
 /** Opens the saved table a project's row lists. */
@@ -62,40 +60,39 @@ export function openProjectView(row: SideRow, how: Parameters<typeof openOvervie
   openOverview(row.note, how);
 }
 
-/** Moves a listed project a place up (-1) or down (1) among the pinned ones, or among the rest. */
-export function stepProject(shown: readonly string[], key: string, step: -1 | 1): boolean {
-  const at = shown.indexOf(key);
-  const { start, end } = groupOf(shown, usePrefs.getState().pinnedProjects, at);
-  return at >= 0 && at + step >= start && at + step <= end && moveProject(shown, at, at + step);
-}
-
 const stepUp = (move: () => void): MenuItem => ({ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: move });
 const stepDown = (move: () => void): MenuItem => ({ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: move });
 
-/** Pinning a listed project, and its place in the list. */
-function projectPlace(note: NoteMeta, row: SideRow, { projects: listed }: MenuAround): MenuEntry[] {
-  const key = projectKey(note);
-  const at = listed.indexOf(key);
-  const { start, end } = groupOf(listed, usePrefs.getState().pinnedProjects, at);
-  return [
-    { label: row.pinned ? "Unpin" : "Pin to the top", icon: icon("pin"), onSelect: () => usePrefs.getState().togglePinnedProject(key) },
-    ...(at > start ? [stepUp(() => void stepProject(listed, key, -1))] : []),
-    ...(at >= 0 && at < end ? [stepDown(() => void stepProject(listed, key, 1))] : []),
-  ];
+/** Its place among those beside it: at the top of the sidebar, or in the page it is in. */
+function placeItems(note: NoteMeta, row: SideRow, { top }: MenuAround): MenuItem[] {
+  const key = keyOfPath(note.path);
+  const at = row.depth === 0 ? top.indexOf(key) : -1;
+  if (at >= 0) {
+    const { start, end } = groupOf(top, arrangement().pinnedProjects, at);
+    return [...(at > start ? [stepUp(() => void stepAtTop(top, key, -1))] : []), ...(at < end ? [stepDown(() => void stepAtTop(top, key, 1))] : [])];
+  }
+  const beside = siblingsOf(useWorkspace.getState().notes, note)?.list ?? [];
+  const among = beside.findIndex((n) => n.path === note.path);
+  return [...(among > 0 ? [stepUp(() => void moveStep(note.path, -1))] : []), ...(among >= 0 && among < beside.length - 1 ? [stepDown(() => void moveStep(note.path, 1))] : [])];
+}
+
+/** Takes the page out of the one it is in. What is directly in a project lies in its folder, and leaves that too. */
+function takeOutItem(note: NoteMeta): MenuItem[] {
+  const { notes, move } = useWorkspace.getState();
+  const holder = holderOf(notes, note);
+  const inFolder = holder?.kind === "project" && note.kind !== "project";
+  if (!holder || (inFolder && !movable(note))) return [];
+  return [{ label: `Take out of “${titleOf(holder)}”`, icon: icon("move-to"), onSelect: () => void (inFolder ? move(note.path, null) : nestNote(note.path, null)) }];
 }
 
 function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[] {
   const { path } = note;
-  const { notes, duplicate } = useWorkspace.getState();
-  const { pinnedPages, togglePinnedPage } = usePrefs.getState();
+  const { duplicate } = useWorkspace.getState();
   const project = note.kind === "project";
   const holdsPages = HOLDS_PAGES.has(note.kind);
-  const pinned = pinnedPages.includes(path);
-  const beside = siblingsOf(notes, note)?.list ?? [];
-  const at = beside.findIndex((n) => n.path === path);
-  const holder = note.parent ? treeOf(notes).byId.get(note.parent) : undefined;
-  // Its row in the list of projects, not one it has under Favourites or Recent.
-  const listed = project && row.depth === (row.quiet ? 1 : 0) && row.section !== "Favourites" && row.section !== "Recent";
+  const archived = project && isArchived(note);
+  // Its own row in the tree, not one it has under Favourites or Recent.
+  const listed = project && row.section !== "Favourites" && row.section !== "Recent";
   const shared = [publishItem(note, icon("globe")), hiddenItem(path, titleOf(note))];
   const [overview, overviewIn] = overviewItems(note);
   return [
@@ -105,32 +102,26 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
     "divider",
     selectItem(around.picked, around.pick),
     favouriteItem(path),
-    ...(note.kind === "page" ? [{ label: pinned ? "Unpin from the top" : "Pin to the top", icon: icon("pin"), onSelect: () => togglePinnedPage(path) }] : []),
-    ...(listed && !row.quiet ? projectPlace(note, row, around) : []),
-    ...(at > 0 ? [stepUp(() => void moveStep(path, -1))] : []),
-    ...(at >= 0 && at < beside.length - 1 ? [stepDown(() => void moveStep(path, 1))] : []),
+    ...(holdsPages && !archived ? [{ label: arrangement().pinnedProjects.includes(keyOfPath(path)) ? "Unpin from the top" : "Pin to the top", icon: icon("pin"), onSelect: () => togglePinned(path) }] : []),
+    ...(archived ? [] : placeItems(note, row, around)),
     "divider",
     ...(note.kind === "journal" ? [] : [{ label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename }]),
-    ...(holdsPages ? [{ label: project ? "Add a page" : "Add a sub-page", icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),
+    ...(holdsPages ? [{ label: ADD_PAGE, icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),
     ...(project
       ? [
           { label: "Add a whiteboard", icon: icon("board"), onSelect: () => startNewBoard(note.project) },
           { label: "Add a deck", icon: icon("present"), onSelect: () => startNewDeck(note.project) },
         ]
       : []),
-    ...(movable(note)
-      ? [
-          { label: "Duplicate", icon: icon("copy"), onSelect: () => void duplicate(path) },
-          { label: "Move to…", icon: icon("move-to"), onSelect: () => useShell.getState().setMoving(path) },
-        ]
-      : []),
-    ...(holder?.kind === "page" && holder.path !== path ? [{ label: `Take out of “${titleOf(holder)}”`, icon: icon("move-to"), onSelect: () => void nestNote(path, null) }] : []),
+    ...(movable(note) ? [{ label: "Duplicate", icon: icon("copy"), onSelect: () => void duplicate(path) }] : []),
+    ...(goesInside(note) ? [{ label: "Move to…", icon: icon("move-to"), onSelect: () => useShell.getState().setMoving(path) }] : []),
+    ...takeOutItem(note),
     "divider",
     ...linkItem(path),
     ...homeItem(path),
-    ...(listed && !row.quiet ? [wholeProjectItem(note, [overviewIn, ...shared]), { label: "Archive project", icon: icon("archive"), onSelect: () => void setArchived(note, true) }] : []),
-    ...(listed && row.quiet ? [{ label: "Unarchive project", icon: icon("undo"), onSelect: () => void setArchived(note, false) }] : []),
-    ...(listed && !row.quiet ? [] : shared),
+    ...(listed && !archived ? [wholeProjectItem(note, [overviewIn, ...shared]), { label: "Archive project", icon: icon("archive"), onSelect: () => void setArchived(note, true) }] : []),
+    ...(listed && archived ? [{ label: "Unarchive project", icon: icon("undo"), onSelect: () => void setArchived(note, false) }] : []),
+    ...(listed && !archived ? [] : shared),
     { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
   ];
 }

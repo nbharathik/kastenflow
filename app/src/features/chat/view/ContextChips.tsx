@@ -7,7 +7,7 @@
 
 import "../chips.css";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
@@ -39,7 +39,8 @@ function parts(chip: Chip, notes: readonly NoteMeta[]): string[] {
   return [];
 }
 
-export function ContextChips({ thread }: { thread: ComposerThread }) {
+/** `children` stand before the chips, in the same row. */
+export function ContextChips({ thread, children }: { thread: ComposerThread; children?: ReactNode }) {
   const notes = useWorkspace((s) => s.notes);
   const hidden = useHiddenStore((s) => s.paths);
   useEffect(watchHidden, []);
@@ -65,6 +66,7 @@ export function ContextChips({ thread }: { thread: ComposerThread }) {
     <>
       {/* Without a chip it is not shown (chips.css). */}
       <div ref={row} className="kasten-chat-chips" role="group" aria-label="Context">
+        {children}
         {thread.context.map((chip) => {
           const key = chipKey(chip);
           const origin = originOf(chip);

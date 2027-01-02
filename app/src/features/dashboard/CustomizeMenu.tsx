@@ -37,7 +37,7 @@ function useAhead<Id extends string>(saved: readonly Id[], save: CustomizeProps<
   return [ahead ?? saved, choose];
 }
 
-export function CustomizeMenu({ label, defs, sections: saved, defaults, onChange: save, extra, columns, resetLabel = "Reset to the usual", anchor, onClose }: CustomizeMenuProps) {
+export function CustomizeMenu({ label, defs, sections: saved, defaults, onChange: save, extra, lead, columns, resetLabel = "Reset to the usual", anchor, onClose }: CustomizeMenuProps) {
   const [sections, onChange] = useAhead(saved, save);
   const list = useRef<HTMLUListElement>(null);
   const zoneOf = (id: string) => (columns ? columns.of(id) : (defs.find((d) => d.id === id)?.zone ?? "main"));
@@ -67,6 +67,7 @@ export function CustomizeMenu({ label, defs, sections: saved, defaults, onChange
   const rows = [...order.map((id) => defs.find((d) => d.id === id)!).filter(Boolean), ...defs.filter((d) => !sections.includes(d.id))];
   return (
     <Popup label={`Customize ${label.toLowerCase()}`} anchor={anchor} onClose={onClose} className="kasten-dash-customize">
+      {lead}
       <p className="kasten-dash-customize-title">{label}: show and arrange</p>
       <ul ref={list} className="relative">
         {rows.map((def) => {

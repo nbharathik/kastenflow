@@ -2,7 +2,8 @@
 // or × closes one, dragging puts it elsewhere (tab-drag.ts), a right-click
 // shows the rest. The left-most pane's row begins with the sidebar's button
 // while the sidebar is away, and has what the window needs to say; the
-// right-most one ends with the window's own actions.
+// right-most one leaves the end to the window's own actions. The window is
+// moved by what is free in it.
 
 import "./tabs.css";
 
@@ -10,7 +11,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 
 import { keyTitle } from "../features/shortcuts/store";
 import { usePrefs } from "../features/workspace/prefs";
-import { hasOwnWindow, openInOwnWindow } from "../features/workspace/own-window";
+import { hasOwnWindow } from "../features/workspace/own-page";
+import { openInOwnWindow } from "../features/workspace/own-window";
 import { useTypedTitle } from "../features/workspace/page/typed-title";
 import { useWorkspace } from "../features/workspace/store";
 import { stepOf } from "../features/workspace/tab-moves";
@@ -22,14 +24,14 @@ import { Icon } from "../ui/Icon";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import { usePress } from "../ui/press";
 import { AutonomousMark } from "./AutonomousMark";
-import { GlobalActions } from "./GlobalActions";
+import { useEndRoom } from "./frame/end-room";
 import type { MenuEntry } from "./menu-types";
 import { NewTabButton } from "./NewTab";
 import { PointMenu } from "./PointMenu";
 import { ShowSidebar } from "./SidebarButton";
 import { Trouble } from "./StatusAway";
 import { useScrollEdges } from "./scroll-edges";
-import { moveTabBy, openHome, sendTabAcross } from "./tab-actions";
+import { moveTabBy, sendTabAcross } from "./tab-actions";
 import { isSettling, pressTab } from "./tab-drag";
 import { useTabFace, type TabFace } from "./tab-face";
 
@@ -39,13 +41,13 @@ interface MenuAt {
   y: number;
 }
 
-/** Whether the one tab of the only pane is left out (Settings). What stands at the end of its row then stands in the row below. */
+/** Whether the one tab of the only pane is left out (Settings). The row below is the window's top then. */
 export const useTabsHidden = (): boolean => {
   const single = useWorkspace((s) => s.layout.panes.length === 1 && s.layout.panes[0]!.tabs.length === 1);
   return usePrefs((s) => s.hideOneTab) && single;
 };
 
-export function TabStrip({ pane, first = false, actions = false }: { pane: Pane; first?: boolean; actions?: boolean }) {
+export function TabStrip({ pane, first = false, last = false }: { pane: Pane; first?: boolean; last?: boolean }) {
   const inUse = useWorkspace((s) => s.layout.focus === pane.id);
   const faceOf = useTabFace();
   // A plugin that arrives names its own tabs.
@@ -58,6 +60,7 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
   const clipped = edges.start || edges.end;
   const order = pane.tabs.map((t) => t.id).join(" ");
   useFlip(row, order, isSettling());
+  useEndRoom(row, last);
 
   // The tab shown is kept in view as it changes, however many there are, and as the row gets narrower.
   useEffect(() => {
@@ -102,7 +105,7 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
 
   return (
     // A press on a tab leaves a text box that is open on a slide as it is, for when its tab comes back.
-    <div ref={row} className="kasten-tabs" data-pane={pane.id} data-ks-keep-focus="">
+    <div ref={row} className="kasten-tabs" data-pane={pane.id} data-ks-keep-focus="" data-tauri-drag-region="">
       {first && <ShowSidebar />}
       <div
         ref={list}
@@ -170,10 +173,9 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
       <div className="kasten-tab-more" data-flip="+">
         <NewTabButton pane={pane} />
       </div>
-      <div aria-hidden="true" className="min-w-2 flex-1 self-stretch" onDoubleClick={() => openHome()} />
+      <div aria-hidden="true" className="kasten-tabs-free" data-tauri-drag-region="" />
       {first && <AutonomousMark />}
       {first && <Trouble />}
-      {actions && <GlobalActions />}
       {menu && <TabMenu pane={pane} at={menu} onClose={() => setMenu(null)} />}
     </div>
   );

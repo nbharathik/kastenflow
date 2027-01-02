@@ -35,15 +35,22 @@ const client = () => {
 function chosen(ask: PublishAsk, notes: readonly NoteMeta[]): NoteMeta[] {
   const top = notes.find((n) => n.path === ask.path);
   if (!top) throw new Error("That page is not in the vault any more");
-  if (ask.kind === "project") return [top, ...notes.filter((n) => n.project === top.project && n.path !== top.path)];
-  if (!ask.subpages) return [top];
+  if (ask.kind !== "project" && !ask.subpages) return [top];
+  if (top.kind === "project") return [top, ...notes.filter((n) => n.project === top.project && n.path !== top.path)];
   const out = [top];
   for (const note of out) if (note.id) out.push(...notes.filter((n) => n.parent === note.id && !out.includes(n)));
   return out;
 }
 
+/** Where the page of an item is now: found by its name for the vault, as the app does. */
+async function whereNow(item: PublishedItem): Promise<PublishedItem> {
+  const id = item.pages[0]?.id;
+  const note = id ? (await client().list()).find((n) => n.id === id) : undefined;
+  return note ? { ...item, path: note.path } : item;
+}
+
 async function source(ask: PublishAsk): Promise<PublishSource> {
-  const was = items.find((i) => i.path === ask.path);
+  const was = (await Promise.all(items.map(whereNow))).find((i) => i.path === ask.path);
   if (ask.kind === "deck") {
     const deck = (await client().decks()).find((d) => d.path === ask.path);
     if (!deck) throw new Error("That deck is not in the vault any more");
@@ -86,17 +93,20 @@ async function source(ask: PublishAsk): Promise<PublishSource> {
   return { kind: ask.kind, path: ask.path, title: notes[0]!.title, slug: was?.slug ?? slugOf(notes[0]!.title), pages, leftOut };
 }
 
-async function nowOf(item: PublishedItem): Promise<PublishedNow> {
+const nameOf = (page: { id: string | null; path: string }) => page.id ?? page.path;
+
+async function nowOf(was: PublishedItem): Promise<PublishedNow> {
   const none = { changed: 0, added: 0, gone: 0, missing: false, locked: false };
+  const item = await whereNow(was);
   try {
     const { pages } = await source({ kind: item.kind, path: item.path, subpages: item.subpages, skip: item.skip });
-    const now = new Map(pages.map((p) => [p.path, p.mark]));
+    const now = new Map(pages.map((p) => [nameOf(p), p.mark]));
     return {
       ...item,
       ...none,
-      changed: item.pages.filter((p) => now.has(p.path) && now.get(p.path) !== p.mark).length,
-      added: pages.filter((p) => !item.pages.some((was) => was.path === p.path)).length,
-      gone: item.pages.filter((p) => !now.has(p.path)).length,
+      changed: item.pages.filter((p) => now.has(nameOf(p)) && now.get(nameOf(p)) !== p.mark).length,
+      added: pages.filter((p) => !item.pages.some((old) => nameOf(old) === nameOf(p))).length,
+      gone: item.pages.filter((p) => !now.has(nameOf(p))).length,
     };
   } catch (err) {
     const locked = err instanceof Error && err.message.includes("locked");

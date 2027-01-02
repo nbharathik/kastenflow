@@ -167,7 +167,8 @@ fn together(live: &[AgentSeen], now: u64) -> Vec<Together> {
 
 impl Kasten {
     /// The agents that are here now, did something since `since`, have changes
-    /// waiting, or are held back by the settings (so each can be let in again).
+    /// waiting, or are held back by the settings in any way (so that it can be
+    /// taken back).
     pub fn agents_now(&self, since: u64, now: Instant) -> Result<AgentsNow> {
         let root = self.vault.root();
         let live = load_live(root, now.millis);
@@ -193,9 +194,9 @@ impl Kasten {
         }
         let config = self.config();
         for (name, _) in config.agents.iter().flat_map(|agents| &agents.clients) {
-            if access_in(&config, name) != AgentAccess::On
-                && !agents.iter().any(|agent| same_agent(&agent.client, name))
-            {
+            let held = access_in(&config, name) != AgentAccess::On
+                || own_mode_in(&config, name) == Some(AgentMode::Review);
+            if held && !agents.iter().any(|agent| same_agent(&agent.client, name)) {
                 agents.push(blank(&format!("client:{name}"), name, Via::History));
             }
         }

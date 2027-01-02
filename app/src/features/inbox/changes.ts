@@ -7,7 +7,7 @@
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
-import { nestNote, putBack, spotOf, type Spot } from "../workspace/placing";
+import { placeInside, putBack, spotOf, type Spot } from "../workspace/placing";
 import { useWorkspace } from "../workspace/store";
 import { NoLongerFits } from "../workspace/take-back";
 import { noteAt } from "../workspace/tree";
@@ -85,7 +85,7 @@ export class Change implements Taken {
 
   /** Into a page. */
   async nest(parent: string): Promise<void> {
-    this.at((await sure((say) => nestNote(this.path, parent, false, say))).meta.path);
+    this.at((await sure((say) => placeInside(this.path, parent, say))).note.meta.path);
   }
 
   async kind(kind: "card" | "page"): Promise<void> {

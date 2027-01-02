@@ -9,12 +9,11 @@ import { CompositeSection } from "./CompositeSection.tsx";
 /** About how much a code of this kind holds before a phone struggles to read it. */
 const COMFORTABLE = 200;
 
-/** A QR code: the address or words it holds, which can be the address the slide links to, and a caption under it. */
-export function QrSection({ session, ui, elements }: SectionProps) {
+/** A QR code: the address or words it holds, which can be the address the slide links to (`link`), and a caption under it. */
+export function QrSection({ session, ui, elements, link = slideLink(session.slide) }: SectionProps & { link?: string | undefined }) {
   const codes = only(elements, "qr");
   const data = shared(codes.map((c) => c.data), "");
   const caption = shared(codes.map((c) => c.caption ?? ""), "");
-  const link = slideLink(session.slide);
 
   return (
     <CompositeSection id="qr" title="QR code" ui={ui} ids={codes.map((c) => c.id)}>

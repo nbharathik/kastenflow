@@ -38,6 +38,11 @@ describe("sameDrawn", () => {
       expect(sameDrawn(meta(), meta(over))).toBe(false);
     }
   });
+
+  it("sees that a page is Home now, which takes its row away", () => {
+    expect(sameDrawn(meta(), meta({ props: { home: true } }))).toBe(false);
+    expect(sameDrawn(meta({ kind: "project" }), meta({ kind: "project", props: { home: { hidden: [] } } }))).toBe(true);
+  });
 });
 
 describe("useDrawnNotes", () => {

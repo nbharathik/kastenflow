@@ -1,8 +1,10 @@
-//! Who may hold whom. Only a page holds pages, a page or a card goes inside
-//! one, and a page never goes inside itself or one of its own sub-pages.
-//! `nest_note_among` makes the same three checks as it moves files; they are
-//! here as well so a request that cannot be done is refused before it waits
-//! for review, and the sentences are the same everywhere.
+//! Who may hold whom when an agent asks. Only a page holds pages, a page or a
+//! card goes inside one, and a page never goes inside itself or one of its own
+//! sub-pages. They are checked here so that a request that cannot be done is
+//! refused before it waits for review. `nest_note_among` makes the same checks
+//! as it moves files, with the same sentences, and lets a person do one thing
+//! more: for them a project is a page with pages in it, which holds others and
+//! goes inside another (an agent moves a page to a project by its name).
 
 use crate::error::{Error, Result};
 use crate::moving::subtree;

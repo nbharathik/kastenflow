@@ -171,6 +171,18 @@ describe("making sub-items", () => {
     await waitFor(() => expect(titles(grid)).toEqual(["Epic", "Solo", "Pack bags"]));
   });
 
+  it("adds one to a row that is a project, in the project", async () => {
+    const { vault, grid } = await openTable({ "tags/task.yaml": taskYaml("{name: Tree, type: table, sub_items: true, columns: [status]}"), "projects/trip/_project.md": "---\nid: n-trip\ntitle: Trip\ntype: project\ntags: [task]\n---\n" });
+    grid.focus();
+    press(grid, "ArrowDown");
+    press(grid, "Enter", { ctrlKey: true, shiftKey: true });
+    const field = screen.getByRole("textbox", { name: "Title of a new sub-item of Trip" });
+    fireEvent.change(field, { target: { value: "Pack bags" } });
+    await act(async () => fireEvent.submit(field.closest("form")!));
+    await waitFor(async () => expect((await vault.list()).find((n) => n.title === "Pack bags")).toMatchObject({ project: "trip", parent: "n-trip", tags: ["task"] }));
+    await waitFor(() => expect(titles(grid)).toEqual(["Trip", "Pack bags"]));
+  });
+
   it("adds one with Ctrl+Shift+Enter on the active row", async () => {
     const { grid } = await tree();
     grid.focus();

@@ -52,6 +52,20 @@ pub(crate) fn project_folder_in(vault: &Vault, name: &str) -> Result<String> {
     }))
 }
 
+/// The folder a new project called `title` gets: the first name that is free.
+/// It never goes into a folder that is there, a project's or not.
+pub(crate) fn free_folder(vault: &Vault, title: &str) -> String {
+    let projects = vault.root().join("projects");
+    let base = slugify(title);
+    let mut folder = base.clone();
+    let mut n = 2;
+    while std::fs::symlink_metadata(projects.join(&folder)).is_ok() {
+        folder = format!("{base}-{n}");
+        n += 1;
+    }
+    folder
+}
+
 /// The folders under `projects/` that are projects.
 fn folders(vault: &Vault) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(vault.root().join("projects")) else {

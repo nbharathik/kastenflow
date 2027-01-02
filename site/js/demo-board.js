@@ -3,7 +3,7 @@
 // it with the arrow keys; arrows follow, and a section carries what sits in
 // it.
 
-import { h, icon, s, still, wait, whenSeen } from "./dom.js";
+import { h, icon, s, still } from "./dom.js";
 
 const NODES = [
   { id: "research", kind: "section", title: "Research" },
@@ -46,7 +46,6 @@ export default function boardDemo(root) {
   let nodes = [];
   let scale = 1;
   let added = 0;
-  let touched = false;
 
   const byId = (id) => nodes.find((node) => node.id === id);
   const inSection = (node) => node.kind !== "section" && nodes.some((sec) => sec.kind === "section" && contains(sec, node));
@@ -132,7 +131,6 @@ export default function boardDemo(root) {
   function grab(node) {
     node.el.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
-      touched = true;
       event.preventDefault();
       node.el.setPointerCapture(event.pointerId);
       node.el.focus({ preventScroll: true });
@@ -160,7 +158,6 @@ export default function boardDemo(root) {
       const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
       if (!delta) return;
       event.preventDefault();
-      touched = true;
       const was = inSection(node);
       moveBy(node, ...delta);
       report(node, was);
@@ -174,14 +171,13 @@ export default function boardDemo(root) {
     else announce.textContent = `Moved ${node.title}.`;
   }
 
-  /** Glides each node to where `to` puts it; null leaves it be. */
+  /** Glides each node to where `to` puts it. */
   async function glide(to) {
     const from = nodes.map((node) => ({ node, x: node.x, y: node.y, target: to(node) }));
     const frames = still ? 1 : 28;
     for (let f = 1; f <= frames; f++) {
       const t = ease(f / frames);
       for (const { node, x, y, target } of from) {
-        if (!target) continue;
         node.x = x + (target[0] - x) * t;
         node.y = y + (target[1] - y) * t;
         place(node);
@@ -192,13 +188,11 @@ export default function boardDemo(root) {
   }
 
   root.querySelector("[data-board-tidy]").addEventListener("click", async () => {
-    touched = true;
     let spare = 0;
     await glide((node) => layout.tidy[node.id] ?? layout.spare(spare++));
     announce.textContent = "Tidied into a grid.";
   });
   root.querySelector("[data-board-reset]").addEventListener("click", async () => {
-    touched = true;
     const extra = nodes.filter((node) => !layout.start[node.id]);
     for (const node of extra) node.el.remove();
     nodes = nodes.filter((node) => !extra.includes(node));
@@ -207,7 +201,6 @@ export default function boardDemo(root) {
     announce.textContent = "The board is as it was.";
   });
   root.querySelector("[data-board-add]").addEventListener("click", () => {
-    touched = true;
     if (added >= STICKIES.length) {
       announce.textContent = "That's plenty of stickies for one demo.";
       return;
@@ -224,19 +217,6 @@ export default function boardDemo(root) {
 
   new ResizeObserver(fit).observe(canvas);
   fit();
-
-  // Once, as it comes into view: a card moves, and its arrows follow.
-  whenSeen(root, async () => {
-    if (still) return;
-    await wait(700);
-    const card = byId("roadmap");
-    for (const dy of [90, -90]) {
-      if (touched || !card) return;
-      const target = [card.x, card.y + dy];
-      await glide((node) => (node === card ? target : null));
-      await wait(250);
-    }
-  });
 }
 
 /** A curved arrow from the side of `a` that faces `b` to the side of `b`

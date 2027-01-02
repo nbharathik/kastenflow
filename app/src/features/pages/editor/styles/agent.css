@@ -59,15 +59,15 @@
   }
 }
 
-.kasten-agent-name {
+.kasten-agent-badge-name {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 /* The optional tint (page menu → View → Tint what agents wrote): blocks an
    agent wrote today get a soft wash, and Keep / Undo appear under the badge
-   on hover or keyboard focus. Off unless the document says `agentTint: on`
-   (workspace/agent-tint.ts). */
+   as the pointer rests on it or with the focus. Off unless the document says
+   `agentTint: on` (workspace/agent-tint.ts). */
 .kasten-agent-quick {
   position: absolute;
   top: 27px;
@@ -104,11 +104,6 @@
   & .kasten-page-editor .milkdown .ProseMirror > .kasten-agent-today {
     background: color-mix(in srgb, var(--kasten-agent) 9%, transparent);
     border-radius: var(--radius-md);
-    transition: background-color var(--motion-fast) var(--ease-standard);
-
-    &:hover {
-      background: color-mix(in srgb, var(--kasten-agent) 15%, transparent);
-    }
   }
 
   & .kasten-agent-quick {
@@ -118,17 +113,16 @@
     transition: opacity var(--motion-fast) var(--ease-standard);
   }
 
-  & .kasten-agent-anchor:has(+ .kasten-agent-block:hover) .kasten-agent-quick {
+  & .kasten-agent-anchor:hover .kasten-agent-quick {
     opacity: 1;
     pointer-events: auto;
     transition-delay: var(--motion-rest);
   }
 
-  & .kasten-agent-anchor:hover .kasten-agent-quick,
-  & .kasten-agent-quick:focus-within {
+  & .kasten-agent-anchor:focus-within .kasten-agent-quick {
     opacity: 1;
     pointer-events: auto;
-    transition-delay: 0ms;
+    transition-delay: 0s;
   }
 }
 
@@ -142,7 +136,7 @@
 .kasten-agent-badge.is-narrow {
   padding: 0 5px;
 
-  & .kasten-agent-name {
+  & .kasten-agent-badge-name {
     display: none;
   }
 }

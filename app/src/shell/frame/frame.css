@@ -1,0 +1,99 @@
+/* The top of the window: one row over its whole width, with the sidebar's
+   head, the tabs and the window's own actions. Where the window has no bar of
+   the system's (own-frame.ts) its buttons stand at the end of it. */
+
+:root {
+  /* The room those buttons take in the row, and the row above a page that has none. */
+  --window-buttons: 0px;
+  --window-top: 0px;
+}
+:root[data-frame="own"] {
+  --window-buttons: 138px;
+  --window-top: var(--bar-tabs);
+}
+/* Full screen has no buttons, and below the example's bar they are not in this row. */
+:root[data-full],
+:root .kasten-example-bar ~ * {
+  --window-buttons: 0px;
+  --window-top: 0px;
+}
+
+.kasten-window-buttons {
+  position: fixed;
+  z-index: var(--z-window);
+  top: 0;
+  right: 0;
+  display: flex;
+  height: var(--bar-tabs);
+}
+:root[data-full] .kasten-window-buttons {
+  display: none;
+}
+.kasten-window-button {
+  display: grid;
+  width: 46px;
+  height: 100%;
+  color: var(--color-ink);
+  cursor: default;
+  place-items: center;
+}
+.kasten-window-button:hover {
+  background: var(--color-hover);
+}
+.kasten-window-button.is-close:hover {
+  background: var(--color-danger);
+  color: var(--color-canvas);
+}
+@media (forced-colors: active) {
+  .kasten-window-button:hover {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* The panes and what stands beside them. The row of tabs goes on over the
+   panels: they begin below it. */
+.kasten-window-room {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.kasten-window-room::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--bar-tabs);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-panel);
+  content: "";
+}
+/* With the tabs left out the page's own row is the top, on the page's ground. */
+.kasten-window-room[data-no-tabs]::before {
+  border-bottom-color: transparent;
+  background: var(--color-canvas);
+}
+/* Focus mode: the page alone. A window without a bar keeps a strip to hold it by. */
+.kasten-window-room[data-bare] {
+  padding-top: var(--window-top);
+
+  &::before {
+    display: none;
+  }
+}
+
+.kasten-window-end {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  height: var(--bar-tabs);
+  align-items: center;
+  padding-right: var(--window-buttons);
+}
+
+/* Before a vault is open there is no row: the strip at the top holds the window. */
+main[data-alone] {
+  padding-top: var(--window-top);
+}

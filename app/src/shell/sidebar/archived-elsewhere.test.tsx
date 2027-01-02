@@ -25,8 +25,9 @@ describe("an archived project beyond the sidebar", () => {
     await act(async () => useWorkspace.getState().openPath(GAMMA));
     const banner = await screen.findByRole("note", { name: "Archived project" }, { timeout: 20_000 });
     expect(banner.textContent).toContain("This project is archived");
-    // The sidebar unfolds the group to show where the page is.
-    expect(row("Archived (1)").getAttribute("aria-expanded")).toBe("true");
+    // In the sidebar the folded group is marked, and stays folded.
+    expect(row("Archived (1)").getAttribute("aria-expanded")).toBe("false");
+    expect(row("Archived (1)").getAttribute("aria-current")).toBe("location");
     await act(async () => fireEvent.click(within(banner).getByRole("button", { name: "Unarchive" })));
     expect((await vault.read(GAMMA)).text).toBe(SEED[GAMMA]);
     expect(screen.queryByRole("note", { name: "Archived project" })).toBeNull();

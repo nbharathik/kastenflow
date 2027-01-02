@@ -1,6 +1,6 @@
-// Home's Pages section: every project's pages, sub-pages under their page,
-// then the pages outside projects, each a click away. Cards stay in the
-// Card Library.
+// Home's Pages section: every project's pages, each with those inside it
+// under it, then the pages outside projects, each a click away. Cards stay in
+// the Card Library.
 
 import { useMemo } from "react";
 
@@ -13,7 +13,8 @@ import { NoteRow } from "../dashboard/NoteRow";
 import { iconOf, titleOf } from "../workspace/names";
 import { useProjectLists } from "../workspace/project-actions";
 import { howFrom, useWorkspace } from "../workspace/store";
-import { childrenOf, loosePages, rowsUnder } from "../workspace/tree";
+import { isArchived } from "../workspace/project-order";
+import { loosePages, rowsUnder, topProjects } from "../workspace/tree";
 import { usePlaceState } from "../workspace/place-state";
 import "./directory.css";
 
@@ -31,16 +32,16 @@ interface Group {
   rows: Row[];
 }
 
-/** `tops` and their sub-pages below each, depth first; pages only. */
+/** `tops` and what is inside each below it, depth first: pages, and projects that are in use. */
 function flatten(notes: readonly NoteMeta[], tops: readonly NoteMeta[]): Row[] {
   const out: Row[] = [];
   const seen = new Set<string>();
   const walk = (list: readonly NoteMeta[], depth: number) => {
     for (const note of list) {
-      if (note.kind !== "page" || seen.has(note.path)) continue;
+      if ((note.kind !== "page" && note.kind !== "project") || isArchived(note) || seen.has(note.path)) continue;
       seen.add(note.path);
       out.push({ note, depth });
-      walk(childrenOf(notes, note), depth + 1);
+      walk(rowsUnder(notes, note), depth + 1);
     }
   };
   walk(tops, 0);
@@ -51,10 +52,12 @@ export function PageDirectory() {
   const notes = useWorkspace((s) => s.notes);
   const ready = useWorkspace((s) => s.ready);
   const { active } = useProjectLists();
-  const groups = useMemo<Group[]>(
-    () => [...active.map((project) => ({ project, rows: flatten(notes, rowsUnder(notes, project)) })), { project: null, rows: flatten(notes, loosePages(notes)) }],
-    [active, notes],
-  );
+  const groups = useMemo<Group[]>(() => {
+    // A project inside another page is listed there.
+    const top = new Set(topProjects(notes));
+    const projects = active.filter((project) => top.has(project)).map((project) => ({ project, rows: flatten(notes, rowsUnder(notes, project)) }));
+    return [...projects, { project: null, rows: flatten(notes, loosePages(notes)) }];
+  }, [active, notes]);
   const total = groups.reduce((sum, g) => sum + g.rows.length, 0);
   if (total === 0 && active.length === 0) {
     return ready ? (

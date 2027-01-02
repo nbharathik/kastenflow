@@ -72,6 +72,12 @@ describe("a page of the host, drawn from its words", () => {
     expect(pictures[0]?.getAttribute("src")).toBe("blob:cat");
     expect(pictures[0]?.getAttribute("alt")).toBe("A cat");
   });
+
+  it("looks for a picture that is not in assets/ where the page says, from its own folder", () => {
+    const markdown = "![a](<../../../assets/My cat.png>)\n\n![b](near%20by.png)\n\n![c](../plans/c_(1).png)\n\n![[projects/trip/d.png]]\n\n![e](https://example.org/e.png)\n\n![f](../../../../f.png)\n";
+    const { container } = render(<PageView markdown={markdown} theme={theme} imageUrl={(src) => src} from="projects/trip/pages/plan.md" />);
+    expect([...container.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["assets/My cat.png", "projects/trip/pages/near by.png", "projects/trip/plans/c_(1).png", "projects/trip/d.png", "https://example.org/e.png", "../../../../f.png"]);
+  });
 });
 
 describe("a page laid out for a window and scaled into its box", () => {
@@ -206,6 +212,12 @@ describe("a page of the host in a presentation", () => {
     await act(async () => fake.edit("plan.md", "# Plan\n\nEdited words.\n"));
     await settle();
     expect(view.container.textContent).toContain("Edited words.");
+  });
+
+  it("lays nothing over the card that names the page while none of its words are known", () => {
+    const view = render(<EmbedFrame item={item(embed({ url: "", source: { page: "plan.md", kind: "embed" } }))} theme={theme} />);
+    expect(view.container.querySelector(".ks-embed-box")).not.toBeNull();
+    expect(view.container.querySelector(".ks-pv")).toBeNull();
   });
 
   it("falls back on the snapshot, and says so, when the page is gone", async () => {

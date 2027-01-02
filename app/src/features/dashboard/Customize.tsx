@@ -1,7 +1,7 @@
 // "Customize" on a dashboard: a small popover to turn sections on and off and
 // put them in order (drag a row by its grip, or use the arrows), with the usual
 // set a click away. `extra` adds actions at the foot, such as hiding a
-// project's home.
+// project's home, and `lead` what comes before the sections.
 
 import { useRef, useState, type ReactNode } from "react";
 
@@ -18,6 +18,8 @@ export interface CustomizeProps<Id extends string> {
   /** A choice that is saved in a file answers when it is; the list shows it at once. */
   onChange(next: Id[]): void | Promise<unknown>;
   extra?: ReactNode;
+  /** More ways to change the dashboard, over its sections. */
+  lead?: ReactNode;
   /** Where there are two columns: the one each section stands in, and how to put it in the other. */
   columns?: { of(id: Id): "main" | "side"; put(id: Id, column: "main" | "side"): void; moved: boolean; reset(): void };
   /** The words of the button that puts the usual set back. */

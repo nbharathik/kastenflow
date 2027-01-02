@@ -1,17 +1,33 @@
 // The browser preview's pages inside pages and copies, on MemoryNotes, as
 // kasten-core's moving.rs has them: a page goes inside another page, moving
 // to that page's project or the library with its sub-pages, or comes out to
-// be a page of its own where it is; and a note is copied beside itself.
+// be a page of its own where it is; and a note is copied beside itself. A page
+// of the library becomes a project with them (engine/into_project.rs).
 // A page goes to the trash with its sub-pages and comes back with them, as
 // in kasten-core's trash.rs.
 
 import type { NoteFile, NoteMeta, Placed, Trashed } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
+import { isArchived } from "../project-order";
 import { arranged } from "../tree-order";
 import { relinkBoards } from "./board-extras";
-import { eolOf, folderOf, isCard, MemoryNotes, metaFor } from "./memory-notes";
-import { newId, slugify, stamps } from "./vault-text";
+import { propsBlock, propsOf } from "./memory-extras";
+import { eolOf, folderOf, isCard, metaFor } from "./memory-notes";
+import { MemorySteps } from "./memory-steps";
+import { keyBlocks, newId, slugify, stamps } from "./vault-text";
+
+/** The frontmatter of what is made out of a page, a copy or a template: one page of a vault can be Home, and what is made out of it is not (`not_home` in kasten-core's props.rs). */
+export function notHome(prefix: string, eol: "\n" | "\r\n"): string {
+  const { home, ...rest } = propsOf(prefix);
+  return home === true ? withProps(prefix, rest, eol) : prefix;
+}
+
+/** The frontmatter with these properties and no others. */
+function withProps(prefix: string, props: Record<string, unknown>, eol: "\n" | "\r\n"): string {
+  const block = propsBlock(props, eol);
+  return setFrontmatterKey(prefix, "props", block === null ? null : "\u0000", eol, true).replace("props: \u0000", `props:${block}`);
+}
 
 /** Where `fileNote` puts a note that goes back to the inbox. */
 const INBOX = Symbol("inbox");
@@ -24,6 +40,23 @@ function subtree(notes: readonly NoteMeta[], root: NoteMeta): NoteMeta[] {
     if (id) out.push(...notes.filter((n) => n.parent === id && !out.some((o) => o.path === n.path)));
   }
   return out;
+}
+
+/** What is directly inside the page `holder`: its sub-pages, and in a project's page what lies in the project and is in no other page. */
+function inside(notes: readonly NoteMeta[], holder: NoteMeta): NoteMeta[] {
+  const holders = new Set(notes.flatMap((n) => (n.id && ["page", "project"].includes(n.kind) ? [n.id] : [])));
+  const own = (n: NoteMeta) => holder.kind === "project" && n.project === holder.project && ["page", "card"].includes(n.kind) && !(n.parent && holders.has(n.parent));
+  return notes.filter((n) => n.path !== holder.path && ((n.parent !== null && n.parent === holder.id) || own(n)));
+}
+
+/** Whether the page at `path` is `note` or somewhere inside it. */
+function within(notes: readonly NoteMeta[], note: NoteMeta, path: string): boolean {
+  const out = new Set([note.path]);
+  for (const at of out) {
+    const page = notes.find((n) => n.path === at);
+    for (const n of page ? inside(notes, page) : []) out.add(n.path);
+  }
+  return out.has(path);
 }
 
 /** For each of one trashing's files, the ones below it: sub-pages whose
@@ -46,7 +79,7 @@ function belowIn(metas: readonly (NoteMeta | null)[]): number[][] {
   });
 }
 
-export class MemoryNesting extends MemoryNotes {
+export class MemoryNesting extends MemorySteps {
   async move(path: string, project: string | null): Promise<Placed> {
     return this.fileNote(path, project);
   }
@@ -62,6 +95,7 @@ export class MemoryNesting extends MemoryNotes {
     if (typeof project === "string" && (slugify(project) !== project || !Object.keys(this.data.files).some((p) => p.startsWith(`projects/${project}/`))))
       throw new Error(`No project called ${project}`);
     const notes = await this.list();
+    if (typeof project === "string" && within(notes, note.meta, `projects/${project}/_project.md`)) throw new Error("A page cannot go inside itself or its own sub-page");
     const tree = [note.meta];
     for (let i = 0; i < tree.length; i++) {
       const id = tree[i]!.id;
@@ -94,7 +128,6 @@ export class MemoryNesting extends MemoryNotes {
     this.persist();
     return { ...this.get(root), moves, relinked };
   }
-
 
   /** Moves a note to the trash with every sub-page below it, as one
    * change; answers where the note went. */
@@ -141,23 +174,65 @@ export class MemoryNesting extends MemoryNotes {
 
   async nest(path: string, parent: string | null): Promise<Placed> {
     const note = this.get(path);
-    if (!["page", "card"].includes(note.meta.kind) || path.startsWith("templates/")) throw new Error(`A ${note.meta.kind} note cannot go inside a page`);
+    if (!["page", "card", "project"].includes(note.meta.kind) || path.startsWith("templates/")) throw new Error(`A ${note.meta.kind} note cannot go inside a page`);
     if (parent === null) return { ...(note.meta.parent ? this.setParent(path, null) : note), moves: [], relinked: [] };
     const holder = this.get(parent);
-    if (holder.meta.kind !== "page" || parent.startsWith("templates/")) throw new Error("Only a page holds pages");
-    if (subtree(await this.list(), note.meta).some((n) => n.path === parent)) throw new Error("A page cannot go inside itself or its own sub-page");
-    const id = this.parentId(parent);
-    const moved = await this.move(path, holder.meta.project);
-    return { ...this.setParent(moved.meta.path, id), moves: moved.moves, relinked: moved.relinked };
+    if (!["page", "project"].includes(holder.meta.kind) || parent.startsWith("templates/")) throw new Error("Only a page holds pages");
+    if (within(await this.list(), note.meta, parent)) throw new Error("A page cannot go inside itself or its own sub-page");
+    return this.step(async () => {
+      const id = this.parentId(parent);
+      // A project keeps its folder; only its page says where it is.
+      const moved = note.meta.kind === "project" ? { ...note, moves: [], relinked: [] } : await this.move(path, holder.meta.project);
+      return { ...this.setParent(moved.meta.path, id), moves: moved.moves, relinked: moved.relinked };
+    });
   }
 
-  /** Stores the sub-pages' order in the page's `children_order`, as
+  pageToProject(path: string): Promise<Placed> {
+    return this.step(() => this.intoProject(path));
+  }
+
+  /** Makes a page of the library a project, with its sub-pages in it. What would lose something by it stays a page, and then nothing is written. */
+  private async intoProject(path: string): Promise<Placed> {
+    const page = this.get(path);
+    const notes = await this.list();
+    const { prefix, body } = splitFrontmatter(page.text);
+    const props = propsOf(prefix);
+    const held = notes.some((n) => n.id !== null && n.id === page.meta.parent && n.path !== path && ["page", "project"].includes(n.kind));
+    const layout = /^layout:\s*["']?(smart|talk)["']?\s*$/m.test(prefix);
+    if (page.meta.kind !== "page" || folderOf(path) !== "library" || held || layout || props.home === true || isArchived(page.meta)) throw new Error("This page stays a page");
+    const folder = this.newFolder(page.meta.title);
+    const moves: [string, string][] = [];
+    for (const note of subtree(notes, page.meta)) {
+      const top = note.path === path;
+      if (!top && (!note.path.startsWith("library/") || ["journal", "project", "template", "chat", "automation"].includes(note.kind))) continue;
+      const stem = note.path.slice(note.path.lastIndexOf("/") + 1).replace(/\.md$/, "");
+      const target = top ? `projects/${folder}/_project.md` : this.freePath(`projects/${folder}/${isCard(note.kind) ? "cards" : "pages"}`, stem);
+      this.data.files[target] = this.data.files[note.path]!;
+      delete this.data.files[note.path];
+      this.carry(note.path, target);
+      moves.push([note.path, target]);
+    }
+    const at = moves[0]![1];
+    const eol = eolOf(page.text);
+    const says = (key: string) => keyBlocks(prefix).some(([name]) => name === key);
+    let next = says("type") ? setFrontmatterKey(prefix, "type", "project", eol) : prefix;
+    if (!says("title") && page.meta.title !== folder) next = setFrontmatterKey(next, "title", page.meta.title, eol);
+    // It looks as it did: a project's home comes above the text once the person asks for it.
+    if (!("home" in props)) next = withProps(next, { ...props, home: false }, eol);
+    this.data.files[at] = { ...this.data.files[at]!, text: next + body };
+    relinkBoards(this.data.boards, moves);
+    const relinked = this.keep(notes, await this.list(), new Map(moves));
+    this.persist();
+    return { ...this.get(at), moves, relinked };
+  }
+
+  /** Stores the order of what is inside the page in its `children_order`, as
    * kasten-core does: only that key changes, unknown ids drop out, and the
    * sub-pages left out follow alphabetically. */
   async reorderChildren(parent: string, ids: string[]): Promise<NoteFile> {
     const holder = this.get(parent);
-    if (holder.meta.kind !== "page" || parent.startsWith("templates/")) throw new Error("Only a page holds pages");
-    const kids = (await this.list()).filter((n) => holder.meta.id && n.parent === holder.meta.id && n.path !== parent);
+    if (!["page", "project"].includes(holder.meta.kind) || parent.startsWith("templates/")) throw new Error("Only a page holds pages");
+    const kids = inside(await this.list(), holder.meta);
     const sorted = kids.sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()));
     // No ids at all goes back to alphabetical: the key is taken out.
     const stored =
@@ -182,6 +257,7 @@ export class MemoryNesting extends MemoryNotes {
     const stamp = stamps(this.now()).stamp;
     let next = prefix;
     for (const [key, value] of [["id", newId(this.now())], ["title", title], ["created", stamp], ["updated", stamp]] as const) next = setFrontmatterKey(next, key, value, eol);
+    next = notHome(next, eol);
     return this.put(this.freePath(folderOf(path), slugify(title)), next + body);
   }
 

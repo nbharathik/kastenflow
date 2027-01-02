@@ -146,19 +146,6 @@ describe("the title cell", () => {
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Rename/ })));
     expect(screen.getByRole("textbox", { name: "Title of Book flights" })).toBeTruthy();
   });
-
-  it("the Open button opens the note beside the table", async () => {
-    const { grid } = await open();
-    const openPath = vi.fn();
-    const real = useWorkspace.getState().openPath;
-    useWorkspace.setState({ openPath });
-    try {
-      fireEvent.click(within(cellOf(grid, "Book flights", "Title")).getByRole("button", { name: /^Open Book flights/ }));
-      expect(openPath).toHaveBeenCalledTimes(1);
-    } finally {
-      useWorkspace.setState({ openPath: real });
-    }
-  });
 });
 
 describe("cells that keep one click", () => {

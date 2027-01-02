@@ -33,6 +33,14 @@
     z-index: var(--z-float);
     padding: var(--space-3) var(--space-4) var(--space-5);
   }
+  /* Of a view in a page: it takes no room and lies on none of its rows, but hangs below the last one, or at the foot of the window while that is further down. */
+  .ui-pickbar-place.is-under {
+    position: sticky;
+    bottom: calc(var(--bar-pane) + var(--space-5));
+    z-index: var(--z-float);
+    height: 0;
+    align-items: flex-start;
+  }
   .ui-pickbar-place.is-over {
     position: absolute;
     right: 0;
@@ -173,6 +181,8 @@
   /* In the place of the row of tabs, and as high, so the sidebar's button stands at the same spot in both. */
   .ui-panebar.is-top {
     height: var(--bar-tabs);
+    /* What stands at the window's top right has its room (shell/frame/end-room.ts). */
+    padding-right: calc(4px + var(--end-room, 6px));
     padding-left: var(--space-2);
     border-bottom: 1px solid transparent;
   }
@@ -224,16 +234,6 @@
   .ui-panebar-crumb > [aria-current] {
     color: var(--color-ink);
     font-weight: 500;
-  }
-  /* The name of the page waits until its title has scrolled away. It keeps its room, so the path never moves. */
-  .ui-panebar :is(.ui-panebar-crumb, .ui-panebar-slot) {
-    transition:
-      opacity var(--motion-base) var(--ease-standard),
-      visibility var(--motion-base);
-  }
-  .ui-panebar [data-away] {
-    opacity: 0;
-    visibility: hidden;
   }
   /* From one part to the next: an arrow, and a press on it lists what else is there. */
   .ui-panebar-slot {

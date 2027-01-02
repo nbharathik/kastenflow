@@ -94,7 +94,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
           </span>
         )}
         {plan && previewing && (
-          <div data-fold-body="" className="kasten-health-preview" role="group" aria-label="What the fix would do">
+          <div className="kasten-health-preview" role="group" aria-label="What the fix would do">
             <ul>
               {plan.will.map((line) => (
                 <li key={line}>{line}</li>

@@ -25,7 +25,7 @@ export function ToolPictures({ pictures }: { pictures?: readonly string[] }) {
       {shown && (
         <button
           type="button"
-          data-fold-body=""
+         
           className="tool-picture-large"
           aria-label="Close the larger picture"
           onClick={() => setOpen(null)}

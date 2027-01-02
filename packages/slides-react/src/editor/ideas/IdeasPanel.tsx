@@ -8,7 +8,7 @@ import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditor } from "../useEditor.ts";
 import { useElementSize } from "../useElementSize.ts";
-import { applyIdea, insertBlock } from "./apply.ts";
+import { applyIdea } from "./apply.ts";
 import { BLOCKS } from "./blocks.ts";
 import { hasContent } from "./content.ts";
 import { designIdeas } from "./ideas.ts";
@@ -23,7 +23,7 @@ const AROUND = 28 + 8 + 2 * 10;
  * Design ideas for the slide on the canvas: other ways to lay out what it holds, each drawn small as it would look, and below them
  * the parts that are ready to put on it (an agenda, steps, a key number ...). One under the pointer or the arrows shows on the slide itself; a click does it, as one step of undo.
  */
-export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }): JSX.Element {
+export function IdeasPanel({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
   const state = useEditor(session);
   const imageUrl = useImageUrl(session);
   const deck = useThumbDeck(state.deck);
@@ -83,11 +83,11 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
       </section>
       <section aria-label="Ready-made parts">
         <h3 className="ks-ideas-head">Ready-made parts</h3>
-        <p className="ks-ideas-note">Put one on the slide in the theme's type and colours, and write over its words.</p>
+        <p className="ks-ideas-note">Pick one, write its words and put it on the slide. It has the theme's type and colours.</p>
         <ul className="ks-ideas-blocks">
           {BLOCKS.map((block) => (
             <li key={block.kind}>
-              <button type="button" className="ks-btn ks-ideas-block" onMouseDown={(event) => event.preventDefault()} onClick={() => insertBlock(session, block.kind)}>
+              <button type="button" className="ks-btn ks-ideas-block" onMouseDown={(event) => event.preventDefault()} onClick={() => ui.openMake({ kind: "block", block: block.kind })}>
                 <span className="ks-ideas-name">{block.label}</span>
                 <span className="ks-ideas-sub">{block.description}</span>
               </button>

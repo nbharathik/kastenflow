@@ -15,9 +15,7 @@ import "./ai-panels.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useFoldGlide } from "../../../lib/fold-glide";
-import { useLeaveGhost } from "../../../lib/presence";
-import { useTakesRoom } from "../../../lib/room-glide";
+import { useFold } from "../../../lib/fold";
 import { Icon } from "../../../ui/Icon";
 import { focusIsLost, placeOf, returnTo } from "../../../ui/place";
 import { SideEdge } from "../../../ui/SideEdge";
@@ -53,7 +51,7 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
   return (
     <div className="kasten-chat-empty">
       <h2>Ask about this page</h2>
-      <p>This panel sees the page and only what you add. What it changes waits above the message box for you to review and apply.</p>
+      <p>It sees the page and what you add. Next to “+” you choose whether its changes wait for you or are saved at once.</p>
       <div className="kasten-chat-suggestions" role="group" aria-label="Start with">
         {ASKS.map((text) => (
           <button key={text} type="button" onClick={() => onPick(text)}>
@@ -144,15 +142,14 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
     return () => cancelAnimationFrame(frame);
   }, [entry.again]);
 
-  // The panels under this one slide.
-  useFoldGlide(section, !folded);
+  useFold(section, !folded);
   // While the panel shows the thread, what it finished or stopped for is seen. Esc stops the answer that runs here.
   useViewing(folded ? null : id);
   useStopWithEscape(id ?? "", section);
 
   const header = (
     <header className="kasten-chat-head">
-      <Icon name="sparkle" className="size-4 kasten-ai-mark" />
+      <Icon name="sparkle" className="size-4 kasten-ai-panel-mark" />
       <span className="kasten-chat-title" title={title}>
         {title}
       </span>
@@ -194,7 +191,7 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
       {header}
       {!folded &&
         (gone ? (
-          <p className="kasten-ai-note">This page is no longer here.</p>
+          <p className="kasten-ai-panel-note">This page is no longer here.</p>
         ) : resolved !== null && typeof resolved !== "string" ? (
           <AdoptFailed
             id={resolved.failed}
@@ -235,11 +232,8 @@ export default function AiPanels() {
 }
 
 function Column({ list }: { list: PanelEntry[] }) {
-  const column = useRef<HTMLElement>(null);
-  useTakesRoom(column);
-  useLeaveGhost(column, 140, true);
   return (
-    <aside ref={column} className="kasten-ai-panels" aria-label="AI panels">
+    <aside className="kasten-ai-panels" aria-label="AI panels">
       <div className="kasten-ai-panels-list">
         {list.map((entry) => (
           <AiPanel key={entry.key} entry={entry} />

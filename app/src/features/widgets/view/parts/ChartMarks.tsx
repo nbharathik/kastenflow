@@ -326,8 +326,8 @@ function runs(values: readonly (number | null)[]): number[][] {
 
 export const PIE = 168;
 
-/** `hole` is how much of the middle stays free, from 0 to 1. */
-export function Slices({ drawing, active, onActive, hole = 0 }: { drawing: Drawing; active: number | null; onActive(at: number | null): void; hole?: number }) {
+/** `hole` is how much of the middle stays free, from 0 to 1. `onPoint` hears where the pointer is, and `now` that it is pressed there. */
+export function Slices({ drawing, active, onPoint, hole = 0 }: { drawing: Drawing; active: number | null; onPoint?(at: number, now?: boolean): void; hole?: number }) {
   const values = drawing.series[0]!.values.map((v) => v ?? 0);
   const whole = values.reduce((a, b) => a + b, 0);
   const r = PIE / 2 - 2;
@@ -338,14 +338,14 @@ export function Slices({ drawing, active, onActive, hole = 0 }: { drawing: Drawi
     const start = from;
     from += value / whole;
     if (value === 0) return null;
-    const hover = { onPointerEnter: () => onActive(i), className: `kasten-w-chart-slice kasten-w-s${i}${active !== null && active !== i ? " is-behind" : ""}` };
+    const slice = { onPointerEnter: () => onPoint?.(i), onPointerDown: () => onPoint?.(i, true), className: `kasten-w-chart-slice kasten-w-s${i}${active !== null && active !== i ? " is-behind" : ""}` };
     // An arc all the way round begins where it ends, and would draw nothing.
     if (value === whole) {
       const round = (far: number) => `M${PIE / 2} ${PIE / 2 - far}a${far} ${far} 0 1 1 0 ${far * 2}a${far} ${far} 0 1 1 0 ${-far * 2}Z`;
-      return <path key={i} {...hover} fillRule="evenodd" d={round(r) + (inner > 0 ? round(inner) : "")} />;
+      return <path key={i} {...slice} fillRule="evenodd" d={round(r) + (inner > 0 ? round(inner) : "")} />;
     }
     const wide = value / whole > 0.5 ? 1 : 0;
     const back = inner > 0 ? `L${at(from, inner)}A${inner} ${inner} 0 ${wide} 0 ${at(start, inner)}Z` : `L${PIE / 2} ${PIE / 2}Z`;
-    return <path key={i} {...hover} d={`M${at(start)}A${r} ${r} 0 ${wide} 1 ${at(from)}${back}`} />;
+    return <path key={i} {...slice} d={`M${at(start)}A${r} ${r} 0 ${wide} 1 ${at(from)}${back}`} />;
   });
 }

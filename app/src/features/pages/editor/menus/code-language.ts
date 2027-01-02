@@ -182,7 +182,12 @@ export const codeLanguagePicker = $prose(() => {
         if (open) return open.close();
         const pos = codeBlockAt(view, button);
         if (pos === null) return;
-        open = new LanguagePicker(view, pos, codeLanguages(), button as HTMLElement, () => (open = null));
+        // It stays in sight while its list is open, which has the keys (styles/tools.css).
+        button.setAttribute("data-open", "");
+        open = new LanguagePicker(view, pos, codeLanguages(), button as HTMLElement, () => {
+          button.removeAttribute("data-open");
+          open = null;
+        });
       };
       view.dom.addEventListener("click", onClick, true);
       return {

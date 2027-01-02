@@ -54,7 +54,7 @@ export function CardWindow({ ids, keys, columns, height, children, after }: Prop
   const to = end * columns;
   return (
     <div ref={windowed.list} role="presentation" style={{ paddingTop: windowed.before, paddingBottom: windowed.after }}>
-      <div role="presentation" className="kasten-cards" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: height, gap: GAP, paddingBottom: GAP }}>
+      <div role="presentation" className="kasten-page-cards" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: height, gap: GAP, paddingBottom: GAP }}>
         {ids.slice(from, to).map((id) => (
           <Fragment key={id}>{children(id)}</Fragment>
         ))}

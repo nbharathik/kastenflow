@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use super::read::slide_id;
+use super::read::slide_named;
 use super::session::Agent;
 use super::store::Store;
 use super::{ToolError, ToolOutput, ToolResult};
@@ -89,11 +89,9 @@ fn comment_json(slide: &str, number: usize, comment: &DeckComment) -> Value {
 pub fn list_deck_comments(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolResult {
     let name = agent.deck_name(store, args)?;
     let (_, deck) = agent.read(store, &name)?;
-    let only = match args.get("slide") {
-        Some(given) if !given.is_null() => Some(slide_id(&deck, given)?),
-        _ => None,
-    };
-    let status = args.get("status").and_then(Value::as_str).unwrap_or("all");
+    let only = slide_named(&deck, args)?;
+    let status = args.get("status").and_then(Value::as_str);
+    let status = status.filter(|s| !s.is_empty()).unwrap_or("all");
     if !["all", "open", "resolved"].contains(&status) {
         return Err(ToolError::new(
             "`status` is `open`, `resolved` or `all` (the default).",

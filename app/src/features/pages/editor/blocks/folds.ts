@@ -7,7 +7,7 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { Selection, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
-import { glideFold } from "../../../../lib/fold-glide";
+import { holding } from "../../../../lib/fold";
 import { BLOCKS, readFolds, writeFolds, type FoldName } from "../sections/folds";
 import { isBlankBody, titleIn } from "./titles";
 
@@ -84,7 +84,7 @@ export class Fold {
     );
   }
 
-  /** Folded or unfolded by hand, with those `beside` it: what is under it slides. Found by a search or a jump, a block opens at once (`set`), as the page scrolls to it. */
+  /** Folded or unfolded by hand, with those `beside` it: its title stays where it was pressed. Found by a search or a jump, a block opens at once (`set`), as the page scrolls to it. */
   flip(beside: readonly Fold[] = []): void {
     const open = !this.expanded;
     const change = () => {
@@ -92,9 +92,8 @@ export class Fold {
       this.set(open);
       keepFolds(this.editor);
     };
-    if (!this.dom) return change();
-    const { block, body } = this.dom;
-    glideFold(block, open, change, { head: block, body: () => [...body.children].slice(titleIn(this.node) ? 1 : 0) });
+    if (this.dom) holding(this.dom.block, change);
+    else change();
   }
 
   /** Remembers the fold for a view of the same node drawn next; returns the node. */

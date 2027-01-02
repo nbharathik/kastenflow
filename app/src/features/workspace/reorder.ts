@@ -6,17 +6,18 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { titleOf } from "./names";
 import { flushOpenPage, reloadOpenPage } from "./page/open-page";
 import { useWorkspace } from "./store";
-import { noteAt, treeOf } from "./tree";
+import { holderOf, noteAt, rowsUnder } from "./tree";
 import { movedIds, steppedIds } from "./tree-order";
 import { still, type Say } from "./undo";
 
-/** The page `note` is a sub-page of and the sub-pages beside it in the order
- * shown (itself included), or null when it is not inside a page. */
+/** The page `note` is in and the pages beside it in the order shown (itself
+ * included), or null when it is not inside a page. */
 export function siblingsOf(notes: readonly NoteMeta[], note: NoteMeta): { holder: NoteMeta; list: NoteMeta[] } | null {
-  const index = treeOf(notes);
-  const holder = note.parent ? index.byId.get(note.parent) : undefined;
-  if (!holder || holder.kind !== "page" || holder.path === note.path) return null;
-  const list = index.children.get(note.parent!) ?? [];
+  const holder = holderOf(notes, note);
+  if (!holder) return null;
+  const inside = rowsUnder(notes, holder);
+  // A project's cards stand after its pages, so each is put in order among its like.
+  const list = holder.kind === "project" ? inside.filter((n) => (n.kind === "card") === (note.kind === "card")) : inside;
   return list.some((n) => n.path === note.path) ? { holder, list } : null;
 }
 
@@ -62,7 +63,7 @@ export async function moveStep(path: string, step: -1 | 1): Promise<boolean> {
   const note = noteAt(notes, path);
   const found = note ? siblingsOf(notes, note) : null;
   if (!note || !found) {
-    toast("Only a page inside another page can be moved up or down.");
+    toast(note ? `“${titleOf(note)}” is in no page, so it has no order to change.` : "Open a page first");
     return false;
   }
   const ids = note.id ? steppedIds(found.list, note.id, step) : null;
