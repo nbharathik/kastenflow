@@ -1,5 +1,5 @@
 name: Windows build to look at
-# Built again for the repair of a page inside a page.
+# Built again for the window's top edge and the page open beside a list.
 
 # Only for this branch and only until 1.2.7 is out: the app as Windows runs it,
 # built quickly, for look-windows.yml to open and look at. It is no release.
