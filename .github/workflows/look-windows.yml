@@ -24,8 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { version: new, top: own }
-          - { version: update, top: own }
+          - { version: first, top: own }
     env:
       LOOK_TOOLS: ${{ github.workspace }}\..\look-tools
     steps:
@@ -50,7 +49,7 @@ jobs:
           $app.FullName
       # Built by look-build.yml, from the commit that goes into main.
       - name: Fetch the new version
-        if: matrix.version == 'new' || matrix.version == 'update'
+        if: matrix.version != 'published'
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: look-app
@@ -58,7 +57,7 @@ jobs:
           run-id: 53288205942
           github-token: ${{ github.token }}
       - name: Say where it is
-        if: matrix.version == 'new' || matrix.version == 'update'
+        if: matrix.version != 'published'
         shell: pwsh
         run: |
           "APP=$env:RUNNER_TEMP\app\kasten-app.exe" >> $env:GITHUB_ENV

@@ -1,6 +1,7 @@
 // Opens the app on Windows with a vault full of pictures and looks at it: what each picture measures once it is loaded, and how the
 // window answers a real mouse. Only for the branch of 1.2.7, before its release. look.mjs <the app> <its name> [own|system: who draws the window's top]
 // With the name "update" and the published app after it: first that one with its settings, tabs and notes, then the new one over it, as a person updates.
+// With the name "first": the app as somebody meets it who never had it.
 //
 // It writes what it finds to the log, and the pictures of the screen too, as text: PIC <name> <part>/<parts> <base64>.
 
@@ -466,7 +467,7 @@ async function look() {
       await mouse.move(x, y);
       await wait(2500);
       const named = await page.evaluate((s) => document.querySelector(s)?.closest("[title]")?.getAttribute("title") ?? null, selector);
-      say(named === null, `the pointer rests on the ${name} it pressed: the browser has nothing to show`, String(named));
+      say(!named, `the pointer rests on the ${name} it pressed: the browser has nothing to show`, JSON.stringify(named));
       await shot(`pressed-${name}`);
       await page.keyboard.press("Escape");
       await wait(500);
@@ -635,6 +636,7 @@ async function update() {
   say(same(now.window.slice(0, 2), then.window.window.slice(0, 2), 9) && same(wide(now.client), wide(then.window.client), 2), "the window has its place and its size", `${then.window.window.join(",")} (page ${wide(then.window.client).join("x")}) now ${now.window.join(",")} (page ${wide(now.client).join("x")})`);
   const look = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme ?? document.documentElement.className, back: getComputedStyle(document.body).backgroundColor, frame: document.documentElement.dataset.frame ?? null, asks: [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].map((d) => d.textContent.slice(0, 200)) }));
   say(/dark/.test(JSON.stringify(look.theme)) && look.asks.length === 0, "it is still dark, and asks nothing", look);
+  await sidebar(page, "My Notes");
   for (const [i, where, atLeast] of [[0, "the page's tab", 5], [1, "the slides' tab", 6], [2, "the whiteboard's tab", 3], [3, "the old page's tab", 1]])
     await step(where, async () => {
       await page.locator(".kasten-tab").nth(i).locator(".kasten-tab-face").click({ timeout: 5000 });
@@ -664,13 +666,85 @@ async function update() {
   say((await Promise.race([run.gone, wait(20000).then(() => null)])) !== null, "1.2.7 quits");
 }
 
+/** The views, their numbers and the pages end at one line, and the foot names the folder. */
+async function sidebar(page, folder) {
+  const found = await page.evaluate(() => {
+    const right = (selector) => [...new Set([...document.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().right)))];
+    return { bar: getComputedStyle(document.documentElement).getPropertyValue("--bar"), views: right(".side-view"), pages: right(".side-row"), foot: document.querySelector(".side-vault-title")?.textContent ?? null };
+  });
+  say(found.views.length === 1 && found.pages.length === 1 && found.views[0] === found.pages[0], "the views and the pages end at one line", found);
+  say(found.foot === folder, "the foot names the folder", found.foot);
+}
+
+/** The app as somebody meets it who never had it: no settings, no notes. */
+async function firstStart() {
+  await prepare();
+  rmSync(vault, { recursive: true, force: true });
+  Object.assign(program, { told: false });
+  start();
+  let page = await connect();
+  listen(page);
+  await wait(7000);
+  await shot("welcome");
+  const seen = await page.evaluate(() => ({
+    title: document.querySelector("h1")?.textContent ?? null,
+    ways: [...document.querySelectorAll(".kasten-way-title")].map((one) => one.textContent),
+    buttons: document.querySelectorAll(".kasten-window-button").length,
+    under: [...document.querySelectorAll("main *")].some((el) => el.children.length === 0 && el.textContent.trim() !== "" && el.getBoundingClientRect().top < 36 && el.getBoundingClientRect().right > innerWidth - 138),
+  }));
+  say(/Welcome/.test(seen.title ?? "") && seen.ways.length === 3 && seen.buttons === 3 && !seen.under, "the first screen, with the window's buttons", seen);
+  await step("holding the first screen", async () => {
+    const before = await mainWindow();
+    const at = await page.evaluate(() => (document.elementFromPoint(500, 14)?.hasAttribute("data-tauri-drag-region") ? [500, 14, devicePixelRatio] : null));
+    say(at !== null, "there is a place to hold it by");
+    await mouse.drag(before.client[0] + at[0] * at[2], before.client[1] + at[1] * at[2], 50, 30);
+    const moved = await mainWindow();
+    say(same(moved.window, before.window.map((v, i) => v + (i % 2 ? 30 : 50)), 3), "it moves", `${before.window.join(",")} to ${moved.window.join(",")}`);
+  });
+  await step("making the folder", async () => {
+    await page.getByText("Make a new folder for my notes", { exact: true }).click({ timeout: 5000 });
+    await wait(1200);
+    await shot("make");
+    const where = await page.evaluate(() => document.querySelector("form code")?.textContent ?? null);
+    say(where !== null && !existsSync(where), "it says where the folder will be", where);
+    await page.getByRole("button", { name: "Make the folder" }).click({ timeout: 5000 });
+    await wait(9000);
+    await shot("made");
+    say(existsSync(where), "the folder is there", existsSync(where) ? readdirSync(where).join(" ") : "");
+    await sidebar(page, where.split("\\").pop());
+    say(null, "asked", await page.evaluate(() => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].map((d) => d.textContent.slice(0, 200))));
+    await page.keyboard.press("Escape");
+    await wait(600);
+    await page.keyboard.press("Control+Shift+n");
+    await wait(2500);
+    await page.keyboard.type("My first page", { delay: 25 });
+    await page.keyboard.press("Enter");
+    await wait(400);
+    await page.keyboard.type("Hello from the first day", { delay: 25 });
+    await wait(5000);
+    await shot("first-page");
+    const file = readdirSync(where, { recursive: true }).map(String).find((one) => /my-first-page\.md$/.test(one));
+    say(file !== undefined && /Hello from the first day/.test(readFileSync(join(where, file), "utf8")), "a first page is saved", file ?? "no file");
+    await page.evaluate(() => void window.__TAURI_INTERNALS__.invoke("quit_app")).catch(() => {});
+    say((await Promise.race([run.gone, wait(20000).then(() => null)])) !== null, "it quits");
+    await browser.close().catch(() => {});
+    await wait(3000);
+    start();
+    page = await connect();
+    await wait(8000);
+    await shot("again");
+    say(/My first page/.test((await tabsNow(page)).join(" ")), "started again, the page is open", await tabsNow(page));
+  });
+}
+
 const stop = setTimeout(() => {
   say(false, "it took too long");
   printShots();
   process.exit(1);
 }, 15 * 60_000);
 try {
-  await (name === "update" ? update() : look());
+  await { update, first: firstStart }[name]?.();
+  if (name !== "update" && name !== "first") await look();
 } catch (err) {
   say(false, "the look stopped", String(err?.stack ?? err).slice(0, 600));
   await shot("stopped");
