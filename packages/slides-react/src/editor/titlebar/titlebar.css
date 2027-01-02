@@ -274,17 +274,3 @@
     min-width: 100px;
   }
 }
-
-/* The kit's tooltip in the colours of the toolbar's, so the two match. */
-.ks-titlebar [data-tip]:hover::after,
-.ks-titlebar [data-tip]:focus-visible::after {
-  background: var(--ks-ink);
-  color: var(--ks-canvas);
-}
-
-/* The buttons at the right edge: their tooltips grow leftwards, so they stay in the window. */
-.ks-titlebar :is(.ks-title-ai, .ks-title-export, .ks-present [data-tip]):is(:hover, :focus-visible)::after {
-  left: auto;
-  right: 0;
-  transform: none;
-}

@@ -1,29 +1,29 @@
-// The window's own actions, always at the top right: the quick glance (the
-// side stack, to look at other pages beside this one) and, where the round AI
-// button at the lower right is turned off or a web page is in front, the chat. The chat button pulses a
-// dot while a chat works and carries a count of those that finished or need
-// you while you were elsewhere.
+// The window's own actions, always at the top right: the side stack (to look
+// at other pages beside this one) and, at the end, the main chat. While chats
+// work, or one needs you, a button that lists them stands before these, so
+// neither moves. The chat's button pulses a dot while a chat works out of sight
+// and carries a count of those that finished or need you meanwhile.
 
 import { useRef } from "react";
 
 import { lazyNow } from "../lib/lazy-now";
-import { usePanelPrefs } from "../features/chat/panel-prefs";
+import { foldChat } from "../features/chat/focus";
+import { openChat } from "../features/chat/frame";
+import { useFront } from "../features/chat/front";
 import { useUnread } from "../features/chat/unread";
-import { useWebInView } from "../features/browser/web-in-view";
 import { useShell } from "../lib/store";
 import { keyTitle } from "../features/shortcuts/store";
 import { useWorkspace } from "../features/workspace/store";
 import { IconButton } from "../ui/Button";
-import { useChatBackground } from "./chat-background";
+import { useChatBackground, useChatBroughtUp } from "./chat-background";
 import { useRunningChats } from "./running-chats";
 
 // The list of running chats loads when it first opens; the button only needs the counts the window already keeps.
 const RunningChats = lazyNow(() => import("./RunningChats").then((m) => m.default));
 
 export function GlobalActions() {
+  useChatBroughtUp();
   const stackOpen = useWorkspace((s) => s.stackOpen);
-  const web = useWebInView();
-  const aiButton = usePanelPrefs((s) => s.button) && !web;
   const working = useUnread((s) => s.working);
   const needs = useUnread((s) => Object.values(s.unseen).filter((o) => o === "needs").length);
   const running = useRunningChats((s) => s.open);
@@ -32,15 +32,6 @@ export function GlobalActions() {
   const busy = working + needs;
   return (
     <div ref={box} className="relative flex shrink-0 items-center gap-0.5 self-center pl-1 pr-2">
-      <IconButton
-        icon="glance"
-        label="Side stack"
-        title={keyTitle("Side stack: find pages and keep them beside this one", "stack")}
-        size="sm"
-        active={stackOpen}
-        aria-pressed={stackOpen}
-        onClick={() => useWorkspace.getState().toggleStack()}
-      />
       {busy > 0 && (
         <IconButton
           ref={runningButton}
@@ -54,7 +45,16 @@ export function GlobalActions() {
           onClick={() => useRunningChats.getState().show()}
         />
       )}
-      {!aiButton && <ChatButton />}
+      <IconButton
+        icon="glance"
+        label="Side stack"
+        title={keyTitle("Side stack", "stack")}
+        size="sm"
+        active={stackOpen}
+        aria-pressed={stackOpen}
+        onClick={() => useWorkspace.getState().toggleStack()}
+      />
+      <ChatButton />
       {running && (
         <RunningChats anchor={busy > 0 ? runningButton : box} />
       )}
@@ -62,20 +62,26 @@ export function GlobalActions() {
   );
 }
 
-/** The chat's button for a window without the round one. */
+/** Opens the main chat, and closes it. */
 function ChatButton() {
-  const chatOpen = useShell((s) => s.chatOpen);
-  const { badge, describe } = useChatBackground();
+  const open = useShell((s) => s.chatOpen);
+  const { badge, describe } = useChatBackground("side");
+  // The chat's key opens the one used last.
+  const byKey = useFront((s) => s.front === "side");
+  const title = describe ? `Main chat. ${describe}` : "Main chat";
   return (
     <IconButton
       icon="chat"
-      label="Chat"
-      title={keyTitle(describe ? `Chat about the pages open. ${describe}` : "Chat about the pages open", "chat-dock")}
+      label="Main chat"
+      title={byKey ? keyTitle(title, "chat-dock") : title}
       size="sm"
-      active={chatOpen}
+      active={open}
+      aria-pressed={open}
       badge={badge}
       aria-description={describe}
-      onClick={() => useShell.getState().toggleChat()}
+      // The caret and what is selected stay in the page until the chat has the cursor.
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={() => (open ? foldChat("side") : openChat({ form: "side" }))}
     />
   );
 }

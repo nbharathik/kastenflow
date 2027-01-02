@@ -49,6 +49,17 @@ test("a pause says what it waits for, and is over on its day", () => {
   expect(pauseWords(paused, TODAY)).toBeNull();
 });
 
+test("a card shows the picture that is a page's cover, which the page names from where it lies", async () => {
+  // Every card is near the screen.
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const assetThumb = vi.fn(async () => undefined);
+  const path = "projects/a/pages/trip.md";
+  useWorkspace.setState({ client: { setProjectState, assetThumb } as never, notes: [{ ...item("a", "Active").note!, path, kind: "page", title: "Trip", cover: "../../../assets/sea.jpg" }] });
+  render(<CardsWay {...props([item("a", "Active", { recent: [{ path, title: "Trip", icon: null, kind: "page", modified: 1 }] })], actions())} />);
+  await waitFor(() => expect(assetThumb).toHaveBeenCalledWith("assets/sea.jpg", expect.any(Number)));
+  vi.unstubAllGlobals();
+});
+
 test("one tab stop, the arrows and the letters serve all the cards", () => {
   const acts = actions();
   render(<CardsWay {...props([item("a", "Active", { due: "2026-05-18" }), item("b", "Active")], acts)} />);

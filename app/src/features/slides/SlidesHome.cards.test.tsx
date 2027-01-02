@@ -95,7 +95,8 @@ describe("the view", () => {
     const dialog = screen.getByRole("dialog", { name: "New deck" });
     const pages = within(dialog).getByRole("listbox", { name: "Pages" });
     expect(within(pages).getByRole("option", { name: /Launch plan/ })).toBeTruthy();
-    expect(within(pages).queryByRole("option", { name: /Japan trip/ })).toBeNull();
+    // The page of a project is one as well.
+    expect(within(pages).getByRole("option", { name: /Japan trip/ })).toBeTruthy();
     expect(openPath).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     // The next one starts with the designs again.

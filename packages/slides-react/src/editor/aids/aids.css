@@ -15,10 +15,13 @@
   pointer-events: auto;
   touch-action: none;
 }
-.ks-table-edge:hover,
-.ks-table-edge:focus-visible {
-  background: var(--ks-accent);
-  opacity: 0.45;
+.ks-table-edge:is(:active, :focus-visible) {
+  background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
+}
+/* It is crossed all the time; the line comes as the pointer rests there. */
+.ks-table-edge:hover:not(:active, :focus-visible) {
+  background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
+  transition: background-color 0s var(--ks-rest);
 }
 /* Crop mode: the whole picture, dim where it is cut, and its frame with a handle on each edge. */
 .ks-crop {

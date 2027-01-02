@@ -86,6 +86,35 @@ describe("Databases inside pages", () => {
     expect(isBeside(made.path)).toBe(true);
   });
 
+  it("shows the first pages of many, and draws of all of them only the rows the page has in sight", async () => {
+    const files: Record<string, string> = { ...SEED };
+    for (let i = 0; i < 300; i++) files[`library/p${i}.md`] = `---\ntitle: Paper ${1000 + i}\ntags: [paper]\n---\n`;
+    await useWorkspace.getState().connect({ client: new MemoryVault(files) });
+    await useTags.getState().load();
+    const rows = () => screen.getAllByRole("rowheader").map((cell) => cell.querySelector(".kasten-table-title")!.textContent!);
+    const { container } = render(
+      <div className="kasten-page-main" style={{ overflowY: "auto" }}>
+        <EmbeddedDatabase tag="paper" initial="" page={() => "library/reading.md"} />
+      </div>,
+    );
+    await screen.findByText("Paper 1000");
+    expect(rows()).toHaveLength(15);
+    fireEvent.click(screen.getByRole("button", { name: "15 of 301 shown. Choose how many" }));
+    const page = container.querySelector<HTMLElement>(".kasten-page-main")!;
+    Object.defineProperty(page, "clientHeight", { configurable: true, value: 720 });
+    await act(async () => fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "All" })));
+    // The page has gone 3,600 px down the table, as a browser would say it.
+    const box = container.querySelector<HTMLElement>("[data-in-page]")!;
+    vi.spyOn(box, "getBoundingClientRect").mockReturnValue({ top: -3600, left: 0, right: 700, bottom: 7000, width: 700, height: 10600, x: 0, y: -3600, toJSON: () => ({}) });
+    act(() => void fireEvent.scroll(page));
+    const now = rows();
+    expect(now.length).toBeLessThan(70);
+    // 3,600 px less the header are 99 rows of 36: "Draft on sleep" and the papers before this one.
+    expect(now).toContain("Paper 1100");
+    expect(now).toContain("Paper 1115");
+    expect(now).not.toContain("Paper 1000");
+  });
+
   it("files new notes under the page where it sits now, after the page is renamed", async () => {
     let page = "library/reading.md";
     render(<EmbeddedDatabase tag="paper" initial="" page={() => page} />);

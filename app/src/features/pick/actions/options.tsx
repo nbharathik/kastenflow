@@ -9,7 +9,7 @@ import { iconOf, titleOf } from "../../workspace/names";
 import { isArchived } from "../../workspace/project-order";
 import { projects } from "../../workspace/tree";
 
-/** The key of "Pages", for no project. */
+/** The key of "Pages", for the top. */
 const PAGES = "";
 
 export interface TagUse {
@@ -56,19 +56,18 @@ export function tagOptions(notes: readonly NoteMeta[], rows: readonly NoteMeta[]
 export const untagOptions = (rows: readonly NoteMeta[]): PickerOption[] =>
   tagsOf(rows).map(({ label, count }) => ({ key: OFF + label, label: `Take off #${label}`, detail: `${count} of ${rows.length}`, icon: lineIcon("remove") }));
 
-export const placeOptions = (notes: readonly NoteMeta[]): PickerOption[] => [
-  { key: PAGES, label: "Pages", detail: "No project", icon: lineIcon("page") },
-  ...projects(notes)
-    .filter((p) => !isArchived(p))
-    .map((p) => ({ key: p.project ?? "", label: titleOf(p), icon: iconOf(p) })),
-];
-
-/** The pages others can be put inside. */
-export function pageOptions(notes: readonly NoteMeta[], chosen: readonly string[]): PickerOption[] {
-  const names = new Map(projects(notes).map((p) => [p.project, titleOf(p)]));
+/** Where the pages at `chosen` can go: to the top of Pages, into a project, or inside another page, which is one from then on. Each by its path. */
+export function placeOptions(notes: readonly NoteMeta[], chosen: readonly string[]): PickerOption[] {
+  const all = projects(notes);
+  const names = new Map(all.map((p) => [p.project, titleOf(p)]));
   const picked = new Set(chosen);
-  return notes
-    .filter((n) => n.kind === "page" && !picked.has(n.path))
-    .map((n) => ({ key: n.path, label: titleOf(n), icon: iconOf(n), detail: n.project ? (names.get(n.project) ?? n.project) : undefined }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+  const option = (note: NoteMeta, detail: string | undefined): PickerOption => ({ key: note.path, label: titleOf(note), icon: iconOf(note), detail });
+  return [
+    { key: PAGES, label: "Pages", detail: "At the top, in no other page", icon: lineIcon("page") },
+    ...all.filter((p) => !isArchived(p) && !picked.has(p.path)).map((p) => option(p, "Project")),
+    ...notes
+      .filter((n) => n.kind === "page" && !picked.has(n.path))
+      .map((n) => option(n, n.project ? (names.get(n.project) ?? n.project) : undefined))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  ];
 }

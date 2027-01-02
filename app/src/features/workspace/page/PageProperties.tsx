@@ -71,7 +71,7 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
             {folded && <FirstValues note={note} defs={typed} />}
           </HeadLine>
           {!folded && (
-            <div data-fold-body="" className="kasten-page-props-rows">
+            <div className="kasten-page-props-rows">
               <dl ref={list} className="kasten-props" onFocus={(e) => void (held.current = e.target)} onBlur={() => void (held.current = null)}>
                 {typed.map((def) => (
                   <div key={def.key} className="kasten-prop">

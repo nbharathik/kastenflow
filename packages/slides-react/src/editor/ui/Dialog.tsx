@@ -1,9 +1,9 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
 
-import { useLeaving } from "../chrome/usePassage.ts";
 import { editorOf, focusedNow, giveFocusBack, lastEditorRoot } from "../focus/home.ts";
 import { isSelectAllKey, isTextField, selectRegionText } from "../select-all/dom.ts";
 import { holdCover } from "./covers.ts";
+import { useLeaving } from "./useLeaving.ts";
 import "./dialog.css";
 
 interface DialogProps {
@@ -17,12 +17,16 @@ interface DialogProps {
   side?: boolean;
   /** The scrim lets go of the page behind it for a while: what the dialog is previewing shows undimmed. */
   clear?: boolean;
+  /** A press beside the dialog does not close it: something is filled in there that would be gone. */
+  firm?: boolean;
+  /** The dialog is out of sight for a while, with all it holds: the host has the window. */
+  away?: boolean;
 }
 
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /** A modal window over the editor. Focus stays inside it, Escape closes it, and focus returns where it was. */
-export function Dialog({ title, onClose, children, footer, width = 420, side = false, clear = false }: DialogProps) {
+export function Dialog({ title, onClose, children, footer, width = 420, side = false, clear = false, firm = false, away = false }: DialogProps) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const before = useRef<ReturnType<typeof focusedNow> | undefined>(undefined);
@@ -38,7 +42,8 @@ export function Dialog({ title, onClose, children, footer, width = 420, side = f
     if (before.current === undefined) before.current = focusedNow();
     const from = before.current;
     const editor = editorOf(box.current) ?? lastEditorRoot();
-    const first = box.current?.querySelector<HTMLElement>("[data-autofocus], input, textarea, select") ?? box.current?.querySelector<HTMLElement>(FOCUSABLE);
+    const find = (what: string) => box.current?.querySelector<HTMLElement>(what);
+    const first = find("[data-autofocus]") ?? find("input, textarea, select") ?? find(FOCUSABLE);
     first?.focus();
     // Nothing that could take the focus yet (a button still disabled, a dialog of words only): the dialog holds it, so that Escape
     // and Ctrl+A reach it, and a press on its text leaves the focus here instead of dropping it on the page.
@@ -75,7 +80,7 @@ export function Dialog({ title, onClose, children, footer, width = 420, side = f
   };
 
   return (
-    <div ref={scrim} className={`ks-scrim${side ? " is-side" : ""}${clear ? " is-clear" : ""}`} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div ref={scrim} className={`ks-scrim${side ? " is-side" : ""}${clear ? " is-clear" : ""}${away ? " is-away" : ""}`} onMouseDown={(event) => !firm && event.target === event.currentTarget && onClose()}>
       <div ref={box} className="ks-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={{ width }} onKeyDown={onKeyDown}>
         <h2 id={titleId} className="ks-dialog-title">
           {title}

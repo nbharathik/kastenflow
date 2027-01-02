@@ -196,6 +196,7 @@
 
 .react-flow__edge:hover .kasten-edge-path {
   stroke-width: 2.25;
+  transition: stroke-width 0s var(--motion-rest);
 }
 
 .kasten-edge-halo {

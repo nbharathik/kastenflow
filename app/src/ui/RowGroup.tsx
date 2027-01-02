@@ -8,7 +8,7 @@ import "./rows.css";
 
 import { memo, useRef, useSyncExternalStore, type ReactNode } from "react";
 
-import { useFoldGlide } from "../lib/fold-glide";
+import { useFold } from "../lib/fold";
 import { IconButton } from "./Button";
 import { Icon } from "./Icon";
 import { useRowList } from "./RowList";
@@ -46,9 +46,9 @@ export const RowGroup = memo(function RowGroup({ id, name, mark, count, onNew, n
   const flags = useSyncExternalStore(keys ? keys.subscribe : nothing, read, read);
   const lane = keys?.drawn.lanes[keys.drawn.heads.get(id) ?? -1];
   const shut = lane ? lane.folded : folded === true;
-  // A header that stuck to the top stays there when its rows go. The rows under it slide by the list (RowList.tsx).
+  // A header that stuck to the top stays there when its rows go.
   const box = useRef<HTMLDivElement>(null);
-  useFoldGlide(box, !shut, keys ? { only: "hold" } : {});
+  useFold(box, !shut);
   const many = count ?? lane?.items.length;
   const current = keys !== undefined && (flags & 1) === 1;
   const buttons = useRowStops(keys !== undefined, current);

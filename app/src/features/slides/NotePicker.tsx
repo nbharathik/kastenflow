@@ -7,6 +7,7 @@ import { Row } from "../../ui/Row";
 import { RowList } from "../../ui/RowList";
 import { useListField, useListKeys } from "../../ui/useListKeys";
 import { titleOf } from "../workspace/names";
+import { canHoldPages } from "../workspace/page/new-page-home";
 import { useWorkspace } from "../workspace/store";
 import { isPage } from "./page-picker";
 
@@ -17,7 +18,7 @@ const MOST = 40;
 export function NotePicker({ onPick }: { onPick(note: NoteMeta): void }) {
   const notes = useWorkspace((s) => s.notes);
   const [query, setQuery] = useState("");
-  const pages = useMemo(() => notes.filter((note) => isPage(note) && (note.kind === "page" || note.kind === "card")).sort((a, b) => b.modified - a.modified), [notes]);
+  const pages = useMemo(() => notes.filter((note) => isPage(note) && (canHoldPages(note) || note.kind === "card")).sort((a, b) => b.modified - a.modified), [notes]);
   const found = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return pages.filter((note) => words.every((word) => titleOf(note).toLowerCase().includes(word))).slice(0, MOST);
@@ -39,7 +40,7 @@ export function NotePicker({ onPick }: { onPick(note: NoteMeta): void }) {
       ) : (
         <RowList label="Pages" keys={keys} as="listbox" size="nav" still>
           {found.map((note) => (
-            <Row key={note.path} id={note.path} title={titleOf(note)} mark={<Icon name="page" className="size-4 text-muted" />} />
+            <Row key={note.path} id={note.path} title={titleOf(note)} mark={<Icon name={note.kind === "project" ? "project" : "page"} className="size-4 text-muted" />} />
           ))}
         </RowList>
       )}

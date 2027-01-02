@@ -1,7 +1,7 @@
 // What can be opened under the pointer or the keyboard focus: anything that
 // says so (`data-opens`, from openMenuHandlers), a link to a page in a page's
-// text, and a row of any list whose id is a page's path. Not in the sidebar,
-// whose rows have it in their menu.
+// text, and a row of any list whose id is a page's path. Not in the sidebar and
+// not on the small entries of the calendar's days, which have it in their menu.
 
 import { usePeek } from "../../features/peek/store";
 import { useWorkspace } from "../../features/workspace/store";
@@ -17,6 +17,8 @@ export interface Thing {
 /** A link in a page's text (editor/blocks/wikilink-view.ts says where it goes). */
 export const TEXT_LINK = ".kasten-mention[data-link-path]";
 const THINGS = `[data-opens], ${TEXT_LINK}, [data-row]`;
+
+const WITHOUT = ".side, .kasten-cal-chip:not(.is-large), .kasten-cal-bar";
 
 /** What floats over the window. A peek is one too, but it holds a page with links of its own. */
 const OVER = '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], .kasten-popup, .kasten-peek-head';
@@ -37,13 +39,11 @@ export function pathOfThing(el: HTMLElement): string | null {
 export function findThing(target: EventTarget | null): Thing | null {
   if (!(target instanceof Element)) return null;
   const el = target.closest<HTMLElement>(THINGS);
-  if (!el || el.closest(".side")) return null;
+  if (!el || el.closest(WITHOUT)) return null;
   const path = pathOfThing(el);
   if (!path || usePeek.getState().peek?.path === path) return null;
   const over = el.closest(OVER);
   if (over && !isPeek(over) && !inView(over)) return null;
-  // The rows of a tag's table, list and cards have a button of their own for it.
-  if (el.querySelector("[data-beside]")) return null;
   return { el, path };
 }
 

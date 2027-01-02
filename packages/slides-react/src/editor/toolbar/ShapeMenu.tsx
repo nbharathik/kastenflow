@@ -81,7 +81,7 @@ export function ShapeMenu({ session, tool }: { session: EditorSession; tool: str
                         type="button"
                         className={`ks-shape-cell${tool === `shape:${shape.preset}` ? " is-on" : ""}`}
                         aria-label={shape.label}
-                        data-tip={tipOf(shape.label, keysOf(shapeCommand(shape.preset)))}
+                        title={tipOf(shape.label, keysOf(shapeCommand(shape.preset)))}
                         onClick={() => {
                           dd.close();
                           session.setTool(`shape:${shape.preset}`);

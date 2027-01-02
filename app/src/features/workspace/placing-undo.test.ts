@@ -40,7 +40,8 @@ it("a page put between the sub-pages of another goes back with the order they ha
   const before = await files();
   await putBeside("library/gamma.md", "library/one.md", true, "library/alpha.md");
   const after = await files();
-  expect(after["library/alpha.md"]).toContain("children_order");
+  // With a page put inside it, it is a project (as-project.ts), and a page again once that is taken back.
+  expect(after["projects/alpha/_project.md"]).toContain("children_order");
   await undoLast();
   expect(await files()).toEqual(before);
   await redoLast();

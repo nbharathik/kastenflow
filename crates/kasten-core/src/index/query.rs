@@ -169,12 +169,33 @@ impl Index {
         Ok(found)
     }
 
+    /// Notes that link or show the file at `path`, which is no note.
+    fn links_to_file(&self, path: &str) -> Result<Vec<Backlink>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT n.path, n.title, n.icon, min(l.context) FROM links l JOIN notes n ON n.num = l.num
+             WHERE l.target = ?1 AND n.kind NOT IN ('template', 'ai-action', 'automation')
+             GROUP BY n.num ORDER BY n.modified DESC",
+        )?;
+        let rows = stmt.query_map([path_key(path)], |r| {
+            Ok(Backlink {
+                path: r.get(0)?,
+                title: r.get(1)?,
+                icon: r.get(2)?,
+                snippet: r.get(3)?,
+            })
+        })?;
+        let mut found: Vec<_> = rows.collect::<std::result::Result<_, _>>()?;
+        scope::sift(&mut found, |each| &each.path);
+        Ok(found)
+    }
+
     /// Notes whose links go to the note at `path`, newest first, one row
     /// per note: links by its path, and links by its title that go to it
-    /// or ask, among notes sharing the title, whether they mean it.
+    /// or ask, among notes sharing the title, whether they mean it. For a
+    /// file that is no note, such as a database's, the links by its path.
     pub fn backlinks(&self, path: &str) -> Result<Vec<Backlink>> {
         let Some(note) = self.note(path)? else {
-            return Ok(Vec::new());
+            return self.links_to_file(path);
         };
         let title = title_key(&note.title);
         let key = path_key(path);

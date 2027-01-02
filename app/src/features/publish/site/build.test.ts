@@ -198,6 +198,14 @@ unknown: Thing
     for (const words of ["Properties written at the top", "Hidden comments (2)", "“Unseen page”", "“Unseen in a list”", "whiteboard “unseen-board”", "table “unseen-tag”", "Pictures that are not in the vault (2)", "script", "from another site", "HTML"]) expect(what).toContain(words);
   });
 
+  it("has no live view, which is told of: one of a project that goes out is a link to its page", async () => {
+    const site = await buildSite(project(home("Hello"), page("Day one", "![[Trip#view:Board]]\n\n![[#view:Today]]\n\nSee [[Trip#view:Tasks|the tasks]].")), around());
+    const html = textOf(site, "trip/day-one/index.html");
+    expect([...read(html).querySelectorAll(".body a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Trip › Board", "../"], ["the tasks", "../"]]);
+    expect(html).not.toMatch(/view:|Today/);
+    expect(site.dropped.map((d) => d.what)).toEqual(["The live view “Trip › Board”", "The live view “Today”"]);
+  });
+
   it("stays out of every page that shows another in place", async () => {
     const site = await buildSite(project(home("![[Day one]]\n\n![[Day one#Costs]]"), page("Day one", "Morning <!-- hush -->\n\n## Costs\n\n[[Gone page]] costs\n\n## Later\n\nEvening\n\n![[Trip]]")), around());
     const doc = read(textOf(site, "trip/index.html"));

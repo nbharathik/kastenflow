@@ -4,24 +4,10 @@
   container: agents / inline-size;
   padding-bottom: var(--space-6);
 }
-.kasten-agents-top {
-  display: flex;
-  min-height: 32px;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-3);
-}
 .kasten-agents-standing {
+  margin-bottom: var(--space-3);
   font-size: var(--text-15);
-}
-.kasten-agents-mode {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-muted);
-  font-size: var(--text-12);
+  line-height: 32px;
 }
 /* The lines under the first one stand apart by the same. */
 .kasten-agents .kasten-auto-waiting {
@@ -106,6 +92,10 @@
   align-items: center;
   gap: var(--space-2);
   margin: var(--space-3) 0 var(--space-2);
+}
+.kasten-agent-controls > select {
+  width: auto;
+  height: 28px;
 }
 .kasten-agent-trust {
   display: flex;

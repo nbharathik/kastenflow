@@ -101,5 +101,5 @@ const isSaved = (schema: TagSchema | null, view: TagView): boolean => (schema?.p
 function Listed({ props, name, notes }: { props: ViewProps; name: string; notes: readonly NoteMeta[] }) {
   const view = useMemo<TagView>(() => ({ name: `${props.view.name} ${name}`, type: "list", columns: props.view.value ? [props.view.value] : [], ...(props.view.scope !== undefined ? { scope: props.view.scope } : {}) }), [props.view.name, props.view.value, props.view.scope, name]);
   const mine = useMemo(() => [...notes], [notes]);
-  return <ListView {...props} view={view} notes={mine} label={`Pages: ${name}`} bare reorder={undefined} />;
+  return <ListView {...props} view={view} notes={mine} label={`Pages: ${name}`} bare inPage={false} reorder={undefined} />;
 }

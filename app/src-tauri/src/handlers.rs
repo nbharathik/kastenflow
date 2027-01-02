@@ -115,6 +115,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::moves::move_blocks,
         commands::moves::merge_notes,
         commands::notes::convert_note,
+        commands::notes::page_to_project,
         commands::notes::duplicate_note,
         commands::vault::vault_status,
         commands::vault::commit_edits,

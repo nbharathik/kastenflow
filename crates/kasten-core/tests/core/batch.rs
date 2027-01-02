@@ -415,7 +415,7 @@ fn review_everything_holds_a_plain_batch_as_one_proposal() {
     let Outcome::PendingReview { reason, .. } = k.agent_run(&s, &batch(ops), NOW).unwrap() else {
         panic!("expected a proposal")
     };
-    assert!(reason.contains("Review everything"), "{reason}");
+    assert!(reason.contains("Ask first is on"), "{reason}");
     assert_eq!(k.proposals().unwrap().len(), 1);
     assert_eq!(
         fs::read_to_string(t.vault.root().join(WELCOME)).unwrap(),

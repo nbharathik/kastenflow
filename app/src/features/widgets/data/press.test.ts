@@ -7,6 +7,7 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { tasksIn } from "../../workspace/tasks";
+import { holderOf } from "../../workspace/tree";
 import { undoLast } from "../../workspace/undo";
 import type { Part } from "../model/types";
 import { filledIn, planned, tells, type Deed } from "./deeds";
@@ -183,8 +184,10 @@ describe("a page and a line in the journal", () => {
   it("makes the page under this one, and Undo puts it in the trash", async () => {
     await open("Hello\n");
     await press({ do: "new page", text: "Plan" });
-    const made = useWorkspace.getState().notes.find((n) => n.title === "Plan")!;
-    expect(made.parent).toBe((await vault.read(PATH)).meta.id);
+    const { notes } = useWorkspace.getState();
+    const made = notes.find((n) => n.title === "Plan")!;
+    // With a page inside it, it is a project (workspace/as-project.ts).
+    expect(holderOf(notes, made)).toMatchObject({ title: "Home", kind: "project" });
     await undoLast();
     expect(useWorkspace.getState().notes.some((n) => n.title === "Plan")).toBe(false);
   });

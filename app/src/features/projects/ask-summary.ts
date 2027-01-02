@@ -2,10 +2,10 @@
 // and its latest notes, asked for a short summary. Kept apart from the
 // home's other actions so menus that hide or show a home load no chat code.
 
-import { useShell } from "../../lib/store";
 import type { NoteMeta } from "../../lib/vault/types";
 import { openProviders } from "../chat/actions";
 import { cardsChip } from "../chat/context";
+import { openChat } from "../chat/frame";
 import { useChat } from "../chat/store";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
@@ -14,7 +14,7 @@ import { useWorkspace } from "../workspace/store";
  * its latest notes. Opens the chat; Settings when no AI is set up. */
 export async function askForSummary(project: NoteMeta, notes: readonly NoteMeta[]): Promise<void> {
   const chat = useChat.getState();
-  useShell.getState().toggleChat(true);
+  openChat({ focus: false });
   const id = chat.active && chat.threads[chat.active] ? chat.active : chat.start({ open: true });
   if (chat.threads[id]?.streaming) {
     useWorkspace.getState().toast("The chat is still answering; ask for the summary when it is done");

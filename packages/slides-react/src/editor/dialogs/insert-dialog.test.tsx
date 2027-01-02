@@ -30,7 +30,7 @@ describe("the insert gallery", () => {
     const headings = [...document.querySelectorAll(".ks-pl-head")].map((h) => h.textContent);
     expect(headings).toEqual(["Text & content", "Media", "Shapes & lines", "Data", "Pages & links", "Smart parts", "Slides", "Go to slide", "Commands"]);
     const all = names();
-    for (const wanted of ["Text box", "Image from computer…", "Table…", "Code block", "Formula", "Conversation", "Token probabilities", "Card grid", "Citation…", "Step label", "Web page…", "Video…", "Rectangle", "Oval", "Right arrow", "Line", "Elbow arrow connector", "Zoom in"]) {
+    for (const wanted of ["Text box", "Image from computer…", "Table…", "Code block…", "Formula…", "Conversation…", "Token probabilities…", "Card grid…", "Citation…", "Step label", "Web page…", "Video…", "Rectangle", "Oval", "Right arrow", "Line", "Elbow arrow connector", "Zoom in"]) {
       expect(all, wanted).toContain(wanted);
     }
     expect(all.some((n) => n?.startsWith("New slide: "))).toBe(true);
@@ -38,7 +38,7 @@ describe("the insert gallery", () => {
 
   it("says what each thing to insert makes, in a line under its name, and shows its keys", async () => {
     await mountDialogs({ dialog: "insert" });
-    const row = options().find((o) => nameOf(o) === "Formula");
+    const row = options().find((o) => nameOf(o) === "Formula…");
     expect(row?.querySelector(".ks-pl-desc")?.textContent).toMatch(/LaTeX/);
     expect(options().find((o) => nameOf(o) === "Text box")?.querySelector("kbd")?.textContent).toBe("T");
   });
@@ -46,24 +46,22 @@ describe("the insert gallery", () => {
   it("lists a chart (bar, line, pie), a timer, a QR code, the emoji picker and every shape, each once", async () => {
     await mountDialogs({ dialog: "insert" });
     const all = names();
-    for (const name of ["Chart", "Line chart", "Pie chart", "Timer", "QR code", "Emoji…", "6-point star", "Alternate process", "Manual operation"]) {
+    for (const name of ["Chart…", "Line chart…", "Pie chart…", "Timer…", "QR code…", "Emoji…", "6-point star", "Alternate process", "Manual operation"]) {
       expect(all.filter((n) => n === name), name).toHaveLength(1);
     }
     // The web page is under two groups of the menu, and one row of the gallery.
     expect(all.filter((n) => n === "Web page…")).toHaveLength(1);
     type("chart");
-    expect(names()).toEqual(expect.arrayContaining(["Chart", "Line chart", "Pie chart"]));
+    expect(names()).toEqual(expect.arrayContaining(["Chart…", "Line chart…", "Pie chart…"]));
   });
 
-  it("puts a chart on the slide from its row, and a QR code that holds the address the slide links to", async () => {
-    const kit = await mountDialogs({ dialog: "insert", elements: [{ ...textBox({ x: 10, y: 10, w: 200, h: 40 }, "Docs"), link: "https://example.org/docs" } as Element] });
+  it("opens the window a chart is made in from its row, on the kind that was asked for", async () => {
+    const kit = await mountDialogs({ dialog: "insert" });
     type("pie chart");
     key("Enter");
-    expect(onSlide(kit).at(-1)).toMatchObject({ type: "chart", kind: "pie" });
-    act(() => kit.ui.openDialog("insert"));
-    type("qr");
-    key("Enter");
-    expect(onSlide(kit).at(-1)).toMatchObject({ type: "qr", data: "https://example.org/docs" });
+    expect(kit.ui.state).toMatchObject({ dialog: "make", make: { kind: "chart", chart: "pie" } });
+    expect((screen.getByRole("radio", { name: "Pie" }) as HTMLInputElement).checked).toBe(true);
+    expect(onSlide(kit)).toHaveLength(0);
   });
 
   it("lists a page of the vault, and a diagram, only where the host has them", async () => {
@@ -85,7 +83,7 @@ describe("the insert gallery", () => {
     expect(all.filter((n) => n?.startsWith("New slide: "))).toHaveLength(kit.session.deck.theme.layouts.length);
     // Each command that inserts is a row of the palette, not a second one under Commands.
     const commands = [...document.querySelectorAll('[aria-label="Commands"] .ks-pl-label')].map((n) => n.textContent);
-    expect(commands).not.toContain("Code block");
+    expect(commands).not.toContain("Code block…");
     expect(commands).not.toContain("Table…");
     expect(commands).not.toContain("Text box");
     expect(commands).not.toContain("Insert gallery…");
@@ -104,11 +102,11 @@ describe("the insert gallery", () => {
   it("narrows and ranks the list as words are typed, best first, with no headings", async () => {
     await mountDialogs({ dialog: "insert" });
     type("form");
-    expect(names()[0]).toBe("Formula");
+    expect(names()[0]).toBe("Formula…");
     expect(document.querySelectorAll(".ks-pl-head")).toHaveLength(0);
-    expect(activeName()).toBe("Formula");
+    expect(activeName()).toBe("Formula…");
     type("equation");
-    expect(names()).toEqual(["Formula"]);
+    expect(names()).toEqual(["Formula…"]);
     type("zoom");
     expect(names().slice(0, 3)).toEqual(["Zoom in", "Zoom out", "Zoom to fit"]);
   });
@@ -151,20 +149,24 @@ describe("the insert gallery", () => {
 
   it("does the one in view on Enter, and closes first", async () => {
     const kit = await mountDialogs({ dialog: "insert" });
-    type("code block");
+    type("step label");
     key("Enter");
     expect(kit.ui.state.dialog).toBeNull();
     const [made] = onSlide(kit);
-    expect(made?.type).toBe("code");
+    expect(made?.type).toBe("step-label");
     expect(kit.session.state.selection).toEqual([made?.id]);
     expect(kit.errors).toEqual([]);
+    const before = kit.session.state.undoLabel;
+    expect(before).not.toBeNull();
+    act(() => kit.session.undo());
+    expect(onSlide(kit)).toHaveLength(0);
   });
 
   it("does what a click does", async () => {
     const kit = await mountDialogs({ dialog: "insert" });
-    type("formula");
+    type("step label");
     fireEvent.click(options()[0] as HTMLElement);
-    expect(onSlide(kit).map((e) => e.type)).toEqual(["math"]);
+    expect(onSlide(kit).map((e) => e.type)).toEqual(["step-label"]);
     expect(kit.ui.state.dialog).toBeNull();
   });
 
@@ -173,20 +175,6 @@ describe("the insert gallery", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(kit.ui.state.dialog).toBeNull();
     expect(onSlide(kit)).toHaveLength(0);
-  });
-
-  it("puts each composite on the slide, one undo step each", async () => {
-    for (const [words, type] of [["conversation", "chat"], ["token", "token-probs"], ["card grid", "card-grid"], ["step label", "step-label"]] as const) {
-      const kit = await mountDialogs({ dialog: "insert" });
-      const before = kit.session.state.undoLabel;
-      fireEvent.change(box(), { target: { value: words } });
-      key("Enter");
-      expect(onSlide(kit).map((e) => e.type), words).toEqual([type]);
-      kit.session.undo();
-      expect(kit.session.state.undoLabel).toBe(before);
-      expect(onSlide(kit)).toHaveLength(0);
-      cleanup();
-    }
   });
 
   it("asks which works to cite, in a dialog of its own", async () => {
@@ -203,25 +191,6 @@ describe("the insert gallery", () => {
     key("Enter");
     expect(kit.ui.state.dialog).toBe("embed");
     expect(onSlide(kit)).toHaveLength(0);
-  });
-
-  it("opens the table dialog, which asks for a size", async () => {
-    const kit = await mountDialogs({ dialog: "insert" });
-    type("table");
-    key("Enter");
-    expect(kit.ui.state.dialog).toBe("table");
-  });
-
-  it("starts a table at three by three, and opens its first cell when it is in", async () => {
-    const kit = await mountDialogs({ dialog: "table" });
-    const start = screen.getByRole("button", { name: "3 columns by 3 rows" });
-    expect(document.activeElement).toBe(start);
-    fireEvent.click(start);
-    const [made] = onSlide(kit);
-    expect(made?.type).toBe("table");
-    expect(kit.ui.state.dialog).toBeNull();
-    expect(kit.session.state.editing).toBe(made?.id);
-    expect(kit.session.state.cells).toMatchObject({ table: made?.id });
   });
 
   it("puts a text box on the slide and opens it for typing", async () => {

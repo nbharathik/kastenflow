@@ -74,9 +74,14 @@
   transition: opacity var(--ks-base, 140ms) var(--ks-ease, ease);
 }
 
-.ks-embed-cover:hover > span,
+.ks-embed-cover:hover > span {
+  opacity: 1;
+  transition-delay: var(--ks-rest, 200ms);
+}
+
 .ks-embed-cover:focus-visible > span {
   opacity: 1;
+  transition-delay: 0s;
 }
 
 .ks-embed-cover:focus-visible {

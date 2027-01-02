@@ -104,10 +104,6 @@ All of it is one change that **Undo** takes back.
 
 ## See what belongs together
 
-- Under a page, **May belong here** names up to three pages that share its telling words and
-  are not linked yet. Click one to open it. **Link** adds a link at the end of the page, and
-  the cross means you will not be offered that pair again. Settings → Pages → **Pages that
-  may belong here** turns this off.
 - **Links**, in the **Details** tab of the right panel (`Ctrl+.`), lists the pages that link to
   this one, the pages it links to, those that mention its name without a link, the whiteboards
   it is on and similar notes. **Link it** turns a mention into a link.

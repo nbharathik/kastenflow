@@ -140,8 +140,8 @@ export function BarsSection() {
       </PickBar>
       <div style={{ width: 228 }}>
         <PickBar label="Small bar" place="inline" count={2} says="2 pages" onClear={none} clearLabel="Done picking">
-          <PickAction iconOnly icon="page-plus" label="Put inside a page" onPress={none} open={false} />
-          <PickAction iconOnly icon="move-to" label="Move to a project" onPress={none} open={false} />
+          <PickAction iconOnly icon="list-plus" label="Put in a view" onPress={none} open={false} />
+          <PickAction iconOnly icon="move-to" label="Move to a page or project" onPress={none} open={false} />
           <PickAction iconOnly icon="trash" label="Move to Trash" onPress={none} />
         </PickBar>
       </div>

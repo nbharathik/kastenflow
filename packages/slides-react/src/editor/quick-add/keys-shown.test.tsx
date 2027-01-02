@@ -16,7 +16,7 @@ describe("on the toolbar", () => {
   it("names the key in the tooltip of the text box button, which puts the box in at once", async () => {
     const { session, ui } = await openEditor();
     render(<Toolbar session={session} ui={ui} />);
-    expect(button("Text box").getAttribute("data-tip")).toBe("Text box (T)");
+    expect(button("Text box").getAttribute("title")).toBe("Text box (T)");
     const before = session.slide.elements.length;
     click(button("Text box"));
     expect(session.state.tool).toBe("select");
@@ -29,7 +29,7 @@ describe("on the toolbar", () => {
     render(<Toolbar session={session} ui={ui} />);
     click(button("Shape"));
     const grid = screen.getByRole("dialog", { name: "Shapes" });
-    const tip = (name: string) => within(grid).getByRole("button", { name }).getAttribute("data-tip");
+    const tip = (name: string) => within(grid).getByRole("button", { name }).getAttribute("title");
     expect(tip("Rectangle")).toBe("Rectangle (R)");
     expect(tip("Oval")).toBe("Oval (O)");
     expect(tip("Triangle")).toBe("Triangle");

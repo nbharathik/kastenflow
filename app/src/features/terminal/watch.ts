@@ -1,78 +1,87 @@
-// Which terminals still have a tab. One whose tab closed ends, after the
-// question that closing asks (before-close.ts, registered here). One that runs
-// and only lost its tab on the way, when a tab went on to another page and its
-// steps were dropped, is not ended behind the person's back: a notice offers it.
+// What becomes of a terminal whose tab closes. What runs in it goes on, and
+// the terminal's main page lists it until it ends or is ended there: nothing
+// is asked, and nothing stops behind the person's back. What is over goes with
+// its tab, and so does a shell nobody used. Only the app itself asks before it
+// goes, as all of it ends then (before-close.ts).
 
-import { beforeClose, type Question } from "../workspace/before-close";
+import { askBeforeLeaving, type Question } from "../workspace/before-close";
 import type { Layout, Tab } from "../workspace/layout";
 import { useWorkspace } from "../workspace/store";
 import { terminalBackend } from "./backend";
-import { idIn, isLive, kindName, placeFor, terminalState, useTerminals, type TerminalState } from "./store";
+import { idIn, isLive, runName, terminalState, useTerminals, type TerminalState } from "./store";
 
 /** The terminals of a tab: the one it shows, and those its own steps lead back or forward to. */
 const inTab = (tab: Tab): string[] =>
   [tab.place, ...[...tab.back, ...tab.forward].filter((step) => !step.tab || step.tab === tab.id)].flatMap((place) => idIn(place) ?? []);
 
-const inLayout = (layout: Layout): Set<string> => new Set(layout.panes.flatMap((pane) => pane.tabs.flatMap(inTab)));
+const tabsOf = (layout: Layout): Tab[] => layout.panes.flatMap((pane) => pane.tabs);
+const inLayout = (layout: Layout): Set<string> => new Set(tabsOf(layout).flatMap(inTab));
+export const hasTab = (id: string): boolean => inLayout(useWorkspace.getState().layout).has(id);
 
-/** Whether something works in a terminal: an agent that runs, or a shell with a program in it. */
-async function works(terminal: TerminalState): Promise<boolean> {
+/** What the registry does for it. */
+interface Registry {
+  /** Ends a terminal for good. */
+  end(id: string): void;
+  /** Whether a shell waits for the next line, where its system does not say. */
+  waits(id: string): boolean;
+}
+
+/** Whether something runs in a terminal that would be lost: an agent, or a program in a shell. */
+async function works(terminal: TerminalState, { waits }: Registry): Promise<boolean> {
   if (!isLive(terminal) || !terminal.backend) return isLive(terminal);
+  if (terminal.kind === "shell" && (!terminal.used || waits(terminal.id))) return false;
   // A shell that cannot say counts as idle: a question that comes for nothing teaches to press past it.
   return terminalBackend().busy(terminal.backend).catch(() => terminal.kind !== "shell");
 }
 
-const nameOf = (terminal: TerminalState) => (terminal.kind === "shell" ? "A program" : kindName(terminal.kind));
-
-function question(working: readonly TerminalState[]): Question | null {
+/** What is asked as the app goes; null when nothing would be lost. */
+async function question(registry: Registry): Promise<Question | null> {
+  const live = Object.values(useTerminals.getState().of).filter(isLive);
+  const working = (await Promise.all(live.map(async (terminal) => ((await works(terminal, registry)) ? [terminal] : [])))).flat();
   const [first] = working;
   if (!first) return null;
-  if (working.length > 1) return { title: `${working.length} terminals are still working. Close them?`, text: "What runs in them stops. Changes already made stay.", confirm: "Close them" };
-  return { title: `${nameOf(first)} is still working. Close it?`, text: "It stops where it is. Changes already made stay.", confirm: "Close it" };
+  const many = working.length > 1;
+  const name = first.kind === "shell" ? "A program in the terminal" : runName(first.kind);
+  return {
+    title: `${many ? `${working.length} terminals are` : `${name} is`} still running. Close KastenFlow?`,
+    text: `${many ? "What runs in them stops" : "It stops where it is"}. Changes already made stay.`,
+    confirm: "Close KastenFlow",
+  };
 }
 
-/** What closing `tabs` (or everything) asks first; null when nothing there runs. */
-function ask(tabs: readonly Tab[] | "all"): Promise<Question | null> | null {
-  const of = useTerminals.getState().of;
-  const ids = tabs === "all" ? Object.keys(of) : staysWithout(tabs);
-  const live = ids.flatMap((id) => (isLive(of[id]) ? [of[id]!] : []));
-  if (live.length === 0) return null;
-  return Promise.all(live.map(async (terminal) => ((await works(terminal)) ? [terminal] : []))).then((all) => question(all.flat()));
-}
+/** The terminals that were shown by tabs closed in one go. */
+const closedNow = new Set<string>();
 
-/** The terminals that go with `tabs`: those no other tab has. */
-function staysWithout(tabs: readonly Tab[]): string[] {
-  const closing = new Set(tabs.map((tab) => tab.id));
-  const others = useWorkspace.getState().layout.panes.flatMap((pane) => pane.tabs.filter((tab) => !closing.has(tab.id)));
-  const kept = new Set(others.flatMap(inTab));
-  return [...new Set(tabs.flatMap(inTab))].filter((id) => !kept.has(id));
+/** Says once that what ran in closed tabs goes on, where it is found again, and how to end it. */
+function goesOn(end: (id: string) => void): void {
+  const live = [...closedNow].flatMap((id) => (isLive(terminalState(id)) && !hasTab(id) ? [terminalState(id)!] : []));
+  closedNow.clear();
+  const [first] = live;
+  if (!first) return;
+  const many = live.length > 1;
+  const name = many ? `${live.length} terminals keep` : `${first.kind === "shell" ? "The shell" : runName(first.kind)} keeps`;
+  useWorkspace.getState().toast(`${name} running. Open ${many ? "them" : "it"} again under Terminal.`, { label: many ? "End them" : "End it", run: () => live.forEach(({ id }) => end(id)) });
 }
-
-/** Terminals the person agreed to close, or whose tab was closed with nothing in them. */
-const agreed = new Set<string>();
 
 /** A terminal lost its last tab. */
-async function lost(id: string, end: (id: string) => void): Promise<void> {
+function lost(id: string, shown: boolean, end: (id: string) => void): void {
   const terminal = terminalState(id);
   if (!terminal) return;
-  if (agreed.delete(id) || !isLive(terminal) || !(await works(terminal))) return end(id);
-  // It may have come back while it was asked.
-  if (inLayout(useWorkspace.getState().layout).has(id)) return;
-  useWorkspace.getState().toast(`${nameOf(terminal)} is still working`, { label: "Show it", run: () => useWorkspace.getState().openTab(placeFor(id, terminal.kind)) });
+  if (!isLive(terminal) || (terminal.kind === "shell" && !terminal.used)) return end(id);
+  // One that was only among the steps of a tab is on the main page as it was before.
+  if (!shown) return;
+  if (closedNow.size === 0) queueMicrotask(() => goesOn(end));
+  closedNow.add(id);
 }
 
 let watching = false;
 
-/** Starts watching the tabs, once. `end` ends a terminal for good. */
-export function watchLayout(end: (id: string) => void): void {
+/** Starts watching the tabs, once. */
+export function watchLayout(registry: Registry): void {
   if (watching) return;
   watching = true;
-  beforeClose({
-    ask,
-    agreed: (tabs) => {
-      if (tabs !== "all") for (const id of staysWithout(tabs)) agreed.add(id);
-    },
-  });
+  const { end } = registry;
+  askBeforeLeaving(() => question(registry));
   let before = inLayout(useWorkspace.getState().layout);
   useWorkspace.subscribe((state, was) => {
     // Another vault: its terminals went with it.
@@ -83,7 +92,17 @@ export function watchLayout(end: (id: string) => void): void {
     }
     if (state.layout === was.layout) return;
     const now = inLayout(state.layout);
-    for (const id of before) if (!now.has(id)) void lost(id, end);
+    const gone = [...before].filter((id) => !now.has(id));
+    if (gone.length > 0) {
+      const open = new Set(tabsOf(state.layout).map((tab) => tab.id));
+      const shown = new Set(tabsOf(was.layout).flatMap((tab) => (open.has(tab.id) ? [] : (idIn(tab.place) ?? []))));
+      for (const id of gone) lost(id, shown.has(id), end);
+    }
     before = now;
+  });
+  // One that ends with no tab to show it has nothing left to list.
+  useTerminals.subscribe(({ of }, was) => {
+    if (of === was.of) return;
+    for (const terminal of Object.values(of)) if (!isLive(terminal) && isLive(was.of[terminal.id]) && !hasTab(terminal.id)) queueMicrotask(() => end(terminal.id));
   });
 }

@@ -4,8 +4,10 @@
 
 import "./data.css";
 
-import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 
+import { atOnce } from "../../../../lib/at-once";
+import { REST_MS } from "../../../../lib/motion";
 import { canStack, fitsPie, share, slotOf, totalsOf, type Drawing } from "../../data/chart";
 import { barLayout, Bars, endNames, HEIGHT, liesDown, lineLayout, Lines, LyingBars, lyingRow, PIE, Slices, type MarksProps } from "./ChartMarks";
 
@@ -17,7 +19,7 @@ function useWidth(ref: RefObject<HTMLElement | null>, usual = 600): number {
     if (!el || typeof ResizeObserver === "undefined") return;
     const take = (now: number) => now > 0 && setWidth(Math.floor(now));
     take(el.clientWidth);
-    const watch = new ResizeObserver(([entry]) => take(entry?.contentRect.width ?? 0));
+    const watch = new ResizeObserver(atOnce(([entry]) => take(entry?.contentRect.width ?? 0)));
     watch.observe(el);
     return () => watch.disconnect();
   }, [ref]);
@@ -50,6 +52,15 @@ export const ChartDrawn = memo(function ChartDrawn({ drawing, as, title, say: wo
   const [picked, setPicked] = useState<{ at: number; byKey: boolean } | null>(null);
   const { labels, series } = drawing;
   const active = picked && picked.at < labels.length ? picked.at : null;
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(rest.current), []);
+  /** The value under the pointer is read once that rests on the chart, and follows it from then on; a press reads it at once. */
+  const point = (at: number, now = false) => {
+    clearTimeout(rest.current);
+    const read = () => setPicked({ at, byKey: false });
+    if (!now && !(picked && !picked.byKey)) rest.current = setTimeout(read, REST_MS);
+    else if (at !== active || picked?.byKey) read();
+  };
   const say = (value: number | null | undefined) => (value === null || value === undefined ? "–" : words(value));
 
   const pie = (as === "pie" || as === "ring") && fitsPie(drawing);
@@ -86,11 +97,14 @@ export const ChartDrawn = memo(function ChartDrawn({ drawing, as, title, say: wo
     }
     return Math.max(0, Math.min(labels.length - 1, at));
   };
-  const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+  const onPointer = (e: PointerEvent<SVGSVGElement>) => {
     const to = placeAt(e);
-    if (to !== null && (to !== active || picked?.byKey)) setPicked({ at: to, byKey: false });
+    if (to !== null) point(to, e.type === "pointerdown");
   };
-  const leave = () => setPicked((was) => (was?.byKey ? was : null));
+  const leave = () => {
+    clearTimeout(rest.current);
+    setPicked((was) => (was?.byKey ? was : null));
+  };
 
   return (
     <>
@@ -122,11 +136,11 @@ export const ChartDrawn = memo(function ChartDrawn({ drawing, as, title, say: wo
                   {say(whole)}
                 </text>
               )}
-              <Slices drawing={drawing} active={active} hole={as === "ring" ? 0.62 : 0} onActive={(at) => setPicked(at === null ? null : { at, byKey: false })} />
+              <Slices drawing={drawing} active={active} hole={as === "ring" ? 0.62 : 0} onPoint={point} />
             </svg>
             <ul className="kasten-w-chart-parts" aria-hidden="true">
               {labels.map((label, i) => (
-                <li key={i} className={`kasten-w-s${i}${active === i ? " is-active" : ""}`} onPointerEnter={() => setPicked({ at: i, byKey: false })} onClick={() => onOpen?.(i)}>
+                <li key={i} className={`kasten-w-s${i}${active === i ? " is-active" : ""}`} onPointerEnter={() => point(i)} onPointerDown={() => point(i, true)} onClick={() => onOpen?.(i)}>
                   <span className="kasten-w-chart-key" />
                   <span className="kasten-w-chart-part-name" title={label.full}>
                     {label.short}
@@ -138,7 +152,7 @@ export const ChartDrawn = memo(function ChartDrawn({ drawing, as, title, say: wo
             </ul>
           </>
         ) : (
-          <svg width={width} height={height} aria-hidden="true" onPointerMove={onPointerMove} onPointerDown={onPointerMove} onClick={(e) => onOpen && onOpen(placeAt(e) ?? 0)}>
+          <svg width={width} height={height} aria-hidden="true" onPointerMove={onPointer} onPointerDown={onPointer} onClick={(e) => onOpen && onOpen(placeAt(e) ?? 0)}>
             {line ? <Lines {...marks} /> : lying ? <LyingBars {...marks} /> : <Bars {...marks} />}
           </svg>
         )}

@@ -66,11 +66,13 @@
 
 .kasten-popup.ui-filter-choices {
   position: static;
-  overflow: hidden auto;
+  /* The list in it scrolls, not the box. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   width: 256px;
   max-width: calc(100vw - 16px);
   outline: none;
-  overscroll-behavior: contain;
 }
 .ui-filter-heading {
   padding: 8px 12px 0;

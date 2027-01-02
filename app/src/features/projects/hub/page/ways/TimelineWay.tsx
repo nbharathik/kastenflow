@@ -1,28 +1,28 @@
 // The projects over time: a row for each, its bar from the day it starts to
 // its deadline, today as a line. A bar is dragged by its body or an end, or
 // moved with ← and → (Shift: a week, Alt: only the end); each is one change
-// with one Undo. The scale, the drag and the writing are those of the
-// timeline of pages and of the calendar.
+// with one Undo. The tools, the scale, the drag and the writing are those of
+// the timeline of pages and of the calendar. It is as high as its rows: the
+// page scrolls it, and its scale and its sideways bar stay in sight.
 
 import "../../../../tags/views/timeline/timeline.css";
 import "./timeline-way.css";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/shallow";
 
-import { daysBetween } from "../../../../../lib/dates";
-import { scrollMotion } from "../../../../../lib/motion";
 import { say } from "../../../../../lib/say";
 import type { TagSchema } from "../../../../../lib/vault/types";
 import { PointMenu } from "../../../../../shell/PointMenu";
-import { Button } from "../../../../../ui/Button";
-import { Segmented } from "../../../../../ui/Segmented";
+import { AcrossBar } from "../../../../../ui/AcrossBar";
 import { dateItems } from "../../../../calendar/dates";
 import { dayLabel, rangeLabel } from "../../../../calendar/layout";
 import { useMoves } from "../../../../calendar/use-moves";
 import { Header, Lines } from "../../../../tags/views/timeline/Header";
-import { carry, dayAt, DAY_WIDTH, SCALE_LABELS, SCALES, widthOf, xOf, type Grip, type Scale } from "../../../../tags/views/timeline/layout";
+import { carry, widthOf, xOf, type Grip, type Scale } from "../../../../tags/views/timeline/layout";
+import { Tools } from "../../../../tags/views/timeline/Tools";
 import { useBarDrag } from "../../../../tags/views/timeline/use-bar-drag";
+import { useStand } from "../../../../tags/views/timeline/use-stand";
 import { useTags } from "../../../../tags/store";
 import { openAt } from "../../../../workspace/page/jump";
 import { usePlaceState } from "../../../../workspace/place-state";
@@ -38,12 +38,8 @@ const NO_SCHEMAS: readonly TagSchema[] = [];
 const NO_MARKS: readonly Mark[] = [];
 /** Scrolling settles this long before its place is kept. */
 const KEEP_MS = 200;
-
-interface Kept {
-  /** The day at the left edge, beside the names. */
-  day: string;
-  top: number;
-}
+/** How far across the width today stands, as it opens. */
+const SHARE = 1 / 3;
 
 interface Several {
   things: readonly Dated[];
@@ -58,7 +54,7 @@ export function TimelineWay({ items, groups, group, today, beside, actions }: Wa
   const notes = useWorkspace((s) => s.notes);
   const schemas = useTags((s) => s.schemas) ?? NO_SCHEMAS;
   const [scale, setScale] = useState<Scale>(() => readScale(vault));
-  const [kept, setKept] = usePlaceState<Kept | null>("projects timeline", null);
+  const [kept, setKept] = usePlaceState<string | null>("projects timeline day", null);
   const [active, setActive] = usePlaceState<string | null>("projects timeline row", null);
   const [several, setSeveral] = useState<Several | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
@@ -78,46 +74,22 @@ export function TimelineWay({ items, groups, group, today, beside, actions }: Wa
   const order = useMemo(() => groups.flatMap((g) => g.items.map((i) => i.folder)), [groups]);
   const current = active !== null && rows.has(active) ? active : (order[0] ?? null);
 
-  /** Brings a day to a share of the width beside the names. */
-  const goTo = useCallback(
-    (day: string, share: number, glide: boolean) => {
-      const el = scroller.current;
-      if (!el) return;
-      const left = Math.max(0, xOf(day, from, scale) - (el.clientWidth - (corner.current?.offsetWidth ?? 0)) * share);
-      if (glide && scrollMotion() === "smooth" && typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "smooth" });
-      else el.scrollLeft = left;
-    },
-    [from, scale],
-  );
-
-  // It opens at today, or where it was left. Another scale keeps the day that is a third of the way in, where today stood.
-  const place = useRef<{ from: string; scale: Scale } | null>(null);
-  const third = useRef(today);
-  useLayoutEffect(() => {
-    const was = place.current;
-    const el = scroller.current;
-    place.current = { from, scale };
-    if (!el) return;
-    if (!was) {
-      goTo(kept?.day ?? today, kept ? 0 : 1 / 3, false);
-      if (kept) el.scrollTop = kept.top;
-    } else if (was.scale !== scale) goTo(third.current, 1 / 3, false);
-    // The grid grew to the left: what is in view stays there.
-    else if (was.from !== from) el.scrollLeft += daysBetween(from, was.from) * DAY_WIDTH[scale];
-    // `kept` counts only as it opens.
-  }, [from, scale, goTo, today]);
-
+  // It opens at today, or where it was left.
+  const [opens] = useState(kept ?? today);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const onScroll = () => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      const el = scroller.current;
-      if (!el) return;
-      third.current = dayAt(el.scrollLeft + (el.clientWidth - (corner.current?.offsetWidth ?? 0)) / 3, from, scale);
-      setKept({ day: dayAt(el.scrollLeft, from, scale), top: el.scrollTop });
-    }, KEEP_MS);
-  };
+  const stand = useStand({
+    scroller,
+    names: corner,
+    from,
+    scale,
+    day: opens,
+    share: SHARE,
+    onSeen(day) {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setKept(day), KEEP_MS);
+    },
+  });
 
   const pick = (next: Scale) => {
     setScale(next);
@@ -219,20 +191,13 @@ export function TimelineWay({ items, groups, group, today, beside, actions }: Wa
 
   return (
     <div className="kasten-ptl">
-      <div className="kasten-ptl-tools">
-        <Segmented label="Scale" value={scale} choices={SCALES.map((s) => ({ value: s, label: SCALE_LABELS[s] }))} onChange={pick} />
-        <Button size="sm" onClick={() => goTo(today, 1 / 3, true)}>
-          Today
-        </Button>
-      </div>
-      <div ref={scroller} className="kasten-ptl-scroll" onScroll={onScroll}>
-        <div className="kasten-ptl-grid" style={{ width: `calc(var(--ptl-names) + ${width}px)` }}>
-          <div className="kasten-ptl-under">
-            <Lines span={span} scale={scale} today={today} left={0} />
-          </div>
-          <div className="kasten-ptl-top">
+      <Tools scale={scale} onScale={pick} onStep={stand.step} onToday={() => stand.goTo(today, true)} />
+      <div ref={scroller} className="kasten-ptl-scroll ui-across-box" onPointerDown={stand.onPointerDown}>
+        <div className="kasten-ptl-grid" style={{ width: `calc(var(--tl-names) + ${width}px)` }}>
+          <Lines span={span} scale={scale} today={today} />
+          <div className="kasten-ptl-top ui-stays">
             <div ref={corner} className="kasten-ptl-corner" />
-            <Header span={span} scale={scale} />
+            <Header span={span} scale={scale} today={today} stays={false} />
           </div>
           {groups.map((g) => (
             <div key={g.id} role="group" aria-label={g.name}>
@@ -263,6 +228,7 @@ export function TimelineWay({ items, groups, group, today, beside, actions }: Wa
           ))}
         </div>
       </div>
+      <AcrossBar of={scroller} />
       {several && (
         <PointMenu
           x={several.x}

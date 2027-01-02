@@ -1,9 +1,11 @@
 // What the sidebar's tree remembers in this window: which rows are open, how
 // far a long list was opened out, the row being renamed and the filter typed.
+// Only the person opens a row, in the tree itself: opening a page never does.
 // The open rows are kept across restarts; the rest lasts while the window does.
 
 import { create } from "zustand";
 
+import { keyOfPath } from "../../features/workspace/project-order";
 import { FIRST_ROWS, MORE_ROWS } from "../../features/workspace/sidebar-rows";
 
 const KEY = "kasten.expanded";
@@ -20,12 +22,13 @@ function load(): Set<string> {
 interface TreeState {
   /** Rows a person opened: note paths, and `folder:<path>` for folders. */
   expanded: ReadonlySet<string>;
-  /** Rows a person closed although they hold the open page, which would keep them open: for as long as the window lives. */
-  closed: ReadonlySet<string>;
   /** How many rows a list shows, by the list's key; the usual number without one. */
   limits: ReadonlyMap<string, number>;
   /** Sections whose archived projects are unfolded. */
   archived: ReadonlySet<string>;
+  /** Projects that were pages when the window opened, by their keys. Their rows stay where they were until it opens again:
+   * the row one works in does not jump away as the first page is put inside it. */
+  stays: ReadonlySet<string>;
   /** The row whose title is being typed. */
   renaming: string | null;
   /** A page just made, whose row is to come into view as soon as it is there, and until when. */
@@ -34,7 +37,9 @@ interface TreeState {
   filter: string | null;
 }
 
-export const useTreeState = create<TreeState>()(() => ({ expanded: load(), closed: new Set(), limits: new Map(), archived: new Set(), renaming: null, arriving: null, filter: null }));
+const FRESH: Omit<TreeState, "expanded"> = { limits: new Map(), archived: new Set(), stays: new Set(), renaming: null, arriving: null, filter: null };
+
+export const useTreeState = create<TreeState>()(() => ({ expanded: load(), ...FRESH }));
 
 const get = useTreeState.getState;
 
@@ -48,32 +53,24 @@ function keep(expanded: ReadonlySet<string>): void {
   }
 }
 
-type Rows = Pick<TreeState, "expanded" | "closed">;
-
-/** Whether a row is open: by the person's choice, or because it holds the open page (`auto`), unless they closed it since. */
-export const isOpen = ({ expanded, closed }: Rows, key: string, auto: boolean): boolean => (expanded.has(key) || auto) && !closed.has(key);
-
 /** Opens or closes a row. */
 export function setOpen(key: string, open: boolean): void {
-  const { expanded, closed } = get();
+  const { expanded } = get();
   const next = open ? new Set(expanded).add(key) : without(expanded, key);
-  useTreeState.setState({ expanded: next, closed: open ? without(closed, key) : new Set(closed).add(key) });
+  useTreeState.setState({ expanded: next });
   keep(next);
 }
 
-/** Opens the row of a page something was put in, unless the person folded it. */
-export function showInside(path: string): void {
-  if (!get().closed.has(path)) setOpen(path, true);
-}
-
-/** Keeps a row open under its new path after its page was renamed or moved. */
-export function followOpenRow(from: string, to: string): void {
-  const { expanded, closed } = get();
-  const follow = (set: ReadonlySet<string>) => (set.has(from) ? without(set, from).add(to) : set);
-  if (closed.has(from)) useTreeState.setState({ closed: follow(closed) });
+/** Keeps a row open under its new path after its page was renamed or moved, and where it is as the page becomes a project. */
+export function followRow(from: string, to: string): void {
+  const { expanded, stays } = get();
+  const [was, now] = [keyOfPath(from), keyOfPath(to)];
+  const project = now !== to;
+  if (stays.has(was) || (was === from && project)) useTreeState.setState({ stays: project ? without(stays, was).add(now) : without(stays, was) });
   if (!expanded.has(from)) return;
-  useTreeState.setState({ expanded: follow(expanded) });
-  keep(get().expanded);
+  const next = without(expanded, from).add(to);
+  useTreeState.setState({ expanded: next });
+  keep(next);
 }
 
 export const limitOf = (limits: TreeState["limits"], key: string): number => limits.get(key) ?? FIRST_ROWS;
@@ -102,4 +99,4 @@ export const showRow = (path: string | null): void => useTreeState.setState({ ar
 export const setFilter = (filter: string | null): void => useTreeState.setState({ filter });
 
 /** Forgets what lasts only while the window does (tests). */
-export const forgetTree = (): void => useTreeState.setState({ expanded: new Set(), closed: new Set(), limits: new Map(), archived: new Set(), renaming: null, arriving: null, filter: null });
+export const forgetTree = (): void => useTreeState.setState({ expanded: new Set(), ...FRESH });

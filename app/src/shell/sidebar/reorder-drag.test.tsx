@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { useWorkspace } from "../../features/workspace/store";
 import { dragAt, freshWindow, line, place, renderShell, SEED, transfer } from "./test-shell";
-import { key, press, row, section, unfold } from "./test-tree";
+import { key, press, row, tree, unfold } from "./test-tree";
 
 const VAULT = {
   ...SEED,
@@ -25,7 +25,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const titles = () => [...section("Pages").querySelectorAll('[aria-level="3"] [data-row-title]')].map((el) => el.textContent);
+/** What is listed inside Route, the one row that is open: a project once a page was put inside it. */
+const titles = () => [...tree().querySelectorAll('[aria-level="3"] [data-row-title]')].map((el) => el.textContent);
 const routeText = async () => (await vault.read("library/route.md")).text;
 
 async function openRoute() {

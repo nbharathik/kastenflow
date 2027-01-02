@@ -16,14 +16,14 @@ export function NoteTools({ session, slideId, onLink }: { session: EditorSession
   return (
     <div className="ks-notes-tools">
       {page ? (
-        <button type="button" className="ks-btn" aria-label={`Open the page this slide came from: ${name}`} data-tip="Open the page this slide came from" onClick={() => openPage(host, page.path, page.section)}>
+        <button type="button" className="ks-btn" aria-label={`Open the page this slide came from: ${name}`} title="Open the page this slide came from" onClick={() => openPage(host, page.path, page.section)}>
           <Icon name="file-text" size={14} />
           <span className="ks-notes-from">From {name}</span>
         </button>
       ) : null}
       {host.pickPage ? (
         // The notes keep their selection while it is pressed: the words picked become the link.
-        <button type="button" className="ks-btn" aria-label="Link a page in the notes" data-tip="Link a page (Ctrl+K)" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={onLink}>
+        <button type="button" className="ks-btn" aria-label="Link a page in the notes" title="Link a page (Ctrl+K)" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={onLink}>
           <Icon name="link" size={14} />
         </button>
       ) : null}

@@ -1,14 +1,15 @@
-// Getting into the chat's message box from anywhere, and back out of it. The
-// chat's code may still be loading, or the chat folded, when its key is
-// pressed: that the box was asked for is remembered, and what is typed
-// meanwhile goes into a small field of its own and then into the box, never
-// into the page. This file is part of the first window and names no chat store.
+// Getting into the message box of the chat in front (front.ts) from anywhere,
+// and back out of it. The chat's code may still be loading, or the chat
+// folded, when its key is pressed: that the box was asked for is remembered,
+// and what is typed meanwhile goes into a small field of its own and then into
+// the box, never into the page. This file is part of the first window and
+// names no chat store.
 
-import { useShell } from "../../lib/store";
 import { isShown } from "../../shell/visible-dom";
 import { focusIsLost, placeOf, returnTo, type Place } from "../../ui/place";
 import { useWorkspace } from "../workspace/store";
 import { activeTab } from "../workspace/tabs";
+import { chatIsOpen, otherChat, setChatOpen, useFront, type ChatForm } from "./front";
 
 const BOX = 'textarea[aria-label="Message"]';
 /** Chats that belong to one page or deck, with a box of their own. */
@@ -30,10 +31,17 @@ let timer = 0;
 let back: Place = [];
 let left: LeftSelection | null = null;
 
-/** The message box of the chat in front: the Chat view's or the window's own, not one that belongs to a page or a deck. */
+/** Which of the window's two chats `el` is in; none for the Chat view, and for a page's or a deck's own chat. */
+const chatOf = (el: Element | null) => (el?.closest<HTMLElement>(".kasten-chat-dock")?.dataset.chat as ChatForm | undefined) ?? null;
+
+/** The message box of the chat in front: the Chat view's where that is in front, else that of the window's chat used last, and of any Chat
+ * view only when that one is folded. None while the chat that was asked for is still coming. */
 const chatBox = (): HTMLTextAreaElement | null => {
-  for (const el of document.querySelectorAll<HTMLTextAreaElement>(BOX)) if (!el.closest(OWN) && isShown(el)) return el;
-  return null;
+  const boxes = [...document.querySelectorAll<HTMLTextAreaElement>(BOX)].filter((el) => !el.closest(OWN) && isShown(el));
+  const inView = boxes.find((el) => chatOf(el) === null) ?? null;
+  if (chatViewInFront()) return inView;
+  const { front } = useFront.getState();
+  return boxes.find((el) => chatOf(el) === front) ?? (chatIsOpen(front) ? null : inView);
 };
 
 const inChat = (el: Element | null) => el === catcher || Boolean(el?.closest(".kasten-chat-dock, .kasten-ai-button"));
@@ -82,9 +90,7 @@ function waitForBox(): void {
     if (event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();
-    stopWaiting();
-    useShell.getState().toggleChat(false);
-    leaveChat();
+    foldChat();
   });
   document.body.append(field);
   catcher = field;
@@ -130,7 +136,7 @@ function enter(box: HTMLTextAreaElement): void {
 
 /** Called by a message box as it appears or can be written in: it gets the cursor, and `give` what was typed meanwhile, when it was asked for. */
 export function takeWantedBox(box: HTMLTextAreaElement, give: (words: string) => void): void {
-  if ((!catcher && !kept) || box.disabled || box.closest(OWN) || !isShown(box)) return;
+  if ((!catcher && !kept) || box.disabled || box !== chatBox()) return;
   const had = catcher !== null && (document.activeElement === catcher || document.activeElement === document.body);
   const words = kept + dropCatcher();
   kept = "";
@@ -153,8 +159,9 @@ export function focusComposer(): void {
   if (box && !box.disabled) {
     stopWaiting();
     // A chat that is just folding away comes back.
-    if (box.closest(".kasten-chat-dock") && !useShell.getState().chatOpen) {
-      useShell.getState().toggleChat(true);
+    const form = chatOf(box);
+    if (form && !chatIsOpen(form)) {
+      setChatOpen(form, true);
       // It takes no focus until it is drawn as open again.
       requestAnimationFrame(() => enter(box));
     }
@@ -169,7 +176,7 @@ export function focusComposer(): void {
   rememberPage();
   // No AI is set up: the way to do so is what there is to press.
   if (box) return box.closest(".kasten-chat")?.querySelector<HTMLElement>(".kasten-chat-empty button")?.focus();
-  if (!useShell.getState().chatOpen) useShell.getState().toggleChat(true);
+  if (!chatViewInFront()) setChatOpen(useFront.getState().front, true);
   waitForBox();
 }
 
@@ -179,11 +186,11 @@ export function leaveChat(): void {
   if (!now || now === document.body || inChat(now)) returnTo(back);
 }
 
-/** Folds the chat and goes back to the page. */
-export function foldChat(): void {
+/** Folds a chat, the one in front unless it is named, and goes back to the page. A cursor in the other chat stays there. */
+export function foldChat(form: ChatForm = useFront.getState().front): void {
   stopWaiting();
-  leaveChat();
-  useShell.getState().toggleChat(false);
+  if (chatOf(document.activeElement) !== otherChat(form)) leaveChat();
+  setChatOpen(form, false);
 }
 
 /** The view of the tab in front. */
@@ -193,11 +200,13 @@ function placeInFront() {
   return pane ? { pane: pane.id, place: activeTab(pane).place } : null;
 }
 
-/** The chat's key: it opens the chat with the cursor in its box; with the cursor elsewhere it goes to the box; from the box it folds the
- * chat again. In front of the Chat view it is that view's box, and in a deck the deck's own assistant. */
+/** Whether the tab in front is the Chat view. */
+export const chatViewInFront = (): boolean => placeInFront()?.place.view === "chat";
+
+/** The chat's key: it opens the chat used last with the cursor in its box; with the cursor elsewhere it goes to the box; from the box it
+ * folds the chat again. In front of the Chat view it is that view's box, and in a deck the deck's own assistant. */
 export function chatShortcut(): void {
-  const shell = useShell.getState();
-  if (shell.chatOpen) {
+  if (chatIsOpen(useFront.getState().front)) {
     const box = chatBox();
     if (box && !box.disabled && document.activeElement !== box) return box.focus();
     return foldChat();

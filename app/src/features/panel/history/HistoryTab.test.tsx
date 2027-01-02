@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { stopLooking, useLooking } from "../../history/looking";
+import { useShell } from "../../../lib/store";
+import { stopLooking, useLooking } from "../../history/look-state";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { openHistoryBefore, usePanel } from "../panel-store";
@@ -99,7 +100,7 @@ describe("History tab", () => {
     await act(async () => void fireEvent.click(within(over).getByRole("button", { name: "Newer version" })));
     expect(newest!.getAttribute("aria-current")).toBe("true");
 
-    await act(async () => void fireEvent.click(within(over).getByRole("button", { name: "Back to now" })));
+    await act(async () => void fireEvent.click(within(over).getByRole("button", { name: "Exit history" })));
     expect(screen.queryByRole("region", { name: /^The page at / })).toBeNull();
     expect(main.inert).toBe(false);
     expect(editor.querySelector(".ProseMirror")).toBe(words);
@@ -117,6 +118,21 @@ describe("History tab", () => {
     await layer();
     cleanup();
     await waitFor(() => expect(Object.keys(useLooking.getState().at)).toHaveLength(0));
+  }, LONG);
+
+  it("goes back with the panel: when it closes, and when it goes on to its next tab", async () => {
+    await openWithPanel(vault, PATH, "history");
+    const pane = useWorkspace.getState().layout.focus;
+    const gone = () => expect(screen.queryByRole("region", { name: /^The page at / })).toBeNull();
+    await pick(1);
+    await layer();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Close panel" })));
+    gone();
+    await act(async () => useShell.getState().openPanel(pane));
+    await pick(1);
+    await layer();
+    await act(async () => usePanel.getState().setTab(pane, "details"));
+    gone();
   }, LONG);
 
   it("restores an older version as a new one, and Undo gives the exact page back", async () => {

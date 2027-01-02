@@ -23,7 +23,7 @@ import { DrawnChange } from "./DrawnChange";
 import { bodyOf } from "./page-blocks";
 import { millisOf } from "./group";
 import { PageChange } from "./PageChange";
-import { BUTTON, Callout, ClientBadge, PRIMARY } from "./ui";
+import { AgentBadge, BUTTON, Callout, PRIMARY } from "./ui";
 import { descriptionOf, opWords } from "./words";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Kbd } from "../../ui/Kbd";
@@ -84,7 +84,7 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
     >
       <div className="px-4 pb-1 pt-3.5">
         <div className="flex items-center gap-2 text-12 text-muted">
-          <ClientBadge client={p.client} />
+          <AgentBadge client={p.client} />
           <time dateTime={p.created} title={created === null ? p.created : new Date(created).toLocaleString()}>
             {created === null ? p.created : relativeTime(created)}
           </time>

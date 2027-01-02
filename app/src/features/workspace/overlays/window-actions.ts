@@ -5,9 +5,14 @@
 import { useShell } from "../../../lib/store";
 import { toggleSidebar } from "../../../shell/sidebar/shown";
 import { usePrefs } from "../prefs";
+import { isHomePlace } from "../home-page";
+import { titleOf } from "../names";
+import { arrangement, besideAtTop, stepAtTop, togglePinned } from "../project-actions";
+import { keyOfPath, projectKey } from "../project-order";
+import { moveStep } from "../reorder";
 import { useWorkspace } from "../store";
 import { activeTab, focusedPane } from "../tabs";
-import { noteAt } from "../tree";
+import { holderOf, noteAt } from "../tree";
 
 const workspace = () => useWorkspace.getState();
 const shell = () => useShell.getState();
@@ -19,11 +24,11 @@ export function outOfFocusMode(show: () => void): void {
 }
 
 export function closeTab(): void {
-  const { layout, toast } = workspace();
+  const { layout, notes, toast } = workspace();
   const pane = focusedPane(layout);
   const tab = activeTab(pane);
   if (tab.pinned) return toast("This tab is pinned, so it stays", { label: "Unpin it", run: () => workspace().togglePin(pane.id, tab.id) });
-  if (layout.panes.length === 1 && pane.tabs.length === 1 && tab.place.view === "home") return toast("Only Home is open");
+  if (layout.panes.length === 1 && pane.tabs.length === 1 && isHomePlace(notes, tab.place)) return toast("Only Home is open");
   workspace().closeTab();
 }
 
@@ -39,12 +44,25 @@ export function switchSidebar(): void {
   toggleSidebar();
 }
 
-/** Pins the page at the top of its list in the sidebar, which may be folded or out of sight. */
+/** Pins the page or project at the top of its list in the sidebar, which may be folded or out of sight. */
 export function pinPage(path: string): void {
-  if (noteAt(workspace().notes, path)?.kind !== "page") return workspace().toast("Only a page can be pinned in the sidebar, not a card");
-  const { pinnedPages, togglePinnedPage } = usePrefs.getState();
-  togglePinnedPage(path);
-  workspace().toast(pinnedPages.includes(path) ? "Unpinned in the sidebar" : "Pinned to the top of its list in the sidebar");
+  const note = noteAt(workspace().notes, path);
+  if (note?.kind !== "page" && note?.kind !== "project") return workspace().toast("Only a page can be pinned in the sidebar, not a card");
+  const pinned = arrangement().pinnedProjects.includes(keyOfPath(path));
+  togglePinned(path);
+  workspace().toast(pinned ? "Unpinned in the sidebar" : "Pinned to the top of its list in the sidebar");
+}
+
+/** Moves the page or project a place up (-1) or down (1) in the sidebar: among those at its top, or in the page it is in. */
+export function stepPage(path: string, step: -1 | 1): void {
+  const { notes, toast } = workspace();
+  const note = noteAt(notes, path);
+  if (!note) return;
+  const shown = besideAtTop(notes, note).map(projectKey);
+  const key = projectKey(note);
+  if (holderOf(notes, note) || !shown.includes(key)) return void moveStep(path, step);
+  const way = step < 0 ? "up" : "down";
+  toast(stepAtTop(shown, key, step) ? `Moved “${titleOf(note)}” ${way} in the sidebar` : `“${titleOf(note)}” cannot go further ${way}`);
 }
 
 /** The right panel belongs to a page. */

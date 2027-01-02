@@ -7,7 +7,6 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { MANAGED_BIB } from "../../../lib/vault/reference-types";
-import { glideDetails } from "../../../lib/fold-glide";
 import { Button } from "../../../ui/Button";
 import { Words } from "../../../ui/Words";
 import { openProviders } from "../../chat/actions";
@@ -148,7 +147,7 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
                   <span className="text-muted">{p.from === "abstract" ? "abstract" : `page ${p.page}`}</span>
                 </label>
                 <details className="ml-6">
-                  <summary className="cursor-pointer text-12 text-muted" onClick={glideDetails}>Show the text ({p.text.length} characters)</summary>
+                  <summary className="cursor-pointer text-12 text-muted">Show the text ({p.text.length} characters)</summary>
                   <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-well p-2 text-12">{p.text}</pre>
                 </details>
               </li>

@@ -2,9 +2,11 @@
 // moves with the edits made around it meanwhile, so the embed lands where it
 // was asked for, and shows a quiet note until then.
 
-import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
+import { Plugin, PluginKey, TextSelection } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
+
+import { isLoneLink } from "./block-walk";
 
 type Action = { add: { id: object; pos: number; label: string } } | { remove: object };
 
@@ -32,6 +34,33 @@ function note(label: string): HTMLElement {
   el.textContent = label;
   el.hidden = label === "";
   return el;
+}
+
+/** Puts `![[board]]` (or a page's `![[Title]]`) at `pos`: in its paragraph when that is empty, else as
+ * a paragraph after it, with an empty one to go on writing in after, where
+ * the caret goes unless `caret` is false. With an embed or a page right below,
+ * it stays on the line of this one, as there is none to be seen before those. */
+export function placeEmbed(view: EditorView, pos: number, board: string, caret = true, tr = view.state.tr): void {
+  const { state } = view;
+  const link = state.schema.nodes.wiki_link?.create({ value: board, embed: true });
+  const paragraph = state.schema.nodes.paragraph;
+  if (!link || !paragraph) return;
+  const $pos = tr.doc.resolve(pos);
+  let end: number;
+  if ($pos.parent.type === paragraph && $pos.parent.content.size === 0) {
+    tr.insert(pos, link);
+    end = $pos.after() + 1;
+  } else {
+    const after = $pos.depth > 0 ? $pos.after() : pos;
+    tr.insert(after, paragraph.create(null, link));
+    end = after + link.nodeSize + 2;
+  }
+  if (end >= tr.doc.content.size || tr.doc.resolve(end).nodeAfter?.type !== paragraph) tr.insert(Math.min(end, tr.doc.content.size), paragraph.create());
+  if (!caret) return view.dispatch(tr);
+  const below = tr.doc.resolve(end).nodeAfter;
+  tr.setSelection(below && isLoneLink(below) ? TextSelection.create(tr.doc, end - 1) : TextSelection.near(tr.doc.resolve(Math.min(end + 1, tr.doc.content.size))));
+  view.dispatch(tr.scrollIntoView());
+  view.focus();
 }
 
 export const embedSpots = $prose(

@@ -3,7 +3,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { useShell } from "../../lib/store";
 import type { ProjectSummary } from "../../lib/vault/project-types";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
 import { OpenMenuHost } from "../../shell/open-menu";
@@ -39,7 +38,6 @@ const project = (folder: string, title: string, over: Partial<NoteMeta> = {}): N
 beforeEach(() => {
   localStorage.clear();
   usePrefs.setState({ favourites: [], projectOrder: [], pinnedProjects: [], newTabs: false });
-  useShell.setState({ namingProject: false });
   useWorkspace.setState({ client: null, notes: [], ready: true, ...derive(initialLayout()), stack: [], stackOpen: false });
 });
 afterEach(cleanup);

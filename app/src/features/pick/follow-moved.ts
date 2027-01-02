@@ -3,7 +3,7 @@
 // paths, for the moved pages and for the sub-pages that went with them.
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { followOpenRow } from "../../shell/sidebar/tree-state";
+import { followRow } from "../../shell/sidebar/tree-state";
 import { dropStats } from "../workspace/note-stats";
 import { checkOpenPages } from "../workspace/page/open-page";
 import { usePrefs } from "../workspace/prefs";
@@ -32,7 +32,7 @@ export async function followMoved(known: ReadonlyMap<string, string> = new Map()
     for (const [from, to] of moved) {
       dropStats(from);
       usePrefs.getState().moveFavourite(from, to);
-      followOpenRow(from, to);
+      followRow(from, to);
     }
     const recent = useWorkspace.getState().recent.map((path) => moved.get(path) ?? path);
     saveRecent(recent);

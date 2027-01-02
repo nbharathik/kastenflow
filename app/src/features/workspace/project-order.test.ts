@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { arrangeProjects, groupOf, isArchived, moved, partitionArchived, projectKey, reorder, slotOf, targetOf } from "./project-order";
+import { arrangeProjects, arrangeTop, followed, groupOf, isArchived, keyOfPath, moved, partitionArchived, pinnedKeys, pinnedPaths, placeAt, placeFor, projectKey, reorder, slotOf, targetOf } from "./project-order";
 
 function project(folder: string, title = folder, props: Record<string, unknown> = {}): NoteMeta {
   return {
@@ -23,6 +23,8 @@ function project(folder: string, title = folder, props: Record<string, unknown> 
     locked: false,
   };
 }
+
+const page = (path: string, title: string): NoteMeta => ({ ...project("", title), path, kind: "page", project: null });
 
 const keys = (list: readonly NoteMeta[]) => list.map(projectKey);
 const none = { projectOrder: [], pinnedProjects: [] };
@@ -66,6 +68,83 @@ describe("arrangeProjects", () => {
     const input = [...list];
     arrangeProjects(input, { projectOrder: ["p2"], pinnedProjects: ["beta"] });
     expect(input).toEqual(list);
+  });
+});
+
+describe("the names in the lists", () => {
+  it("are a project's folder and a page's path, whether a note or its path is asked", () => {
+    for (const note of [project("trip"), page("library/Ideas.md", "Ideas")]) expect(keyOfPath(note.path)).toBe(projectKey(note));
+    expect(keyOfPath("projects/trip/_project.md")).toBe("trip");
+    // A page in a project is a row of its own, not the project.
+    expect(keyOfPath("projects/trip/pages/Packing.md")).toBe("projects/trip/pages/Packing.md");
+  });
+
+  it("join the pins of pages and projects", () => {
+    const pins = { pinnedPages: ["library/Ideas.md"], pinnedProjects: ["trip"] };
+    expect(pinnedKeys(pins)).toEqual(["library/Ideas.md", "trip"]);
+    expect(pinnedPaths(pins)).toEqual(["library/Ideas.md", "projects/trip/_project.md"]);
+  });
+});
+
+describe("arrangeTop", () => {
+  const projects = [project("beta", "Beta"), project("alpha", "Alpha")];
+  const pages = [page("library/a.md", "Aims"), page("library/z.md", "Zoo")];
+  const shown = (prefs: Parameters<typeof arrangeTop>[2]) => {
+    const { kept, rest } = arrangeTop(projects, pages, prefs);
+    return [keys(kept), keys(rest)];
+  };
+
+  it("lists the projects and then the pages, each by title, when nothing is arranged", () => {
+    expect(shown(none)).toEqual([["alpha", "beta"], ["library/a.md", "library/z.md"]]);
+  });
+
+  it("puts what has a place first, pages and projects as the person mixed them", () => {
+    expect(shown({ projectOrder: ["library/z.md", "beta"], pinnedProjects: [] })).toEqual([["library/z.md", "beta", "alpha"], ["library/a.md"]]);
+  });
+
+  it("leaves a project that was a page just now where it stood, until it is given a place", () => {
+    const more = [...projects, project("nest", "Nest")];
+    const at = (prefs: Parameters<typeof arrangeTop>[2]) => {
+      const { kept, rest } = arrangeTop(more, pages, { ...prefs, stays: new Set(["nest"]) });
+      return [keys(kept), keys(rest)];
+    };
+    expect(at(none)).toEqual([["alpha", "beta"], ["library/a.md", "nest", "library/z.md"]]);
+    expect(at({ projectOrder: ["nest"], pinnedProjects: [] })).toEqual([["nest", "alpha", "beta"], ["library/a.md", "library/z.md"]]);
+    expect(at({ projectOrder: [], pinnedProjects: ["nest"] })).toEqual([["nest", "alpha", "beta"], ["library/a.md", "library/z.md"]]);
+  });
+
+  it("puts the pinned ones before all others", () => {
+    expect(shown({ projectOrder: ["beta"], pinnedProjects: ["library/z.md", "alpha"] })).toEqual([["alpha", "library/z.md", "beta"], ["library/a.md"]]);
+  });
+});
+
+describe("followed", () => {
+  const lists = (over: Partial<Parameters<typeof followed>[0]> = {}) => ({ favourites: [], pinnedPages: [], pinnedProjects: [], projectOrder: [], ...over });
+  const PAGE = "library/trip.md";
+  const PROJECT = "projects/trip/_project.md";
+
+  it("keeps the pin, the star and the place of a page that becomes a project, and of one that is a page again", () => {
+    const was = lists({ favourites: ["x.md", PAGE], pinnedPages: ["library/b.md", PAGE], pinnedProjects: ["alpha"], projectOrder: ["alpha", PAGE, "beta"] });
+    const then = { favourites: ["x.md", PROJECT], pinnedPages: ["library/b.md"], pinnedProjects: ["alpha", "trip"], projectOrder: ["alpha", "trip", "beta"] };
+    expect(followed(was, PAGE, PROJECT)).toEqual(then);
+    expect(followed({ ...was, ...then }, PROJECT, PAGE)).toEqual(was);
+  });
+
+  it("follows a page to its new path, in every list that has it and in no other", () => {
+    const to = "library/journey.md";
+    expect(followed(lists({ pinnedPages: [PAGE], projectOrder: [PAGE] }), PAGE, to)).toEqual({ pinnedPages: [to], projectOrder: [to] });
+    expect(followed(lists({ favourites: ["y.md"], pinnedProjects: ["trip"] }), PAGE, to)).toEqual({});
+    expect(followed(lists({ pinnedPages: [PAGE] }), PAGE, PAGE)).toEqual({});
+  });
+
+  it("names nothing twice where the new path was in the list already", () => {
+    expect(followed(lists({ favourites: [PAGE, "library/b.md"] }), PAGE, "library/b.md")).toEqual({ favourites: ["library/b.md"] });
+    expect(followed(lists({ pinnedPages: [PAGE], pinnedProjects: ["trip"], projectOrder: [PAGE, "trip"] }), PAGE, PROJECT)).toEqual({ pinnedPages: [], pinnedProjects: ["trip"], projectOrder: ["trip"] });
+  });
+
+  it("takes the star and the pin off what goes away, and keeps its place for when it comes back", () => {
+    expect(followed(lists({ favourites: [PAGE], pinnedPages: [PAGE], projectOrder: [PAGE, "beta"] }), PAGE, null)).toEqual({ favourites: [], pinnedPages: [] });
+    expect(followed(lists({ pinnedProjects: ["trip"], projectOrder: ["trip"] }), PROJECT, null)).toEqual({ pinnedProjects: [] });
   });
 });
 
@@ -129,9 +208,26 @@ describe("reorder", () => {
   /** What the sidebar shows for `order` and `pins` over these projects. */
   const show = (folders: string[], order: string[], pins: string[] = []) => keys(arrangeProjects(folders.map((f) => project(f)), arrangement(order, pins)));
 
-  it("gives every shown project a place when the first move is made", () => {
-    expect(reorder(arrangement([]), ["a", "b", "c", "d"], 3, 0)).toEqual(["d", "a", "b", "c"]);
+  it("gives a place to the one that is moved and to those above it, and leaves the others by title", () => {
+    expect(reorder(arrangement([]), ["a", "b", "c", "d"], 3, 0)).toEqual(["d"]);
+    expect(show(["a", "b", "c", "d"], ["d"])).toEqual(["d", "a", "b", "c"]);
+    expect(reorder(arrangement([]), ["a", "b", "c", "d"], 3, 1)).toEqual(["a", "d"]);
     expect(reorder(arrangement(["c"]), ["c", "a", "b"], 0, 2)).toEqual(["a", "b", "c"]);
+  });
+
+  it("shows exactly the list that was asked for, from every row to every place", () => {
+    const folders = ["a", "b", "c", "d", "e"];
+    for (const order of [[], ["c"], ["d", "gone", "b"], ["e", "d", "c", "b", "a"]]) {
+      for (const pins of [[], ["d"], ["a", "d"]]) {
+        const shown = show(folders, order, pins);
+        for (let from = 0; from < shown.length; from++) {
+          const { start, end } = groupOf(shown, pins, from);
+          for (let to = start; to <= end; to++) {
+            expect(show(folders, reorder(arrangement(order, pins), shown, from, to), pins)).toEqual(moved(shown, from, to));
+          }
+        }
+      }
+    }
   });
 
   it("keeps names it does not show (archived, in the trash) where they were", () => {
@@ -175,6 +271,16 @@ describe("reorder", () => {
     const pinned = show(["a", "b", "c"], order, ["b"]);
     expect(pinned).toEqual(["b", "a", "c"]);
     expect(show(["a", "b", "c"], order, [])).toEqual(["a", "b", "c"]);
+  });
+
+  it("puts one that comes from elsewhere at the place asked for, or the nearest in its group", () => {
+    const order = arrangement(["b"], ["p"]);
+    const others = ["p", "b", "a", "c"];
+    expect(placeFor(others, ["p"], "new", 0)).toBe(1);
+    expect(placeFor(others, ["p", "new"], "new", 3)).toBe(1);
+    expect(placeFor(others, ["p"], "new", 9)).toBe(4);
+    expect(show(["a", "b", "c", "p", "new"], placeAt(order, others, "new", 2), ["p"])).toEqual(["p", "b", "new", "a", "c"]);
+    expect(show(["a", "b", "c", "p", "new"], placeAt(order, others, "new", 4), ["p"])).toEqual(["p", "b", "a", "c", "new"]);
   });
 
   it("changes nothing for a move to the same place or of a row that is not there", () => {

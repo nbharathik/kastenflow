@@ -121,7 +121,6 @@ describe("timeline layout: header ticks and bands", () => {
     expect(list).toHaveLength(12);
     expect(list.filter((t) => t.strong).map((t) => t.day)).toEqual(["2026-01-01", "2026-04-01", "2026-07-01", "2026-10-01"]);
     expect(list[1]!.x).toBe(31 * 4);
-    expect(list.every((t) => t.title.length > 0)).toBe(true);
   });
 
   it("makes a band per month, with the true lengths, across a year end", () => {

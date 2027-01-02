@@ -1,0 +1,30 @@
+/* Under a view that does not show all its entries (EntriesFoot.tsx). */
+
+.kasten-entries {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 36px;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+
+  & button {
+    display: inline-flex;
+    height: var(--control-sm);
+    align-items: center;
+    gap: 6px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+
+    &:hover,
+    &[aria-expanded="true"] {
+      background: var(--color-hover);
+      color: var(--color-ink);
+    }
+  }
+}
+
+.kasten-entries-count {
+  font-variant-numeric: tabular-nums;
+}

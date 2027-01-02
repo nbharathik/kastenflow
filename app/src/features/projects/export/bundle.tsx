@@ -8,7 +8,6 @@
 
 import { useEffect, useState } from "react";
 
-import { glideDetails } from "../../../lib/fold-glide";
 import { inTauri } from "../../../lib/api";
 import type { BundleExported, BundlePlan } from "../../../lib/vault/bundle-types";
 import { Button } from "../../../ui/Button";
@@ -144,7 +143,7 @@ export function BundleChoices({ bundle }: { bundle: Bundle }) {
             {loose.label}
           </label>
           <details className="ml-6 text-12 text-muted">
-            <summary onClick={glideDetails}>Which files</summary>
+            <summary>Which files</summary>
             <ul className="max-h-32 overflow-y-auto">
               {loose.names.map((name) => (
                 <li key={name} className="break-all">

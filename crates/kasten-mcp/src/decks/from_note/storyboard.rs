@@ -9,7 +9,6 @@ use slides_core::ops::Engine;
 use slides_core::page::{self, StoryEntry, StorySource};
 
 use super::plan::{MOST_SLIDES, Source, name_of, picture_path};
-use super::text::pictures_in;
 use super::{KastenStore, answered, summary};
 
 /// The entries one note would make.
@@ -95,22 +94,13 @@ pub(super) fn draft(source: &Source, paths: &[String], split: u8) -> ToolResult 
     Ok(ToolOutput::json(answer))
 }
 
-/// The picture of an evidence block when it is one: `![alt](src)` or `![[name.png|alt]]` alone on its line.
-fn picture_of(block: &str) -> Option<(String, String)> {
-    let (found, rest) = pictures_in(block.trim());
-    match found.as_slice() {
-        [one] if rest.trim().is_empty() => Some((one.alt.clone(), one.src.clone())),
-        _ => None,
-    }
-}
-
 /// Points the pictures of an entry at the files they are in the vault, and drops (and says so) the ones that are not there.
 fn resolve(source: &Source, note: &str, entry: &mut StoryEntry, warnings: &mut Vec<String>) {
     let title = entry.title.clone();
     entry.evidence = std::mem::take(&mut entry.evidence)
         .into_iter()
         .filter_map(|block| {
-            let Some((alt, src)) = picture_of(&block) else {
+            let Some((alt, src)) = page::picture_of(&block) else {
                 return Some(block);
             };
             // A picture from the web is reported by the operation, which knows a deck cannot keep it.
@@ -118,7 +108,7 @@ fn resolve(source: &Source, note: &str, entry: &mut StoryEntry, warnings: &mut V
                 return Some(block);
             }
             match picture_path(source, note, &src) {
-                Some(path) => Some(format!("![{alt}]({path})")),
+                Some(path) => Some(page::picture_line(&alt, &path)),
                 None => {
                     warnings.push(format!(
                         "Left out the picture `{src}` of “{title}”: it is not a picture in the vault's assets/ folder."
@@ -172,7 +162,7 @@ pub(super) fn build(
     let pictures = entries
         .iter()
         .flat_map(|e| &e.evidence)
-        .filter(|block| picture_of(block).is_some_and(|(_, src)| !page::is_remote(&src)))
+        .filter(|block| page::picture_of(block).is_some_and(|(_, src)| !page::is_remote(&src)))
         .count();
 
     let mut engine = Engine::create(&name, theme.unwrap_or("Light"), seed())

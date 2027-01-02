@@ -1,6 +1,6 @@
 /* One block of another page, shown in place (`![[Page#^name]]`): it reads as
-   part of the page it is on, with a thin line beside it and, while it is
-   pointed at or holds the focus, the way to where it stands. */
+   part of the page it is on, with a thin line beside it and a small icon
+   that leads to where it stands. */
 
 .kasten-page-editor .kasten-embed.is-one-block {
   position: relative;
@@ -9,10 +9,6 @@
   border-left: 2px solid var(--notion-line);
   border-radius: 0;
   cursor: default;
-
-  &:hover {
-    box-shadow: none;
-  }
 
   & .kasten-embed-body {
     max-height: none;

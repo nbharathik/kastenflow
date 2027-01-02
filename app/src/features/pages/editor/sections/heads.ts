@@ -66,7 +66,6 @@ export function sectionHead(view: EditorView, getPos: () => number | undefined, 
 export function sectionFoot(view: EditorView, getPos: () => number | undefined, spec: { folded: boolean; empty: boolean }): HTMLElement {
   const foot = el("div", `kasten-sec-foot${spec.folded ? " is-folded" : ""}${spec.empty ? " is-empty" : ""}`, { contentEditable: "false" });
   if (!spec.empty) return foot;
-  foot.title = "Click to write in this section";
   foot.addEventListener("mousedown", (event) => event.preventDefault());
   foot.addEventListener("click", () => {
     const pos = getPos();

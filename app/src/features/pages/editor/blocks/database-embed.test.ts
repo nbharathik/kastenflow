@@ -101,20 +101,37 @@ describe("tag database embeds", () => {
     const note = await open(body, links);
     await settle();
     const embed = root!.querySelector<HTMLElement>(".kasten-db-embed")!;
-    expect(embed.querySelector(".kasten-embed-title")!.textContent).toBe("#paper › Pipeline");
+    // Which view it is, the open tab under the name says.
+    expect(embed.querySelector(".kasten-embed-title")!.textContent).toBe("#paper");
     expect(links.mountDatabase).toHaveBeenCalledWith(expect.any(HTMLElement), "paper", "Pipeline");
     expect(embed.querySelector(".kasten-db-embed-body")!.textContent).toBe("database paper Pipeline");
-    embed.querySelector(".kasten-board-embed-open")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-    expect(links.openDatabase).toHaveBeenCalledWith("paper", "here");
-    // Open is an icon with a name and a tooltip; the keyboard presses it as a click with no mouse before it.
-    const openTool = embed.querySelector<HTMLButtonElement>(".kasten-board-embed-open")!;
-    expect(openTool.textContent).toBe("");
-    expect(openTool.getAttribute("aria-label")).toBe("Open database");
-    expect(openTool.title).toContain("Open the database");
-    vi.mocked(links.openDatabase!).mockClear();
-    openTool.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 0, ctrlKey: true }));
-    expect(links.openDatabase).toHaveBeenCalledWith("paper", "tab");
+    // Its name is the button that opens it. Nothing pops up over it to say so.
+    const name = embed.querySelector<HTMLButtonElement>(".kasten-live-name")!;
+    expect(embed.querySelectorAll(".kasten-embed-head button")).toHaveLength(1);
+    expect(name.textContent).toBe("#paper");
+    expect(name.getAttribute("aria-label")).toBe("Open the database #paper");
+    expect(name.title).toBe("");
+    name.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    expect(links.openDatabase).toHaveBeenLastCalledWith("paper", "here");
+    name.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 1 }));
+    expect(links.openDatabase).toHaveBeenLastCalledWith("paper", "tab");
+    // The click that follows a press of the mouse is none of its own; the keyboard's has no press before it.
+    name.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(links.openDatabase).toHaveBeenCalledTimes(2);
+    name.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 0, ctrlKey: true }));
+    expect(links.openDatabase).toHaveBeenCalledTimes(3);
+    expect(links.openDatabase).toHaveBeenLastCalledWith("paper", "tab");
     expect(note.save()).toBe(body);
+  });
+
+  it("names a database that is not there, with nothing to open", async () => {
+    const links = provider();
+    await open("![[tags/none.yaml]]\n", links);
+    await settle();
+    const embed = root!.querySelector<HTMLElement>(".kasten-db-embed")!;
+    expect(embed.querySelector<HTMLButtonElement>(".kasten-live-name")!.disabled).toBe(true);
+    expect(embed.querySelector(".kasten-db-embed-body")!.textContent).toContain("No tag database “tags/none.yaml”");
+    expect(links.mountDatabase).not.toHaveBeenCalled();
   });
 
   it("puts a database picked from /database on its own line", async () => {

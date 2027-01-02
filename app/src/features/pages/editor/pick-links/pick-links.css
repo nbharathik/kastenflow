@@ -1,7 +1,7 @@
-/* The checkbox of a link that can be picked (plugin.ts): it stands in the
-   icon's place, so nothing moves and the block's handle keeps its own. */
-.kasten-page-editor .kasten-mention:is([data-pick], [role="checkbox"]) .kasten-mention-icon,
-.kasten-page-editor .ProseMirror-selectednode > .kasten-mention.is-block:not(.is-missing, .is-ambiguous) .kasten-mention-icon {
+/* While links are picked (plugin.ts), each that can be has a checkbox. It
+   stands in the icon's place, so nothing moves and the block's handle keeps
+   its own. */
+.kasten-page-editor .kasten-mention[role="checkbox"] .kasten-mention-icon {
   position: relative;
   visibility: hidden;
 

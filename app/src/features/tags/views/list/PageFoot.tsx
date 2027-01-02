@@ -1,4 +1,5 @@
-// The bar at the foot of a list or a gallery while pages are picked, and what
+// What stands under a list or a gallery: the button for more pages where it
+// shows only the first ones, and the bar while pages are picked. And what
 // stands there when it has none. The bar follows the picks by itself, so
 // picking a row draws that row and the bar, not the list.
 
@@ -8,16 +9,21 @@ import { EmptyState } from "../../../../ui/States";
 import { useListState } from "../../../../ui/useListKeys";
 import { PagesBar } from "../../../pick/PagesBar";
 import { FilteredEmpty } from "../../bar/FilteredEmpty";
+import { EntriesFoot } from "../EntriesFoot";
 import type { ViewProps } from "../types";
 import { ALL } from "./groups";
 import type { PageList } from "./use-page-list";
 
 export function PageFoot({ list, props, noun }: { list: PageList; props: ViewProps; noun: "page" | "card" }) {
   const { keys, notes, asked } = list;
+  const { view, onChange, inPage = false } = props;
   const picked = useListState(keys, (s) => s.picked);
   const rows = useMemo(() => (picked.size === 0 ? [] : notes.filter((n) => picked.has(n.path))), [notes, picked]);
   return (
-    <PagesBar keys={keys} rows={rows} total={notes.length} onPickAll={keys.pickAll} onClear={keys.clear} properties={props.schema?.properties} noun={noun} asked={asked} takeOut={props.takeOut} />
+    <>
+      <EntriesFoot entries={list.entries} count={list.count} view={view} inPage={inPage} onChange={onChange} />
+      <PagesBar keys={keys} rows={rows} total={notes.length} onPickAll={keys.pickAll} onClear={keys.clear} properties={props.schema?.properties} noun={noun} asked={asked} takeOut={props.takeOut} place={inPage ? "under" : "foot"} />
+    </>
   );
 }
 

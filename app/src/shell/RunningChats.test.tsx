@@ -29,7 +29,7 @@ beforeEach(() => {
   useChat.setState({ threads: {} });
   useUnread.setState({ unseen: {}, viewing: {}, working: 0 });
   useRunningChats.setState({ open: false });
-  useShell.setState({ chatOpen: false });
+  useShell.setState({ miniOpen: false });
   useDecks.setState({ list: [{ path: "decks/talk.deck", title: "Q3 Talk", slides: 4, problem: null } as never] });
   useWorkspace.setState({ ...derive(initialLayout({ view: "page", path: "a.md" })), notes: [], openPath } as never);
   openPath.mockReset();
@@ -79,7 +79,7 @@ describe("the list", () => {
     const box = await popover();
     expect(within(box).getByText("No chat is working right now.")).toBeTruthy();
     fireEvent.click(within(box).getByRole("button", { name: "Open Chat" }));
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     expect(screen.queryByRole("dialog", { name: "Running chats" })).toBeNull();
   });
 
@@ -139,7 +139,7 @@ describe("a click on a chat", () => {
     fireEvent.click(within(await popover()).getByRole("button", { name: /plan\.md/ }));
     expect(openPath).toHaveBeenCalledWith("notes/plan.md", "tab");
     expect(useChat.getState().active).toBe("p");
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
   });
 });
 

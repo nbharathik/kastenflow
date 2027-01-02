@@ -19,7 +19,7 @@ export function MenuSearch({ session, ui }: { session: EditorSession; ui: Editor
       className="ks-btn ks-menu-search"
       aria-label="Command palette"
       aria-haspopup="dialog"
-      data-tip={keys ? `Command palette (${keys})` : "Command palette"}
+      title={keys ? `Command palette (${keys})` : "Command palette"}
       data-ks-keep-focus=""
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => void runCommand("view.palette", ctx)}

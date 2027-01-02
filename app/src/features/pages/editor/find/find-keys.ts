@@ -6,10 +6,11 @@ import { editorViewCtx } from "@milkdown/kit/core";
 import { useEffect, type RefObject } from "react";
 
 import { firstVisible } from "../../../../shell/visible-dom";
+import { openedAt } from "./find";
 
 export interface FindOpen {
   replace: boolean;
-  /** The selected text, to look for at once. */
+  /** The selected text, or the words the page was opened at, to look for at once. */
   seed: string;
   /** Counts each Mod+F, so a second one takes focus back to the bar. */
   opened: number;
@@ -33,11 +34,12 @@ export function useFindKeys(root: RefObject<HTMLElement | null>, crepe: RefObjec
       const here = active && active !== document.body ? (el.closest(".kasten-page") ?? el).contains(active) : first === el;
       if (!here) return;
       event.preventDefault();
-      const { state } = editor.editor.ctx.get(editorViewCtx);
+      const view = editor.editor.ctx.get(editorViewCtx);
+      const { state } = view;
       const picked = state.doc.textBetween(state.selection.from, state.selection.to, "\n");
       open((was) => ({
         replace: event.altKey || (was?.replace ?? false),
-        seed: picked && !picked.includes("\n") ? picked : (was?.seed ?? ""),
+        seed: picked && !picked.includes("\n") ? picked : (was?.seed ?? openedAt(view) ?? ""),
         opened: (was?.opened ?? 0) + 1,
       }));
     };

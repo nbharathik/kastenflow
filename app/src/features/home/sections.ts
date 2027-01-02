@@ -60,3 +60,9 @@ export function inZone(sections: readonly HomeSection[], zone: Zone, zones: Read
   const list = sections.filter((id) => (zones.get(id) ?? "main") === zone);
   return own || !list.includes("goon") ? list : ["goon", ...list.filter((id) => id !== "goon")];
 }
+
+/** What stands in the wide column, shared out over two of them where there is room: the first at the left, the second at the
+ * right, and so on, so that what leads stays at the top and nothing changes its column as the parts fill. */
+export function inColumns(list: readonly HomeSection[], two: boolean): [HomeSection[], HomeSection[]] {
+  return two ? [list.filter((_, i) => i % 2 === 0), list.filter((_, i) => i % 2 === 1)] : [[...list], []];
+}

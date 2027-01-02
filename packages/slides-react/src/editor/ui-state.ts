@@ -7,6 +7,7 @@ import type { TransitionKind } from "@kasten-slides/wasm";
 
 import { type Room, filmstripShown, notesShown } from "./chrome/room.ts";
 import { ExportWatch } from "./exporting/watch.ts";
+import type { MakeAsked } from "./make/kinds.ts";
 import { saveNotesOpen } from "./notes/height.ts";
 import { Areas } from "./select-all/areas.ts";
 import type { TextHandle } from "./text-handle.ts";
@@ -108,8 +109,7 @@ export class EditorUi {
 
   /**
    * Zooms to `zoom`. The canvas keeps the point of the slide under `how.about` (a place in the window; the middle of the stage
-   * when none is given) where it is, and glides there unless `how.instant` says the zoom is following a wheel or a pinch,
-   * which is its own motion.
+   * when none is given) where it is.
    */
   setZoom(zoom: "fit" | number, how: ZoomIntent = {}): void {
     this.zoomIntent = how;
@@ -135,7 +135,7 @@ export class EditorUi {
     const near = (target: number) => Math.abs(next / target - 1) < 0.02;
     const landed: "fit" | number = near(this.current.fitZoom) ? "fit" : near(1) ? 1 : next;
     this.asked = { zoom: next, shown: landed };
-    this.setZoom(landed, { about, to, instant: true });
+    this.setZoom(landed, { about, to });
   }
 
   /** Records what "fit" comes to, so the zoom shown and the steps from it are right. */
@@ -253,6 +253,11 @@ export class EditorUi {
     writeFlag(NEW_SLIDES_KEY, mode === "same");
     writeChoice(NEW_SLIDES_MODE_KEY, mode);
     this.patch({ newSlides: mode });
+  }
+
+  /** Opens the window something new is chosen, filled in and looked at in before it goes on the slide. */
+  openMake(make: MakeAsked): void {
+    this.patch({ make, dialog: "make" });
   }
 
   /** Opens the layout designer on the layout `name`, or closes it. */

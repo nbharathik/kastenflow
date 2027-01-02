@@ -1,8 +1,8 @@
 // A table in a page, drawn with plain elements: the table in a box of its own
 // that scrolls sideways when it is too wide, and what is laid over it. A click
-// in a cell puts the caret there and does nothing else. The handles and the
-// "+" bars (handles.ts) are made when the pointer first comes near, one set
-// for the whole table, so that a long table opens as fast as its text.
+// in a cell puts the caret there and shows the handles and "+" bars of its row
+// and column (handles.ts): one set for the whole table, made at the first
+// click, so that a long table opens as fast as its text.
 //
 // Cells selected together are one area: one element with one tint and one
 // outline, laid over them, rather than a mark on every cell.
@@ -61,7 +61,7 @@ export class TableBlockView implements NodeView {
     this.table.append(this.contentDOM);
     this.scroller.append(this.table);
     this.dom.append(this.scroller);
-    this.dom.addEventListener("pointermove", this.onPointer, { passive: true });
+    this.table.addEventListener("click", this.onClick);
     this.dom.addEventListener("dragstart", this.onDragStart);
     this.scroller.addEventListener("scroll", this.onScroll, { passive: true });
     this.sizes = new ResizeObserver(() => {
@@ -93,7 +93,7 @@ export class TableBlockView implements NodeView {
   destroy(): void {
     this.handles?.destroy();
     this.sizes.disconnect();
-    this.dom.removeEventListener("pointermove", this.onPointer);
+    this.table.removeEventListener("click", this.onClick);
     this.dom.removeEventListener("dragstart", this.onDragStart);
     this.scroller.removeEventListener("scroll", this.onScroll);
     views.delete(this.dom);
@@ -170,10 +170,12 @@ export class TableBlockView implements NodeView {
     event.stopPropagation();
   };
 
-  private readonly onPointer = (event: PointerEvent) => {
-    if (!this.view.editable) return this.handles?.hide();
+  private readonly onClick = (event: MouseEvent) => {
+    const cell = event.target instanceof Element ? this.placeOf(event.target) : null;
+    // Several cells or words were selected, or the page is only read.
+    if (!cell || !this.view.editable || this.view.state.selection instanceof CellSelection) return;
     this.handles ??= new TableHandles(this);
-    this.handles.follow(event);
+    this.handles.showAt(cell);
   };
 }
 

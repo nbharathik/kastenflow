@@ -95,7 +95,6 @@ export function NumberField({ label, short, value, onCommit, step = 1, min, max,
       <span
         className="ks-field-label ks-scrub"
         {...(short === undefined ? {} : { "aria-hidden": true })}
-        title={disabled ? undefined : "Drag to change"}
         onPointerDown={onLabelDown}
         onPointerMove={onLabelMove}
         onPointerUp={onLabelUp}
@@ -150,7 +149,7 @@ export function Segmented<T extends string>({ label, value, options, onPick }: S
           role="radio"
           aria-checked={value === option.value}
           aria-label={option.title}
-          data-tip={option.title}
+          title={option.title}
           data-ks-keep-focus=""
           className={`ks-seg${value === option.value ? " is-on" : ""}`}
           onMouseDown={(event) => event.preventDefault()}

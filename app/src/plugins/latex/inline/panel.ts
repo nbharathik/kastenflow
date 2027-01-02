@@ -159,7 +159,7 @@ class Panel {
     if (job.works === "paragraph" && from === to) return this.say("Put the caret in a paragraph, or select the text.");
     if (job.kind === "chat") {
       this.close(false);
-      void runInChat(ACTION_FOR.chat, [latexChip({ path, title: path.slice(path.lastIndexOf("/") + 1) })], job.words);
+      void runInChat(ACTION_FOR.chat, [latexChip({ path, title: path.slice(path.lastIndexOf("/") + 1) })], job.words, { said: true });
       return;
     }
     const doc = state.doc;

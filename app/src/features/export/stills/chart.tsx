@@ -93,7 +93,7 @@ function pie({ settings, drawing }: ChartData): { drawn: ReactNode; height: numb
   const drawn = (
     <>
       <g transform={`translate(0 ${(height - PIE) / 2})`}>
-        <Slices drawing={drawing} active={null} hole={ring ? 0.62 : 0} onActive={() => undefined} />
+        <Slices drawing={drawing} active={null} hole={ring ? 0.62 : 0} />
         {ring && (
           <text className="kasten-w-chart-whole" x={PIE / 2} y={PIE / 2} dy="0.35em" textAnchor="middle">
             {say(whole)}

@@ -4,9 +4,11 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
+import { atOnce } from "../../../../lib/at-once";
 import { whenIdle } from "../../../../lib/idle";
 import { HEAD_HEIGHT, ROW_HEIGHT } from "./context";
 import { BARELY, overscanFor, windowOf, type Span } from "./grid";
+import { paneOf, scrolledBy } from "./pane";
 
 const same = (a: Span, b: Span) => a.start === b.start && a.end === b.end;
 
@@ -52,36 +54,45 @@ export function useScrollEdges(scroller: RefObject<HTMLElement | null>): void {
 }
 
 /** The rows to draw in `scroller`, which holds the sticky header and then the
- * rows. At first those in view; the ones around them once the window rests. */
+ * rows. At first those in view; the ones around them once the window rests.
+ * In a page it is the page that brings them into view (pane.ts). */
 export function useWindow(scroller: RefObject<HTMLElement | null>, count: number, rowHeight: number = ROW_HEIGHT): Span {
   const [span, setSpan] = useState(() => windowOf(0, 0, rowHeight, count, BARELY));
   const last = useRef<number | null>(null);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    let height = el.clientHeight;
+    const pane = paneOf(el);
+    // Over the rows stands the header: always in the table's own box, and in a page until it has gone by.
+    const over = pane === el ? 0 : HEAD_HEIGHT;
+    let height = pane.clientHeight;
     let stop = () => {};
-    const draw = (more: readonly [number, number]) => {
-      const next = windowOf(el.scrollTop, height - HEAD_HEIGHT, rowHeight, count, ...more);
-      last.current = el.scrollTop;
+    const draw = (top: number, more: readonly [number, number]) => {
+      const next = windowOf(top - over, height - HEAD_HEIGHT + over, rowHeight, count, ...more);
+      last.current = top;
       setSpan((current) => (same(current, next) ? current : next));
       // Drawn in a hurry: the rows around them once the window rests.
       stop();
       stop = more[0] === BARELY && more[1] === BARELY ? whenIdle(update) : () => {};
     };
-    const update = () => draw(overscanFor(last.current ?? el.scrollTop, el.scrollTop, height));
-    draw([BARELY, BARELY]);
-    el.addEventListener("scroll", update, { passive: true });
+    const update = () => {
+      const top = scrolledBy(el, pane);
+      draw(top, overscanFor(last.current ?? top, top, height));
+    };
+    draw(scrolledBy(el, pane), [BARELY, BARELY]);
+    pane.addEventListener("scroll", update, { passive: true });
+    const grown = atOnce(update);
     const observer = new ResizeObserver(() => {
-      // It tells the size once as it begins, which is the one known.
-      if (el.clientHeight === height) return;
-      height = el.clientHeight;
-      update();
+      // It tells the sizes once as it begins, which are those known.
+      if (pane.clientHeight === height && scrolledBy(el, pane) === last.current) return;
+      height = pane.clientHeight;
+      grown();
     });
-    observer.observe(el);
+    // What stands over it in a page pushes it down: every box between the two tells.
+    for (let box: HTMLElement | null = el; box; box = box === pane ? null : box.parentElement) observer.observe(box);
     return () => {
       stop();
-      el.removeEventListener("scroll", update);
+      pane.removeEventListener("scroll", update);
       observer.disconnect();
     };
   }, [scroller, count, rowHeight]);

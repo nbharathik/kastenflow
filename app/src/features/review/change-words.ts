@@ -155,7 +155,7 @@ export function whoAndWhy(commit: Pick<CommitInfo, "author" | "agent" | "approve
   if (commit.undoes) return `${who} took an earlier change back.`;
   if (!commit.agent) return verb === "external" ? "Another program or another computer changed this outside KastenFlow." : `Made by ${who === "You" ? "you" : who}.`;
   if (commit.approvedBy && commit.approvedBy !== "autonomous-mode") return `${who} asked for this, and ${commit.approvedBy} approved it.`;
-  if (commit.mode === "autonomous" || commit.approvedBy) return `${who} did this on its own, while agents were set to Autonomous.`;
+  if (commit.mode === "autonomous" || commit.approvedBy) return `${who} did this on its own, while agents were on Auto.`;
   if (verb === "propose") return `${who} asked for this change, for you to decide in Review.`;
   return `${who} did this without asking, as its mode allows.`;
 }

@@ -1,8 +1,8 @@
 // The right panel beside an open page: its details in one tab (properties,
 // outline, links and facts, one under the other), its history in the next and
 // its comments in the third; a project's pages have the project's tab first.
-// Ctrl+. shows or hides it; Ctrl+Shift+Y opens it on History. The chat is the
-// window's own, docked at the right (ChatDock), not a tab of each page.
+// Ctrl+. shows or hides it; Ctrl+Shift+Y opens it on History. The chats are the
+// window's own (chat/front.ts), not a tab of each page.
 
 import "./panel.css";
 

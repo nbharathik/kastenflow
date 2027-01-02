@@ -86,18 +86,53 @@ describe("picking pages in the sidebar", () => {
     await waitFor(async () => expect((await paths()).sort()).toEqual(Object.keys(SEED).sort()));
   });
 
-  it("puts picked pages inside another page", async () => {
+  const moveTo = async (place: string) => {
+    await press(/^Move to a page or project/);
+    const places = within(within(bar()).getByRole("dialog", { name: "Move to" })).getAllByRole("option");
+    await act(async () => fireEvent.click(places.find((option) => option.textContent!.startsWith(place))!));
+  };
+  const at = async (title: string) => (await vault.list()).find((n) => n.title === title)!;
+
+  it("moves them inside another page, which is a project from then on, and back", async () => {
     await open();
     await choose("Alpha", /^Select/);
     await unfold("Demo project");
     await click("Roadmap");
-    await press("Put inside a page");
-    const picker = within(bar()).getByRole("dialog", { name: "Put inside" });
-    await act(async () => fireEvent.click(within(picker).getByText("Gamma")));
-    await waitFor(async () => {
-      const inside = (await vault.list()).filter((n) => n.parent === "01K5Y2WE1C0MEPAGE00000000C").map((n) => n.title);
-      expect(inside.sort()).toEqual(["Alpha", "Roadmap"]);
-    });
+    await moveTo("Gamma");
+    await waitFor(async () => expect([(await at("Alpha")).path, (await at("Roadmap")).path]).toEqual(["projects/gamma/pages/alpha.md", "projects/gamma/pages/roadmap.md"]));
+    expect(await at("Gamma")).toMatchObject({ path: "projects/gamma/_project.md", kind: "project" });
+    await undo();
+    // The page that took them is a page again too.
+    await waitFor(async () => expect((await paths()).sort()).toEqual(Object.keys(SEED).sort()));
+    expect((await vault.read("library/gamma.md")).text).toBe(SEED["library/gamma.md"]);
+  });
+
+  it("leaves the page that took them a project where more was put in it since", async () => {
+    await open();
+    await choose("Alpha", /^Select/);
+    await click("Beta");
+    await moveTo("Gamma");
+    await waitFor(async () => expect((await at("Beta")).path).toBe("projects/gamma/pages/beta.md"));
+    await act(async () => void (await useWorkspace.getState().create({ kind: "page", title: "Delta", project: "gamma" }, false)));
+    await undo();
+    await waitFor(async () => expect([(await at("Alpha")).path, (await at("Beta")).path]).toEqual(["library/alpha.md", "library/beta.md"]));
+    expect([(await at("Gamma")).path, (await at("Delta")).path]).toEqual(["projects/gamma/_project.md", "projects/gamma/pages/delta.md"]);
+  });
+
+  it("moves pages and a project into a project, and out of it to the top", async () => {
+    vault = new MemoryVault({ ...SEED, "projects/garden/_project.md": "---\nid: 01K5Y2WE1C0MEPAGE00000000G\ntitle: Garden\ntype: project\n---\n" });
+    await open();
+    await choose("Garden", /^Select/);
+    await click("Alpha");
+    await moveTo("Demo project");
+    await waitFor(async () => expect([(await at("Alpha")).project, (await at("Garden")).project]).toEqual(["demo", "garden"]));
+    const demo = (await at("Demo project")).id;
+    await waitFor(async () => expect((await at("Garden")).parent).toBe(demo));
+    await unfold("Demo project");
+    await choose("Garden", /^Select/);
+    await click("Alpha");
+    await moveTo("Pages");
+    await waitFor(async () => expect([(await at("Alpha")).path, (await at("Garden")).parent]).toEqual(["library/alpha.md", null]));
   });
 
   it("picks a run of rows with Shift+click, tags them at once, and takes the tag away again", async () => {

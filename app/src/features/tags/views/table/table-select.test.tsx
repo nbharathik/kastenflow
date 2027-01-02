@@ -1,11 +1,12 @@
 // Picking rows in the table (checkbox, Shift ranges, Space, Shift+arrows, a
 // group's checkbox) and the bar that acts on them: every action a batch can
-// carry is ONE batch with one Undo; Duplicate and Trash go row by row; Open
-// shows a row in the side peek and Shift+Enter in full.
+// carry is ONE batch with one Undo; Duplicate and Trash go row by row; the keys
+// go on from a row that was opened beside.
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { ROW_OPENED } from "../../../../ui/useListKeys";
 import { loadPagesBar } from "../../../pick/PagesBar";
 import { useWorkspace } from "../../../workspace/store";
 import { fakeBatch, press, toastAction, toasts } from "./select-testing";
@@ -346,19 +347,17 @@ describe("the two actions a batch cannot carry", () => {
 });
 
 describe("opening a row", () => {
-  it("shows it in the side peek from its Open button, and in full with Shift+Enter", async () => {
+  it("goes on with the keys from a row opened with the button at its icon, and opens in full with Shift+Enter", async () => {
     const { grid } = await open();
     const openPath = vi.fn();
     const real = useWorkspace.getState().openPath;
     useWorkspace.setState({ openPath });
     try {
-      fireEvent.click(within(rowOf(grid, "Book flights")).getByRole("button", { name: "Open Book flights beside the table" }));
-      // Its row is the active one now.
-      grid.focus();
+      act(() => void rowOf(grid, "Book flights").dispatchEvent(new CustomEvent(ROW_OPENED, { bubbles: true })));
+      expect(document.activeElement).toBe(grid);
       press(grid, "Enter", { shiftKey: true });
       press(grid, "Enter");
       expect(openPath.mock.calls).toEqual([
-        ["library/flights.md", "peek-side"],
         ["library/flights.md", "full"],
         ["library/flights.md", "peek"],
       ]);

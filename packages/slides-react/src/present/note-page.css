@@ -26,6 +26,7 @@
 .ks-pv-page-words {
   flex: 1;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 4px 16px 16px;
   font-size: 16px;
 }

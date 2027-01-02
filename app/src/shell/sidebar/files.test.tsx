@@ -63,11 +63,11 @@ describe("whiteboards in the sidebar", () => {
     expect(await screen.findByRole("tab", { name: "Launch plan" })).toBeTruthy();
     // The top bar says where the board lives, and stars it.
     const crumbs = screen.getByRole("navigation", { name: "Where you are" });
-    expect(crumbs.textContent).toMatch(/Whiteboards.*Demo project.*Launch plan$/);
+    expect(crumbs.textContent).toMatch(/^Demo project.*Launch plan$/);
     fireEvent.click(screen.getByRole("button", { name: "Add to Favourites" }));
     expect(usePrefs.getState().favourites).toEqual([BOARD]);
-    fireEvent.click(within(crumbs).getByRole("button", { name: "Whiteboards" }));
-    expect(useWorkspace.getState().place).toEqual({ view: "boards" });
+    fireEvent.click(within(crumbs).getByRole("button", { name: "Demo project" }));
+    expect(useWorkspace.getState().place).toEqual({ view: "page", path: "projects/demo/_project.md" });
   });
 
   it("shows favourite boards under Favourites", async () => {

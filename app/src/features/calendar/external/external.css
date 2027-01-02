@@ -126,6 +126,7 @@
   max-height: 160px;
   padding-top: 8px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   border-top: 1px solid var(--color-line);
   color: var(--color-muted);
   line-height: 1.45;

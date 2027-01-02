@@ -1,0 +1,46 @@
+/* The look of a table of things that are found, picked and opened: as light as
+   a database's table. No frame and no fill, one thin line under each row, and
+   quiet names over the columns. A row has a tint only while it is picked or
+   its page is open. Tokens only. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .ui-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-13);
+
+    & :is(th, td) {
+      height: 36px;
+      padding: 0 12px 0 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
+      text-align: left;
+      vertical-align: middle;
+    }
+    /* Its line is a shadow, so that it goes along where the names stay in sight. */
+    & thead th {
+      height: 34px;
+      border-bottom: 0;
+      box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--color-line) 70%, transparent);
+      color: var(--color-muted);
+      font-weight: 400;
+      white-space: nowrap;
+    }
+    /* A name that sorts by its column: its word stands over the column's. */
+    & thead button {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: -4px;
+      padding: 2px 4px;
+      border-radius: var(--radius-sm);
+
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+    & thead [aria-sort]:not([aria-sort="none"]) button {
+      color: var(--color-ink);
+    }
+  }
+}

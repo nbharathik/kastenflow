@@ -82,7 +82,7 @@ export const TimelineBar = memo(function TimelineBar({ row, marks, span, scale, 
       }}
     >
       {/* The page puts what it asks for at the name, which is always in view, and finds the keys on the bar. */}
-      <button type="button" tabIndex={-1} data-row={item.folder} className="kasten-ptl-name" data-shut={shut ? "" : undefined} title={`Open ${item.title}`} onClick={(event) => acts.open(event, item.folder)}>
+      <button type="button" tabIndex={-1} data-row={item.folder} data-opens={item.s.path} className="kasten-ptl-name" data-shut={shut ? "" : undefined} title={item.title} onClick={(event) => acts.open(event, item.folder)}>
         <IconOrEmoji icon={iconOf({ icon: item.s.icon, kind: "project" })} />
         <span className="kasten-ptl-title">{item.title}</span>
       </button>
@@ -101,7 +101,6 @@ export const TimelineBar = memo(function TimelineBar({ row, marks, span, scale, 
           data-fixed={note ? undefined : ""}
           aria-label={text}
           aria-keyshortcuts="ArrowLeft ArrowRight Alt+ArrowLeft Alt+ArrowRight"
-          title={text}
           className="kasten-ptl-bar"
           style={{ left: box.left, width: box.width }}
           onPointerDown={(event) => {

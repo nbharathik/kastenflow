@@ -52,7 +52,7 @@ export function insertGroupRows(ctx: CommandContext, group: InsertGroupId): Menu
   if (group === "shapes") {
     return [...shapeGroupItems(ctx), submenu("lines", "Lines & arrows", lineItems(ctx), "arrow-up-right")];
   }
-  return insertItems(ctx, group).map((item) => commandItem(item.command, ctx, { description: item.description }));
+  return insertItems(ctx, group).filter((item) => !item.searched).map((item) => commandItem(item.command, ctx, { description: item.description }));
 }
 
 /** The first level of the Insert menu: the groups. */

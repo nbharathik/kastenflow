@@ -1,0 +1,75 @@
+/* The sideways scroll bar at the foot of what is in sight of something wide
+   in a page (AcrossBar.tsx). Always to be seen, also where the system hides
+   its bars until something scrolls: so it draws its own, and so do the bars of
+   a wide box that scrolls by itself (`ui-bars`). Tokens only. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .ui-across {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-sticky);
+    flex: none;
+    height: 12px;
+    overflow-x: scroll;
+    overflow-y: hidden;
+    background: var(--color-canvas);
+    overscroll-behavior-x: contain;
+  }
+  /* A look of their own needs both as they were. */
+  .ui-across,
+  .ui-bars {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .ui-across:not([data-needed]) {
+    display: none;
+  }
+  .ui-across > div {
+    height: 1px;
+  }
+  :is(.ui-across, .ui-bars)::-webkit-scrollbar {
+    width: 10px;
+    height: 12px;
+  }
+  :is(.ui-across, .ui-bars)::-webkit-scrollbar-track,
+  .ui-bars::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  :is(.ui-across, .ui-bars)::-webkit-scrollbar-thumb {
+    min-width: 40px;
+    min-height: 40px;
+    border: 3px solid transparent;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--color-ink) 24%, transparent);
+    background-clip: content-box;
+  }
+  :is(.ui-across, .ui-bars)::-webkit-scrollbar-thumb:is(:hover, :active) {
+    background: color-mix(in srgb, var(--color-ink) 42%, transparent);
+    background-clip: content-box;
+  }
+
+  /* The head of such a box (`--stay` high) stays at the upper edge of what is
+     in sight until the box has gone by, as the head of a box that scrolls by
+     itself does. `position: sticky` cannot: to it the box is what scrolls. So
+     it goes down as the page goes up, drawn by the browser in the same picture.
+     Where the browser cannot, the head goes with the rest. */
+  @supports (animation-timeline: view()) {
+    .ui-across-box {
+      view-timeline: --across-box block;
+      /* To the very edge: a page keeps room above what it is scrolled to (`scroll-padding`), which is not meant here. */
+      view-timeline-inset: 0;
+    }
+    .ui-across-box .ui-stays {
+      animation: ui-stay linear both;
+      animation-timeline: --across-box;
+      animation-range: exit-crossing 0% exit-crossing calc(100% - var(--stay));
+    }
+  }
+}
+
+@keyframes ui-stay {
+  to {
+    translate: 0 max(0px, calc(var(--tall, 0px) - var(--stay)));
+  }
+}

@@ -10,6 +10,7 @@ import { Menu, type MenuItem } from "../ui/Menu.tsx";
 import { type Anchor, Popover, anchorOf, pointAnchor } from "../ui/Popover.tsx";
 import { type Cell, cornersOf, isHeld, kindOf, lastCell } from "./cells.ts";
 import { type ChartElement, type ChartSheet, type SheetState, isPoints, tableOf } from "./state.ts";
+import "./chart-sheet.css";
 
 const STEPS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 

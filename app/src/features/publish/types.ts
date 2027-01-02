@@ -10,7 +10,7 @@ export interface PublishAsk {
   kind: PublishKind;
   /** The note's path, the project's `_project.md`, or the deck's. */
   path: string;
-  /** A single page: its sub-pages go with it. A project always has all of its pages. */
+  /** A page: its sub-pages go with it, and those of a project's page are everything in it. A project always has all of its pages. */
   subpages: boolean;
   /** Paths of pages the person left out by hand. */
   skip: string[];
@@ -35,7 +35,7 @@ export interface SourcePage {
 }
 
 /** Why something of the project or page does not go out. */
-export type LeftOutWhy = "locked" | "skipped" | "journal" | "file" | "unreadable";
+export type LeftOutWhy = "locked" | "skipped" | "journal" | "file" | "project" | "unreadable";
 
 export interface LeftOut {
   path: string;

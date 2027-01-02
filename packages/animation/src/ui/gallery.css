@@ -48,8 +48,9 @@
   box-shadow: 0 0 0 1px var(--kag-line);
   container-type: size;
 }
-.kag-tile:hover .kag-still {
+.kag-tile:not(:focus-visible):hover .kag-still {
   box-shadow: 0 0 0 1px var(--kag-muted);
+  transition: box-shadow 0s 200ms;
 }
 .kag-tile:focus-visible .kag-still {
   box-shadow: 0 0 0 2px var(--kag-accent);

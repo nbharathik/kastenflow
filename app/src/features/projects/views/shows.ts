@@ -3,8 +3,9 @@
 // own page names). And what is added when a view needs a property it lacks.
 // Pure functions, unit tested.
 
+import { isDoneIn } from "../../../lib/done";
 import type { NoteMeta, PropDef, TagSchema, TagView } from "../../../lib/vault/types";
-import { BUILT_IN, ROW_LABELS, notesWith, scoped } from "../../tags/model";
+import { BUILT_IN, groupDef, ROW_LABELS, notesWith, scoped } from "../../tags/model";
 import { ofView, type ViewOf } from "../overview/overview";
 
 export const TASK_TAG = "task";
@@ -21,6 +22,15 @@ export const pagesSchema = (folder: string, properties: readonly PropDef[] | und
 export function coveredBy(notes: readonly NoteMeta[], view: TagView, folder: string): NoteMeta[] {
   const mine = scoped(notes, { ...view, scope: view.scope ?? "project" }, folder);
   return ofView(view) === "tasks" ? notesWith(mine, TASK_TAG) : mine;
+}
+
+/** The columns of a board of tasks that the to-do lines of the project's pages stand in, the open and the done ones; null where
+ * nothing says what is finished: a board by priority has no place for a to-do line. */
+export function lineColumns(view: TagView, schema: TagSchema | null): { open: string; done: string } | null {
+  const options = view.type === "kanban" && ofView(view) === "tasks" ? (groupDef(view, schema)?.options ?? []) : [];
+  const done = options.find((o) => isDoneIn({ status: o }));
+  const open = options.find((o) => /^(to ?do|open|next|backlog)$/i.test(o.trim())) ?? options.find((o) => o !== done);
+  return done === undefined || open === undefined ? null : { open, done };
 }
 
 const has = (properties: readonly PropDef[], type: string) => properties.some((p) => p.type === type);

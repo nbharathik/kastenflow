@@ -2,6 +2,7 @@ import "./live.css";
 
 import { memo, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
+import { atOnce } from "../../../../lib/at-once";
 import { dateOf } from "../../../../lib/dates";
 import { useToday } from "../../../../lib/use-today";
 import { usePrefs } from "../../../workspace/prefs";
@@ -25,7 +26,7 @@ function useWidth(ref: RefObject<HTMLElement | null>): number | null {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     if (el.clientWidth > 0) setWidth(el.clientWidth);
-    const watch = new ResizeObserver(([entry]) => entry && entry.contentRect.width > 0 && setWidth(Math.floor(entry.contentRect.width)));
+    const watch = new ResizeObserver(atOnce(([entry]) => entry && entry.contentRect.width > 0 && setWidth(Math.floor(entry.contentRect.width))));
     watch.observe(el);
     return () => watch.disconnect();
   }, [ref]);

@@ -3,6 +3,7 @@
   width: min(100%, 520px);
   --modal-drop: 8vh;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .kasten-wiz {
   display: flex;
@@ -105,6 +106,7 @@
 }
 .kasten-wiz-card:hover {
   background: var(--color-hover);
+  transition: background-color 0s var(--motion-rest);
 }
 .kasten-wiz-card:focus-visible {
   outline: 2px solid var(--color-accent);
@@ -133,6 +135,7 @@
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .kasten-wiz-repo {
   display: flex;
@@ -146,6 +149,7 @@
 }
 .kasten-wiz-repo:hover {
   background: var(--color-hover);
+  transition: background-color 0s var(--motion-rest);
 }
 .kasten-wiz-repo:focus-visible {
   outline: 2px solid var(--color-accent);

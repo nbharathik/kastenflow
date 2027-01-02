@@ -15,6 +15,8 @@ import { readable } from "../../workspace/names";
 import { countWords, pageText } from "../../workspace/page/page-dom";
 import { usePageRead, type Editor, type Root } from "./page-read";
 
+const KINDS: Record<string, string> = { page: "Page", card: "Card", journal: "Journal day", project: "Project", highlight: "Highlight", chat: "Chat", template: "Template" };
+
 const sameText = (a: string, b: string) => a === b;
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
@@ -35,6 +37,8 @@ export const About = memo(
     return (
       <PanelGroup name="about" title="About" startFolded summary={counts.words > 0 ? `${plural(counts.words, "word")}, ${counts.minutes} min` : undefined}>
         <dl className="kasten-facts">
+          <dt>Type</dt>
+          <dd>{KINDS[note.kind] ?? note.kind}</dd>
           <dt>Words</dt>
           <dd>{counts.words.toLocaleString()}</dd>
           <dt>Characters</dt>

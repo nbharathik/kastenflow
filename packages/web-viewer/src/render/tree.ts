@@ -12,10 +12,15 @@ export type Target =
   /** Another file of the vault: a deck, a whiteboard, a PDF. */
   | { to: "file"; path: string; kind: FileKind; title: string }
   | { to: "tag"; tag: string; view?: string }
+  /** A live view that only the app draws, `![[Trip#view:Board]]`: one of the project whose page is `page`; without it one of the project the text is in, or a part of the app's Home. */
+  | { to: "view"; view: string; page?: { path: string; title: string } }
   /** Several notes share the title. */
   | { to: "choice"; title: string; choices: { path: string; title: string }[] }
   /** Nothing in the vault has this name, or the address is one that is never followed. */
   | { to: "nowhere"; title: string };
+
+/** Where a press on `target` leads: a live view has no place of its own, so to the page of its project. */
+export const leadsTo = (target: Target): Target => (target.to === "view" && target.page ? { to: "note", ...target.page } : target);
 
 export type FileKind = "deck" | "board" | "diagram" | "database" | "pdf" | "picture" | "latex" | "other";
 

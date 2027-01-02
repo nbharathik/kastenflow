@@ -146,9 +146,17 @@ export const BLOCK_CHOICES: Choice[] = [
   ...WIDGET_CHOICES,
 ];
 
-/** The views of the page's own project, for a page in one. */
-export const projectChoices = (views: readonly ProjectViewLink[]): Choice[] =>
-  views.map(({ value, label, icon, description, keywords }) => ({ key: `project-view-${label.toLowerCase()}`, label, icon, description, keywords, section: "This project", action: { type: "project-view", value } }));
+/** The views of the page's own project, for a page in one, and the parts of Home on the page that is Home. */
+export const viewChoices = (views: readonly ProjectViewLink[]): Choice[] =>
+  views.map(({ value, label, icon, description, keywords, home = false }) => ({
+    key: `${home ? "home-part" : "project-view"}-${label.toLowerCase()}`,
+    label,
+    icon,
+    description,
+    keywords,
+    section: home ? "Home" : "This project",
+    action: { type: "project-view", value },
+  }));
 
 const colourName = (color: string) => color[0]!.toUpperCase() + color.slice(1);
 

@@ -8,6 +8,7 @@ import { relativeTime } from "../../../../lib/dates";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { isChecked, propOf } from "../../../panel/properties/values";
 import { iconOf, titleOf } from "../../../workspace/names";
+import { canHoldPages } from "../../../workspace/page/new-page-home";
 import { howFromView } from "../../../workspace/store";
 import { CALCULATED, CalculatedCue, ProblemChip } from "../../formula/FormulaMark";
 import { formulaText } from "../../formula/rows";
@@ -90,7 +91,7 @@ function TitleCell(props: CellProps) {
       if (e.key !== "Enter") return false;
       // Ctrl+Shift+Enter makes a sub-item of the row.
       if (tree && e.shiftKey && (e.ctrlKey || e.metaKey)) {
-        if (note.kind !== "page") return false;
+        if (!canHoldPages(note)) return false;
         ctx.sub.current?.addUnder(note);
         return true;
       }
@@ -177,19 +178,6 @@ function TitleCell(props: CellProps) {
         </span>
       )}
       <span className="kasten-table-row-tools">
-        <IconButton
-          icon="peek-side"
-          size="sm"
-          tabIndex={-1}
-          label={`Open ${titleOf(note)} beside the table`}
-          title="Open beside (Space)"
-          data-beside=""
-          onClick={(e) => {
-            e.stopPropagation();
-            ctx.activate(row, col);
-            tools.openSide(note.path);
-          }}
-        />
         <IconButton
           icon="more"
           size="sm"

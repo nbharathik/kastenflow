@@ -1,12 +1,14 @@
 // Which threads finished, paused or failed while you were looking elsewhere,
-// and how many work now: the dot on the Chat button, the count on it, on the
-// Slides assistant tab and in the Chat view's list. A thread is "in view" while
-// something shows it (the dock, the Chat view, a deck's assistant tab); it is
-// cleared the moment it is opened.
+// and how many work now: the dot and the count on the round AI button (for the
+// mini chat's thread) and on the chat button at the top (for all others), on
+// the Slides assistant tab and in the Chat view's list. A thread is "in view"
+// while something shows it (a chat, the Chat view, a deck's assistant tab); it
+// is cleared the moment it is opened.
 
 import { useEffect } from "react";
 import { create } from "zustand";
 
+import type { ChatForm } from "./front";
 import type { Thread } from "./thread";
 
 /** What happened to a thread out of sight, the most pressing last. */
@@ -19,9 +21,12 @@ interface UnreadState {
   unseen: Record<string, Outcome>;
   /** How many places show each thread now. */
   viewing: Record<string, number>;
-  /** How many threads work now (the chat store keeps this; the window's button reads it without loading the chat). */
+  /** How many threads work now (the chat store keeps this; the window's buttons read it without loading the chat). */
   working: number;
+  /** The thread each of the window's two chats shows, and whether it works now. */
+  chats: Record<ChatForm, { id: string | null; works: boolean }>;
   setWorking(count: number): void;
+  setChat(form: ChatForm, id: string | null, works: boolean): void;
   /** A thread finished (`done`), stopped for you (`needs`) or failed. Nothing to see when it is in view. */
   note(id: string, outcome: Outcome): void;
   /** A place shows the thread: it is seen. Returns the way to say it no longer does. */
@@ -41,9 +46,15 @@ export const useUnread = create<UnreadState>()((set, get) => ({
   unseen: {},
   viewing: {},
   working: 0,
+  chats: { popup: { id: null, works: false }, side: { id: null, works: false } },
 
   setWorking(count) {
     if (get().working !== count) set({ working: count });
+  },
+
+  setChat(form, id, works) {
+    const { chats } = get();
+    if (chats[form].id !== id || chats[form].works !== works) set({ chats: { ...chats, [form]: { id, works } } });
   },
 
   note(id, outcome) {

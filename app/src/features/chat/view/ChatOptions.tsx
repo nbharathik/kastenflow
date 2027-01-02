@@ -1,6 +1,6 @@
 // The "…" menu in a chat's header: everything to do with the chat as a whole.
-// Its tie to a page is made and undone here. A tied chat is the one the panel
-// shows when that page comes to the front (Settings → AI → Chat panel, "When I
+// Its tie to a page is made and undone here. A tied chat is the one the window
+// shows when that page comes to the front (Settings → AI → Chat, "When I
 // switch pages").
 
 import { lazy, Suspense, useState } from "react";
@@ -26,7 +26,13 @@ const SawDialog = lazy(() => import("../saw/SawDialog"));
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
-export function ChatOptions({ thread, moves, onRename }: { thread: Thread; moves?: ChatFrameActions["moves"]; onRename: () => void }) {
+/** The places one of the window's chats can go that have no button in its header. */
+function places(frame: ChatFrameActions): MenuEntry[] {
+  if (frame.form === "popup") return [{ label: "Open in the Chat view", icon: icon("expand"), onSelect: frame.full }, ...(frame.corners ?? []).map(({ label, run }) => ({ label, onSelect: run }))];
+  return frame.move ? [{ label: "Open as the mini chat", icon: icon("sparkle"), onSelect: frame.move }] : [];
+}
+
+export function ChatOptions({ thread, frame, onRename }: { thread: Thread; frame?: ChatFrameActions; onRename: () => void }) {
   const links = useChatLinks();
   const [saw, setSaw] = useState(false);
   const pinned = usePins((s) => s.ids.includes(thread.id));
@@ -54,7 +60,8 @@ export function ChatOptions({ thread, moves, onRename }: { thread: Thread; moves
     if (!thread.undone && !thread.streaming) items.push({ label: "Undo this chat's changes", icon: icon("undo"), onSelect: () => useSessionUi.getState().askUndo(thread.id) });
     items.push({ label: "See in History", icon: icon("history"), onSelect: () => links.showSession(session) });
   }
-  if (moves) items.push("divider", ...moves.map(({ label, run }) => ({ label, onSelect: run })));
+  const elsewhere = frame ? places(frame) : [];
+  if (elsewhere.length > 0) items.push("divider", ...elsewhere);
   if (!empty) items.push("divider", { label: "Delete", icon: icon("trash"), danger: true, onSelect: () => void deleteChat(thread.id) });
   return (
     <>

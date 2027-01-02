@@ -61,7 +61,7 @@ export function subPageFind(client: VaultClient, path: () => string): SubPageFin
       return true;
     },
 
-    open: (target, query, how) => openAt(target, { find: [query] }, how && how !== "here" ? howFromName(how) : linkOpens(path())),
+    open: (target, query, how) => openAt(target, { find: [query], bar: true }, how && how !== "here" ? howFromName(how) : linkOpens(path())),
 
     openMenu: (event, target) => {
       showOpenMenu(event, target);

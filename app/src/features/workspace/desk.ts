@@ -6,7 +6,7 @@
 
 import type { DeskLists } from "../../lib/vault/desk-types";
 import type { VaultClient } from "../../lib/vault/types";
-import { inOwnWindow } from "./own-window";
+import { inOwnWindow } from "./own-page";
 import { usePrefs } from "./prefs";
 import type { Saved } from "./saved";
 import { keep, kept, readLists, type VaultLists } from "./vault-window";

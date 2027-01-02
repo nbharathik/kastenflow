@@ -10,9 +10,10 @@
 //!
 //! What there is to show is the scope `show_files` sets (the vault without
 //! `.git`, `.kasten` and `.trash`, links followed before the check). A path is
-//! first held to the vault's folder by its spelling alone: an address made up
-//! by a page inside a frame never makes the app look anywhere else, least of
-//! all at a folder another computer shares.
+//! first held to the vault's folder by its spelling alone, in each way the
+//! folder may be written (`OpenVault::folders`): an address made up by a page
+//! inside a frame never makes the app look anywhere else, least of all at a
+//! folder another computer shares.
 //!
 //! A file is never a page. Opened as one, it is in a sandbox where nothing
 //! runs and nothing is loaded.
@@ -46,7 +47,8 @@ const LOOK: u64 = 8192;
 
 /// The files there are to show: those of the open vault, and of them the ones the scope allows.
 pub struct Shown<'a> {
-    pub vault: Option<&'a Path>,
+    /// The vault's folder, in each way it may be written; none while no vault is open.
+    pub folders: &'a [PathBuf],
     pub allowed: &'a dyn Fn(&Path) -> bool,
 }
 
@@ -59,12 +61,13 @@ pub fn handler<R: Runtime>(
     let app = context.app_handle().clone();
     let label = context.webview_label().to_owned();
     tauri::async_runtime::spawn_blocking(move || {
-        let kasten = app
+        let folders = app
             .try_state::<OpenVault>()
-            .and_then(|vault| vault.kasten());
+            .map(|vault| vault.folders())
+            .unwrap_or_default();
         let scope = app.asset_protocol_scope();
         let shown = Shown {
-            vault: kasten.as_deref().map(|k| k.root()),
+            folders: &folders,
             allowed: &|path| scope.is_allowed(path),
         };
         responder.respond(respond(&label, &shown, &request));
@@ -86,7 +89,7 @@ pub fn respond(label: &str, shown: &Shown, request: &Request<Vec<u8>>) -> Respon
     let Some(path) = named(request.uri().path()) else {
         return refused(StatusCode::BAD_REQUEST);
     };
-    let ours = shown.vault.is_some_and(|vault| path.starts_with(vault));
+    let ours = shown.folders.iter().any(|folder| path.starts_with(folder));
     if !ours || !(shown.allowed)(&path) {
         return refused(StatusCode::FORBIDDEN);
     }
@@ -240,7 +243,7 @@ mod tests {
                 request = request.header(*name, *value);
             }
             let shown = Shown {
-                vault: Some(&self.0),
+                folders: std::slice::from_ref(&self.0),
                 allowed: &|path| !path.starts_with(self.0.join(".kasten")),
             };
             respond(label, &shown, &request.body(Vec::new()).unwrap())
@@ -298,7 +301,7 @@ mod tests {
     fn a_path_outside_the_vault_is_not_even_looked_at() {
         let vault = Vault::new("outside");
         let shown = Shown {
-            vault: Some(&vault.0),
+            folders: std::slice::from_ref(&vault.0),
             allowed: &|path| panic!("{} was looked at", path.display()),
         };
         for path in [

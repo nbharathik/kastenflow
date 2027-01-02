@@ -23,7 +23,7 @@ interface HeaderProps {
 
 export const Header = memo(function Header({ columns, widths, view, schema, change, resize, drag }: HeaderProps) {
   return (
-    <div role="row" aria-rowindex={1} className="kasten-table-head">
+    <div role="row" aria-rowindex={1} className="kasten-table-head ui-stays">
       {columns.map((column, index) => (
         <HeaderCell
           key={column.key}

@@ -42,7 +42,7 @@ export const terminalContributions: PluginContributions = {
   commands: [
     { id: "terminal", label: "Go to the terminal, or back", words: `${WORDS} show toggle focus`, run: act((a) => a.goToTerminal()) },
     { id: "new-terminal", label: "New terminal", words: `${WORDS} open`, run: act((a) => a.openTerminal(null)) },
-    { id: "terminal-beside", label: "Terminal beside this page", words: `${WORDS} split right`, run: act((a) => a.openTerminal(null, "right")) },
+    { id: "terminal-beside", label: "Terminal beside this page", words: `${WORDS} split view right side by side`, run: act((a) => a.openTerminal(null, "right")) },
     { id: "start-claude-code", label: "Start Claude Code", words: `${WORDS} anthropic run`, run: act((a) => a.openTerminal("claude-code")) },
     { id: "start-codex", label: "Start Codex", words: `${WORDS} openai run`, run: act((a) => a.openTerminal("codex")) },
     { id: "terminal-find", label: "Terminal: find", words: "search output", when: there, run: onFront((a, id) => a.findIn(id)) },

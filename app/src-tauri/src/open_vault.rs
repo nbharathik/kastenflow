@@ -13,6 +13,8 @@ use kasten_core::Kasten;
 /// How the open went.
 struct Opened {
     kasten: Option<Arc<Kasten>>,
+    /// The folder as the app is set to open it, which is how the window names it.
+    folder: PathBuf,
     problem: Option<String>,
 }
 
@@ -20,6 +22,7 @@ impl Opened {
     fn problem(problem: impl Into<String>) -> Opened {
         Opened {
             kasten: None,
+            folder: PathBuf::new(),
             problem: Some(problem.into()),
         }
     }
@@ -66,6 +69,21 @@ impl OpenVault {
 
     pub fn kasten(&self) -> Option<Arc<Kasten>> {
         self.opened.get().and_then(|opened| opened.kasten.clone())
+    }
+
+    /// The open vault's folder in each way it may be written: as the window
+    /// names it, and as the disk has it. The two differ where a link leads to
+    /// the vault, and always on Windows, where the disk's way is the long form
+    /// (`\\?\C:\Notes`). No path may be held against one of them alone.
+    pub fn folders(&self) -> Vec<PathBuf> {
+        match self.opened.get() {
+            Some(Opened {
+                kasten: Some(kasten),
+                folder,
+                ..
+            }) => vec![folder.clone(), kasten.root().to_path_buf()],
+            _ => Vec::new(),
+        }
     }
 
     /// The open vault, or why none is open.
@@ -145,6 +163,7 @@ fn open(settings_dir: Option<&Path>, data_dir: Option<&Path>) -> Opened {
             }
             Opened {
                 kasten: Some(Arc::new(kasten)),
+                folder: PathBuf::from(&vault.resolved),
                 problem: None,
             }
         }
@@ -176,5 +195,57 @@ mod tests {
             tauri::async_runtime::block_on(failed.ready()).err(),
             Some("No vault folder at /gone".into())
         );
+    }
+
+    /// The window names a file by the folder as the person chose it, and the core by the folder as the disk has
+    /// it: they differ where a link leads to the vault, and on Windows always (the long form `\\?\C:\…`).
+    #[test]
+    fn a_file_is_shown_however_the_folder_of_the_vault_is_written() {
+        let dir = std::env::temp_dir().join(format!("kasten-open-vault-{}", std::process::id()));
+        let (real, chosen) = (dir.join("real"), dir.join("chosen"));
+        std::fs::create_dir_all(real.join("assets")).unwrap();
+        std::fs::write(real.join("assets/a picture.svg"), "<svg/>").unwrap();
+        std::fs::write(dir.join("beside.svg"), "<svg/>").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&real, &chosen).unwrap();
+        #[cfg(windows)]
+        std::fs::rename(&real, &chosen).unwrap();
+        let settings = dir.join("settings");
+        crate::app_settings::AppSettings::update(&settings, |s| {
+            s.vault = Some(chosen.display().to_string());
+        })
+        .unwrap();
+
+        let vault = OpenVault {
+            opened: Arc::new(OnceLock::from(open(Some(&settings), None))),
+        };
+        let folders = vault.folders();
+        assert!(!chosen.starts_with(&folders[1]), "{folders:?}");
+        // What the window is told, and makes the address of a picture from.
+        let told = crate::vault_path::chosen(Some(&settings)).unwrap().resolved;
+        let status = |path: &Path| {
+            let address: String = path
+                .to_str()
+                .unwrap()
+                .bytes()
+                .map(|byte| format!("%{byte:02X}"))
+                .collect();
+            let request = tauri::http::Request::builder()
+                .uri(format!("asset://localhost/{address}"))
+                .body(Vec::new())
+                .unwrap();
+            let shown = crate::vault_files::Shown {
+                folders: &folders,
+                allowed: &|_| true,
+            };
+            crate::vault_files::respond("main", &shown, &request).status()
+        };
+        for folder in [Path::new(&told), &folders[1]] {
+            let picture = folder.join("assets").join("a picture.svg");
+            assert_eq!(status(&picture), 200, "{}", picture.display());
+        }
+        assert_eq!(status(&dir.join("beside.svg")), 403);
+        drop(vault);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

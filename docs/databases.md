@@ -90,6 +90,9 @@ Keyboard shortcuts. A letter then jumps to a name that starts with it.
   sight until you leave the view.
 - **Layout** in **More** has **Wrap cells**, **Freeze the title column**, **Show calculations** and
   the row height, **Comfortable** or **Compact**.
+- **Entries shown** in **More** is how many entries a view shows at first: 5, 10, 15, 25, 50, 100
+  or all. In a grouped view and on a board it counts in each group. **Show more** under the view
+  brings the next ones. A database in a page has a number of its own and starts with 15.
 
 A column's menu sorts by it, moves it or hides it, and for a choice it has **Options**, where you
 rename, reorder or remove them.
@@ -122,9 +125,10 @@ rename, reorder or remove them.
 
 ## Select rows and change many at once
 
-Point at a row and tick its checkbox, or press `X` on it (in a table, on its title cell;
-`Ctrl+Space` works in any cell). **Shift+click** picks a run, and **Pick all** on the bar takes the
-rest. A row that a filter hides is not picked.
+Choose **Select** in a row's menu, or press `X` on it (in a table, on its title cell;
+`Ctrl+Space` works in any cell). Every row then shows a checkbox until you press `Esc`.
+**Shift+click** picks a run, and **Pick all** on the bar takes the rest. A row that a filter hides
+is not picked.
 
 | Button | Key | What it does |
 | --- | --- | --- |
@@ -132,10 +136,10 @@ rest. A row that a filter hides is not picked.
 | **Status** | `S` | Sets the property called "status" |
 | **Date** | `D` | Sets the date called "due", or else the first date. Type it as you say it: "fri", "in 3 weeks" |
 | **Tag** | `T` | Adds a tag, or takes one off |
-| **Move** | `M` | Moves the pages to a project, or to Pages |
+| **Move** | `M` | Moves the pages into a page or a project, or to the top of Pages |
 | **Set property** | | Sets or clears any other property |
 | **Move to Trash** (the bin) | `Del` | Asks first when there are more than five pages, or a project among them |
-| **All** | `Ctrl+K` | Everything in one list you can search, also **Put inside a page**, **Add to a whiteboard**, **Duplicate** and **Open in tabs** |
+| **All** | `Ctrl+K` | Everything in one list you can search, also **Add to a whiteboard**, **Duplicate** and **Open in tabs** |
 
 The same bar shows when you pick pages in the sidebar (**Select** in a page's menu) or in **All
 notes**. One notice has one **Undo** for all the pages. When a page was changed since, Undo names
@@ -172,7 +176,7 @@ the sidebar too.
 
 - **Turn it on** with **More** → **Sub-items** → **Show sub-items**. A row with sub-items gets a
   **▸** that opens them. **Expand all** and **Collapse all** are in the same menu.
-- **Make one:** point at a row and press the **+** in its title, or press `Ctrl+Shift+Enter`.
+- **Make one:** choose **Add sub-item** in a row's menu, or press `Ctrl+Shift+Enter` on the row.
 - **Put a row inside another:** drag it onto the middle of that row, or press **Tab** on its title
   cell to put it under the row above. **Shift+Tab** takes it out.
 - With a filter on, a row that matches still shows when its parent does not. The parent is then
@@ -186,13 +190,17 @@ A calendar opens on the month nearest to today that has a page in it. Pages with
 counted beside it. **More** → **Dates from** chooses which date counts.
 
 A timeline draws pages as bars from a start date to an end date. A page with only a start date is
-a marker.
+a marker. A name too long for its bar stands beside it.
 
-- **More** has **Starts at**, **Ends at**, **Lanes by** and **Scale** (week, month or quarter).
-  **Today** goes to now.
+- **Move through time** with the scroll bar at the bottom, which is always in sight, with **‹** and
+  **›**, or by dragging the empty ground. **Today** goes to now, and **Week**, **Month** and
+  **Quarter** set the scale.
+- **Double-click the empty ground** to make a page on that day, in that lane.
+- **More** has **Starts at**, **Ends at**, **Lanes by** and **Rows shown**.
 - **Drag a bar** to shift both dates, or an edge to change one. With the keyboard, **Alt+←/→**
   shifts a bar by a day and **Alt+Shift+←/→** moves only its end.
-- Pages without dates wait in a **No dates** list with a **Set dates** button.
+- **Open a page beside:** rest the mouse on its bar, and its icon becomes the button for it.
+- Pages without dates are behind a button such as **3 without a date**, where you give them some.
 - When the tag has no date, **Add Start and Due** makes the two.
 
 ## Charts
@@ -226,7 +234,8 @@ before, and keeps the chart in the file.
 ## Show a database in a page
 
 Type `/` in a page and choose **Table view**, **Board view** or another view, then pick the tag.
-The database stands in the page and is live: what you change there is changed everywhere.
+The database stands in the page and is live: what you change there is changed everywhere. A press on
+its name opens it in full, and the path at the top leads back to the page.
 
 ## Several pages as a view
 
@@ -235,9 +244,9 @@ board. The view is a list of links you chose, and the pages themselves are not c
 
 - **From pages you picked:** choose **Put in a view** in the bar, then **List**, **Table**,
   **Gallery** or **Board**. It goes to the end of the page that is open, or asks **Which page?**.
-- **From links in a page:** point at a link that stands alone on its line, and a checkbox takes its
-  icon's place. Tick it, click the others, and the same bar shows. The view takes the place of the
-  links.
+- **From links in a page:** select the lines they stand on, or choose **Select** in the menu of a link that
+  stands alone on its line and click the others. The same bar shows, and the view takes the place of
+  the links.
 - **From nothing:** type `/` and choose **List of pages**, then pick the pages.
 - **Add pages** by dragging them to their place in the view, or with **New**, which makes a sub-page
   of the page you are on.
@@ -253,7 +262,7 @@ list of links**, in the block's menu, makes the view an ordinary list again.
 
 On a page of a project, type `/` and choose **Project tasks**, **Project board**, **Project
 timeline**, **Project pages** or one of the project's own views. What you change in it is changed
-in the project. The arrow in its corner opens it there. In the text it is one line,
+in the project. A press on its name opens it there. In the text it is one line,
 `![[Trip#view:Board]]`, which you can also write in a page of another project. When a view is renamed
 in its project, these lines are changed with it. **Project pages** has its filter and sort above it;
 they are kept for the project, so every page that shows it shows the same.

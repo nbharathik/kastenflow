@@ -48,7 +48,7 @@ export interface BoardState {
   canRedo: boolean;
   /** Something is being dragged or resized: toolbars keep out of the way. */
   moving: boolean;
-  /** The node under the pointer, and the one a connection is dragged from:
+  /** The node the pointer rests on, and the one a connection is dragged from:
    * they show their side handles. */
   hovered: string | null;
   linking: string | null;

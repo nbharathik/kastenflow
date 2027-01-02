@@ -1,13 +1,19 @@
 // What the dialog and the list say about published pages, in plain words.
 // Pure: no window, no network.
 
-import type { LeftOut, LeftOutWhy, PublishedItem, PublishedNow, PublishedPage } from "./types";
+import type { LeftOut, LeftOutWhy, PublishedItem, PublishedNow, PublishedPage, PublishKind } from "./types";
 
 export type PageChange = "new" | "changed" | "same";
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const samePage = (a: Pick<PublishedPage, "id" | "path">, b: Pick<PublishedPage, "id" | "path">) => (a.id && b.id ? a.id === b.id : a.path === b.path);
+
+/** Whether what is inside it is on the web too. */
+export const wentWhole = (item: PublishedItem): boolean => item.kind === "project" || item.subpages;
+
+/** What something goes out as. A project goes whole or as its page alone; what went out as a page stays one, so that the pages it holds since do not go along by themselves. */
+export const goesAs = (kind: PublishKind, whole: boolean): PublishKind => (kind === "project" && !whole ? "page" : kind);
 
 /** What going out again would do to one page. */
 export function changeOf(page: PublishedPage, item: PublishedItem | undefined): PageChange {
@@ -42,6 +48,7 @@ const WHY: Record<LeftOutWhy, string> = {
   skipped: "You left it out",
   journal: "A journal day",
   file: "Not a page",
+  project: "A project of its own",
   unreadable: "Could not be read",
 };
 

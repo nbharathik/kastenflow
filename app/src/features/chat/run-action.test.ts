@@ -5,6 +5,7 @@ import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { drafts } from "./message-drafts";
 import { BUILT_IN_ACTIONS } from "./preview/actions";
+import { ADD_WORDS, useReadyActions } from "./ready-action";
 import { runInChat } from "./run-action";
 import { useChat } from "./store";
 import { resetChat, scriptedChat, type Scripted } from "./test-kit";
@@ -18,14 +19,14 @@ beforeEach(() => {
   localStorage.clear();
   chat = scriptedChat();
   resetChat(chat);
-  useShell.setState({ chatOpen: false });
+  useShell.setState({ miniOpen: false });
   drafts.clear();
 });
 
 describe("running an AI action in the chat", () => {
   it("starts a chat about the chips, in the dock, and asks what the action says", async () => {
     expect(await runInChat("explain", [PDF])).toBe(true);
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     expect(chat.requests).toHaveLength(1);
     expect(chat.requests[0]).toMatchObject({ text: explain.instruction, context: [{ kind: "pdf", label: PDF.label, ref: PDF.ref }] });
     const thread = useChat.getState().threads[useChat.getState().active!]!;
@@ -34,10 +35,21 @@ describe("running an AI action in the chat", () => {
     expect(thread.context.map((c) => c.origin)).toEqual(["added"]);
   });
 
+  it("lets one that makes something wait for the person's words, unless they have said them", async () => {
+    const make = BUILT_IN_ACTIONS.find((a) => a.slug === "make-smart-page")!;
+    expect(await runInChat("make-smart-page", [PDF])).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
+    expect(chat.requests).toEqual([]);
+    expect(useReadyActions.getState()[useChat.getState().active!]).toEqual({ title: make.title, words: make.instruction, ask: ADD_WORDS, from: [] });
+    expect(await runInChat("make-smart-page", [PDF], "A countdown", { said: true })).toBe(true);
+    expect(chat.requests.map((r) => r.text)).toEqual([`${make.instruction}\n\nThe passage I mean:\n\n> A countdown`]);
+    expect(useReadyActions.getState()[useChat.getState().active!]).toBeUndefined();
+  });
+
   it("says when there is no such action, and starts nothing", async () => {
     expect(await runInChat("gone", [PDF])).toBe(false);
     expect(chat.requests).toEqual([]);
-    expect(useShell.getState().chatOpen).toBe(false);
+    expect(useShell.getState().miniOpen).toBe(false);
     expect(useChat.getState().order).toEqual([]);
     expect(useWorkspace.getState().toasts.at(-1)?.text ?? "").toContain("no AI action called “gone”");
   });

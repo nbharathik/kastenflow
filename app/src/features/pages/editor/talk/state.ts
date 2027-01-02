@@ -1,7 +1,6 @@
 // What is drawn for a talk's comments. On every page the comments themselves
 // are hidden. While the page is a talk, a small mark stands beside each block
-// that is said, and beside a block that is shown while the pointer or the
-// caret is on it. An edit is looked at only where it was made: the rest moves
+// that is said, and beside a block that is shown while the caret is in it. An edit is looked at only where it was made: the rest moves
 // along, so a page without comments pays nothing and typing in a long talk
 // stays quick. On a very long page only the marks near what is in view are
 // there, as ProseMirror weighs every block against every one of them.
@@ -57,24 +56,18 @@ function afterEdit(prev: DecorationSet, tr: Transaction, rule: Rule | null, near
 
 const same = (a: Decoration, b: Decoration) => a.from === b.from && a.to === b.to && (a.spec as { talk?: What }).talk === (b.spec as { talk?: What }).talk;
 
-/** The marks of what is shown, for the block with the caret and the one under the pointer. */
-function passing(set: DecorationSet, state: EditorState, rule: Rule | null, hover: number | null): DecorationSet {
+/** The mark of what is shown, for the block with the caret. */
+function passing(set: DecorationSet, state: EditorState, rule: Rule | null): DecorationSet {
   const old = set === DecorationSet.empty ? [] : set.find(undefined, undefined, only("passing"));
+  const { doc, selection } = state;
   const wanted: Decoration[] = [];
-  if (rule) {
-    const { doc, selection } = state;
-    const places = new Map<number, string>();
-    if (selection.$from.depth > 0) places.set(selection.$from.before(1), "caret");
-    if (hover !== null && hover < doc.content.size) places.set(hover, "pointer");
-    for (const [pos, why] of places) {
-      const $pos = doc.resolve(pos);
-      const node = $pos.depth === 0 ? $pos.nodeAfter : null;
-      if (node && canChange(node) && !isSaid(doc, $pos.index(), rule)) wanted.push(markOf(pos, false, { ...spec("passing"), why }));
-    }
+  if (rule && selection.$from.depth > 0) {
+    const pos = selection.$from.before(1);
+    const node = doc.nodeAt(pos);
+    if (node && canChange(node) && !isSaid(doc, selection.$from.index(0), rule)) wanted.push(markOf(pos, false, spec("passing")));
   }
-  const why = (d: Decoration) => (d.spec as { why?: string }).why;
-  if (old.length === wanted.length && old.every((d) => wanted.some((w) => w.from === d.from && why(w) === why(d)))) return set;
-  return set.remove(old).add(state.doc, wanted);
+  if (old.length === wanted.length && old.every((d, i) => d.from === wanted[i]!.from)) return set;
+  return set.remove(old).add(doc, wanted);
 }
 
 /** Every comment, and with a rule every mark, read from the whole page. */
@@ -89,21 +82,16 @@ export function nextTalk(prev: TalkState, tr: Transaction, state: EditorState): 
   if (!tr.docChanged && !meta && (!prev.rule || !tr.selectionSet)) return prev;
   const rule = meta && "talk" in meta ? meta.talk : prev.rule;
   const aside = meta && "aside" in meta ? meta.aside : tr.docChanged ? null : prev.aside;
-  let { hover, near } = prev;
-  if (tr.docChanged) {
-    const at = hover === null ? null : tr.mapping.mapResult(hover, 1);
-    hover = at && !at.deleted ? at.pos : null;
-    near = near && { from: tr.mapping.map(near.from, -1), to: tr.mapping.map(near.to, 1) };
-  }
-  if (meta && "hover" in meta) hover = meta.hover;
+  let { near } = prev;
+  if (tr.docChanged) near = near && { from: tr.mapping.map(near.from, -1), to: tr.mapping.map(near.to, 1) };
   if (meta && "near" in meta) near = meta.near;
-  if (rule === null) hover = near = null;
+  if (rule === null) near = null;
   // Read whole when the talk starts or ends, on scrolling a very long page, and where a page stops or starts to be one.
   const whole = rule !== prev.rule || (meta && "near" in meta) || (rule !== null && tr.docChanged && tr.doc.childCount > MANY !== tr.before.childCount > MANY);
   let drawn = whole ? drawAll(tr.doc, rule, near) : tr.docChanged ? afterEdit(prev.drawn, tr, rule, near) : prev.drawn;
-  drawn = passing(drawn, state, rule, hover);
-  if (rule === prev.rule && drawn === prev.drawn && hover === prev.hover && near === prev.near && aside === prev.aside) return prev;
-  return { rule, drawn, hover, near, aside };
+  drawn = passing(drawn, state, rule);
+  if (rule === prev.rule && drawn === prev.drawn && near === prev.near && aside === prev.aside) return prev;
+  return { rule, drawn, near, aside };
 }
 
 /** Whether the page holds any of the comments. */

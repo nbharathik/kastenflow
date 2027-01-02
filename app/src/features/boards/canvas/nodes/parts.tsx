@@ -32,7 +32,7 @@ const ANCHORS = (
 );
 
 /** Drag from a side to connect; connections keep the sides dragged between.
- * Only the node under the pointer and the one a connection starts from have
+ * Only the node the pointer rests on and the one a connection starts from have
  * handles to grab (a chosen node shows its resize handles instead): each
  * follows React Flow's store, and 2,000 of them would cost every frame of
  * a drag. */

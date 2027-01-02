@@ -11,10 +11,11 @@ pub(super) const TURNS_NOTES: &str = "board_notes";
 impl Kasten {
     /// Notes the change `actor` is about to make by `op`: an agent's, and any
     /// batch, and stickies that become notes or notes that become stickies:
-    /// cut short, the words would be in neither place, or in both. A person's
-    /// own typing is not: what they wrote is never put back.
+    /// cut short, the words would be in neither place, or in both. A page that
+    /// becomes a project is noted as well: its sub-pages go with it, or none.
+    /// A person's own typing is not: what they wrote is never put back.
     pub(super) fn note_change(&self, actor: &Actor, op: &str) -> Option<Underway> {
-        if !actor.is_agent() && op != "batch" && op != TURNS_NOTES {
+        if !actor.is_agent() && !["batch", TURNS_NOTES, super::into_project::OP].contains(&op) {
             return None;
         }
         let head = self.history.get().and_then(History::head);

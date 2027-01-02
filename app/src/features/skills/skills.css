@@ -106,6 +106,7 @@
   .kasten-skill-two > * {
     min-width: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .kasten-skill-two > :last-child {
     border-left: 1px solid var(--color-line);
@@ -122,6 +123,7 @@
     min-height: 0;
     flex: 1;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .kasten-skill-form {
     display: flex;

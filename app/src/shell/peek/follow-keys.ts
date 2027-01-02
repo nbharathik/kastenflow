@@ -26,7 +26,7 @@ export function useFollowKeys(): void {
     const ours = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (!/^Arrow/.test(event.key) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
-      return Boolean(target?.closest?.("[data-peek-closes] .kasten-pane")) && !target!.closest('[data-list-keys], [role="menu"], .kasten-popup') && !typingIn(target) && !modalOpen();
+      return Boolean(target?.closest?.("[data-peek-room] .kasten-pane")) && !target!.closest('[data-list-keys], [role="menu"], .kasten-popup') && !typingIn(target) && !modalOpen();
     };
     // Before the view has the key, which it may keep to itself: where the keys are then is looked at a moment later.
     const onEarly = (event: KeyboardEvent) => {

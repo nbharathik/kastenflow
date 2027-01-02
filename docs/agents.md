@@ -9,7 +9,7 @@ give each project its own.
 - [The three modes](#the-three-modes)
 - [Choose a mode](#choose-a-mode)
 - [Trust a session for an hour](#trust-a-session-for-an-hour)
-- [Autonomous mode, its time box and its mark](#autonomous-mode-its-time-box-and-its-mark)
+- [Auto, its time limit and its mark](#auto-its-time-limit-and-its-mark)
 - [See and steer your agents](#see-and-steer-your-agents)
 - [What no mode allows](#what-no-mode-allows)
 - [How the limits count](#how-the-limits-count)
@@ -55,12 +55,12 @@ Some things need KastenFlow open, such as building a PDF or drawing a slide
 
 ## The three modes
 
-| | Review everything | Balanced (the default) | Autonomous |
+| | Ask first | Balanced (the default) | Auto |
 | --- | --- | --- | --- |
 | A normal change from a connected agent | Waits for you | Done at once | Done at once |
-| A change from the chat panel | Shown as a preview you apply | Shown as a preview you apply, unless that chat has **Apply directly** | Applied at once |
+| A change from the chat | Shown as a preview you apply | As [that chat is set](chat.md#what-happens-to-your-notes): a preview you apply, to begin with | Saved at once |
 | A big change (more than 40 % of a note's text removed, many notes in ten minutes, many trashed, many slides or whiteboard nodes removed) | Waits for you | Waits for you (you can **trust** a session for an hour to lift this) | Done at once |
-| Things that always wait (a rewrite sent for review, a tag's schema, templates, a deck, whiteboard or diagram sent to the trash, saving a project as a setup) | Wait | Wait | Done at once, marked as made in autonomous mode |
+| Things that always wait (a rewrite sent for review, a tag's schema, templates, a deck, whiteboard or diagram sent to the trash, saving a project as a setup) | Wait | Wait | Done at once, marked as made on Auto |
 | A whole project sent to the trash | Waits for you | Waits for you | Waits for you |
 | A new skill, or a change to one (skills instruct every assistant) | Waits for you | Waits for you | Waits for you |
 | Locked notes, `.git` and `.kasten`, writes over 200 KB, permanent delete, emptying the trash | Never | Never | Never |
@@ -71,7 +71,7 @@ waits when one of them is a skill, or is in a project where changes wait. An age
 turned off reads nothing, by its tools or from the command line.
 
 Some files are new and change nothing you have, so they are made at once in every mode, also
-in Review everything: a picture or file an agent adds (`add_asset`, `latex_add_asset`) and
+on Ask first: a picture or file an agent adds (`add_asset`, `latex_add_asset`) and
 what it exports (`export`, `diagram_export`). They are in History under the agent's name and
 its session's undo takes them out again.
 
@@ -81,16 +81,24 @@ and it is made; reject it and nothing changes. A change to a page's text also sh
 
 ## Choose a mode
 
-- **Settings → AI agents → How much agents may do.** Three cards, each with a
-  plain sentence: **Review everything**, **Balanced**, **Autonomous**.
-- **Per project:** below the cards, a list of your projects. Each is *Same as
-  everything* or a mode of its own, so you can be strict with your thesis and
+**Agent settings** opens at the right side, beside what you are doing, and stays open until you close it. You get
+there with a press on an agent's name in Review or on Home, with the button that says the mode in the top bar of Review
+and Agents, from the chat's **Changes** button, or with Ctrl+K and *Agent settings*. In it:
+
+- **All agents:** **Ask first**, **Balanced** or **Auto**, each with a plain sentence.
+- **Your agents:** a rule for one agent by its name: *Same as all agents*, *Always ask first*, *Paused: it only reads*
+  or *Turned off*.
+- **Projects:** each is *Same as everything* or a mode of its own, so you can be strict with your thesis and
   relaxed with a scratch project. A change that touches two projects (a move) is
   held to the stricter one. A project in the trash keeps its mode for when it
   comes back; a new project of the same name does not take over one that gave
   agents more room.
-- **From the keyboard:** Ctrl+K, then *Agents: Review everything*, *Agents:
-  Balanced* or *Agents: Autonomous*.
+
+The same choices are in **Settings → AI agents**. From the keyboard: Ctrl+K, then *Agents: Ask first*, *Agents:
+Balanced* or *Agents: Auto*.
+
+A chat, and the assistant beside your slides, have a button of their own in the message box for the changes of
+[that one chat](chat.md#what-happens-to-your-notes).
 
 The mode is read each time an agent writes, so a change applies to its very next
 change. Only you can change it: agents have no tool for it and cannot edit the
@@ -108,22 +116,22 @@ settings.
   `kastenflow sessions` says which are trusted.
 - Only you can do either, and agents are not told which sessions are trusted.
 
-## Autonomous mode, its time box and its mark
+## Auto, its time limit and its mark
 
-Autonomous mode lets agents get on without stopping to ask. Because it is the
+Auto lets agents get on without stopping to ask. Because it is the
 most trusting, it has a time limit and it is always visible.
 
-- Choosing the **Autonomous** card starts it for **1 hour**. Under it, *For* lets
+- Choosing **Auto** starts it for **1 hour**. Under it, *For* lets
   you pick **1 hour**, **8 hours** or **Until I turn it off**.
 - When the time is up, agents are on Balanced again, and a note says so. A project
-  you set to Review stays on Review.
-- While any part of your vault is autonomous, a small mark with a dot is in the top
-  bar, named **Autonomous agents are on**. Point at it, tab to it or click it to
+  you set to Ask first stays on Ask first.
+- While any part of your vault is on Auto, a small mark with a dot is in the top
+  bar, named **Agents are on Auto**. Click it to
   see *Where* (all your notes, or which projects) and *For* (until when), and
   press **Turn off** (one click) or **Agent settings**.
-- Autonomous mode needs history to be on, because everything it does must be
+- Auto needs history to be on, because everything agents do on it must be
   undoable. Without history it behaves as Balanced.
-- Changes made in autonomous mode show an **autonomous** tag in History.
+- Changes made on Auto show an **auto** tag in History.
 
 ## See and steer your agents
 
@@ -132,13 +140,15 @@ something today: the chat, Claude Code or Codex, and agents in a terminal. Each 
 what it is doing now, in which project and mode, how much it changed and what waits
 for you. When two agents work on the same page, a line says so.
 
-Open an agent to steer it:
+Open an agent to see its work and to choose what it may do. The same choice is in [Agent settings](#choose-a-mode):
 
-- **Pause:** it may still read your notes, but every change it tries is refused.
-- **Turn off:** everything it asks of KastenFlow is refused, reading too, until you
-  turn it on again.
-- **Review everything:** its changes wait for you, whatever mode your notes are in.
-- **Stop trusting:** ends the hour you gave a session, at once.
+- **Same as all agents:** it follows the mode for all agents, or that of the project it works in.
+- **Always ask first:** its changes wait for you, whatever mode your notes are in.
+- **Paused: it only reads:** it may still read your notes, but every change it tries is refused.
+- **Turned off:** everything it asks of KastenFlow is refused, reading too, until you
+  choose something else.
+
+**Stop trusting** ends the hour you gave a session, at once.
 
 An agent is known by the name it gives itself, so these hold for that name. They stop
 an agent that is in the way; they do not protect against a program that hides who it
@@ -188,7 +198,7 @@ nodes removed, pictures added) go by agent, not by connection:
 - The chat with your own AI provider, smart pages and Studios count session by
   session, since you start those yourself.
 - What you accept in Review does not count. What an agent did in a session you
-  trusted, or in autonomous mode, is not held against its other sessions.
+  trusted, or on Auto, is not held against its other sessions.
 
 The share of a text an agent may take out (40 %) also holds over ten minutes,
 not for one change at a time. What agents took out of the same page, LaTeX file or
@@ -200,12 +210,12 @@ likes. This needs history to be on: without it, each change is weighed by itself
 At most 100 changes of one agent wait in Review at a time.
 
 A plan for a whole project (**Organise with AI…**, or the `organise_project` tool)
-waits in every mode, Autonomous too. **Look at the plan** opens it; only what you
+waits in every mode, Auto too. **Look at the plan** opens it; only what you
 tick there is made, as one change with one undo.
 
 ## Checkpoints and going back
 
-Before an autonomous session's first change, and before any batch of more than 20
+Before the first change of a session on Auto, and before any batch of more than 20
 changes, KastenFlow notes a **restore point**.
 
 - **History → Agent sessions →** open a session **→ Restore to before this
@@ -228,9 +238,8 @@ after you restart KastenFlow.
 - Edits you made yourself since are kept. If one of your edits touched the same
   lines, the undo stops there and tells you.
 
-**Apply directly** (a switch on a chat) is greyed out, with a sentence that says
-why, while the vault is on Review everything (the chat always previews) or
-Autonomous (the chat always applies at once). It matters only in Balanced.
+A chat's own [choice for its changes](chat.md#what-happens-to-your-notes) counts only while all agents are on
+Balanced. On Ask first the chat always previews, on Auto it always saves at once, and its button says so.
 
 ## When an agent changes the page you have open
 
@@ -308,7 +317,7 @@ Besides notes, whiteboards and decks, agents can arrange and look after more:
   app to build it and keep the PDF ([LaTeX documents](latex.md#agents-and-latex)).
 - **Smart pages**, once you have turned them on: make and fix
   [smart pages](smart-pages.md). Until then an agent can only ask you to turn them on,
-  and the request waits for you in every mode. When you hold agents to Review everything,
+  and the request waits for you in every mode. When you hold agents to Ask first,
   a smart page an agent made waits for your **Allow to run** before it runs.
 - **What you have selected,** when it asks and the app is open
   ([MCP tools](mcp-tools.md#what-an-ai-can-read-of-your-selection)).
@@ -340,7 +349,7 @@ writes pages, slides or whiteboards. The switch on a row turns a skill off, and 
 `/mcp__kasten__meeting-notes`. In Codex, name the skill in your message. For a program that is not connected,
 **Save as a file** gives you a `SKILL.md`.
 
-What an AI adds or changes in a skill waits in **Review** in every agent mode, Autonomous too. A skill that comes with an
+What an AI adds or changes in a skill waits in **Review** in every agent mode, Auto too. A skill that comes with an
 import or a page saved from the web arrives switched off: read it, then switch it on.
 
 ## Routines and what agents did today
@@ -360,6 +369,19 @@ do here and shows every file it would add. Nothing is written until you press
 **Start**. Without history no agent starts, because nothing could be taken back.
 
 An agent signs in with its own sign-in. KastenFlow never sees it.
+
+### More than one terminal
+
+The Terminal view lists everything that is running, with what it is at and since when,
+and below it what you can start.
+
+- **Closing a tab ends nothing.** The terminal keeps running. Open it again under
+  **Running** in the Terminal view. **End** there, or in the terminal's `…`, ends it. A shell
+  you never typed in goes with its tab.
+- **Split view**, the button over a terminal, puts another terminal or the page you were on
+  beside it. The same button stands in each row of the Terminal view. **Terminal beside this
+  page** in `Ctrl+K` does it from a page.
+- KastenFlow asks only when you close the app while something is still running.
 
 ### What you see while it works
 
@@ -383,7 +405,7 @@ look at*.
 - If an agent rewrites or deletes the vault's history, KastenFlow puts the history
   back within seconds, and the list says so.
 - If KastenFlow was closed while an agent worked, or a copy still waits for your
-  look, the terminal's start screen lists it under **From before**.
+  look, the Terminal view lists it under **From before**.
 
 ### Working in a copy
 

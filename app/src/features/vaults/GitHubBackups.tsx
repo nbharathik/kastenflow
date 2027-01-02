@@ -89,7 +89,7 @@ export function GitHubBackups({ chosen, onChoose }: { chosen: string | null; onC
                 type="button"
                 aria-pressed={chosen === r.fullName}
                 onClick={() => onChoose(r)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-13 hover:bg-hover aria-pressed:bg-selected"
+                className="ui-wakes flex w-full items-center gap-2 px-3 py-1.5 text-left text-13 aria-pressed:bg-selected"
               >
                 <span className="min-w-0 flex-1 truncate">{r.fullName}</span>
                 {r.isBackup && <span className="shrink-0 rounded-md bg-soft px-1.5 text-12 text-muted">KastenFlow backup</span>}

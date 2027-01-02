@@ -1,11 +1,13 @@
 // The path above a page: clicks with keys, the Open menu, what is beside each part, and the parents a long one leaves out.
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePeek } from "../features/peek/store";
+import { useTags } from "../features/tags/store";
 import { newPlace, TERMINAL_VIEW } from "../features/terminal/store";
 import { usePrefs } from "../features/workspace/prefs";
+import { newDraft } from "../features/workspace/drafts";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
 import { initialLayout } from "../features/workspace/tabs";
@@ -13,7 +15,6 @@ import { fetchPutOff } from "../lib/later";
 import type { NoteMeta } from "../lib/vault/types";
 import { faceWithout } from "../plugins/off";
 import { OpenMenuHost } from "./open-menu";
-import { usePaneBars } from "./pane-bar";
 import { pagePath } from "./path";
 import { TopBar } from "./TopBar";
 
@@ -74,23 +75,55 @@ afterEach(() => {
 
 describe("the breadcrumb", () => {
   it("says where the sidebar shows a page of no project: in Pages, or in its folder", () => {
-    const first = (n: NoteMeta) => pagePath([n], n, false)[0]!.label;
+    const first = (n: NoteMeta) => pagePath([n], n)[0]!.label;
     const loose = note("library/plan.md", "Plan");
     expect(first({ ...loose, kind: "page", project: null, parent: null })).toBe("Pages");
     expect(first({ ...loose, path: "Areas/Health/run.md", kind: "page", project: null, parent: null })).toBe("Areas/Health");
   });
 
+  it("is the same over a project's page and over its other views, also where the project is in another page", () => {
+    const names = () => [...screen.getByRole("navigation", { name: "Where you are" }).querySelectorAll("[data-crumb]")].map((c) => c.textContent);
+    const over = (view: "page" | "overview" | "journal", notes: NoteMeta[], path: string) => {
+      useWorkspace.setState({ notes, ...derive(initialLayout({ view, path })) });
+      render(<TopBar pane={state().layout.panes[0]!} />);
+      const said = names();
+      cleanup();
+      return said;
+    };
+    const demo = NOTES[0]!.path;
+    expect([over("page", NOTES, demo), over("overview", NOTES, demo)]).toEqual(Array(2).fill(["Pages", "Demo"]));
+    const inYear = [note("library/year.md", "This year", { project: null }), { ...NOTES[0]!, parent: "This year" }];
+    expect([over("page", inYear, demo), over("overview", inYear, demo)]).toEqual(Array(2).fill(["This year", "Demo"]));
+    expect(over("journal", inYear, "projects/demo/journal/2026-05-02.md").slice(0, 2)).toEqual(["This year", "Demo"]);
+  });
+
+  it("lists beside a project what stands beside it in the sidebar: the other pages and projects at the top", async () => {
+    useWorkspace.setState({ notes: [...NOTES, note("library/plan.md", "Plan", { project: null }), note("projects/garden/_project.md", "Garden", { project: "garden" })], ...derive(initialLayout({ view: "overview", path: NOTES[0]!.path })) });
+    render(<TopBar pane={state().layout.panes[0]!} />);
+    fireEvent.click(screen.getByRole("button", { name: "Beside Demo" }));
+    const list = await screen.findByRole("dialog", { name: "Beside Demo" });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["Demo", "Garden", "Plan"]);
+  });
+
+  it("is Home itself for the page that is Home, and begins with it for a page under it", () => {
+    const own = note("library/home.md", "My Home", { project: null, props: { home: true } });
+    const under = note("library/sub.md", "Under it", { project: null, parent: "My Home" });
+    const notes = [own, under];
+    expect(pagePath(notes, own).map((part) => part.label)).toEqual(["My Home"]);
+    const path = pagePath(notes, under);
+    expect(path.map((part) => part.label)).toEqual(["My Home", "Under it"]);
+    useWorkspace.setState({ notes, ...derive(initialLayout({ view: "page", path: under.path })), stack: [], stackOpen: false, recent: [], toasts: [] });
+    path[0]!.onOpen!({} as never);
+    expect(state().place).toEqual({ view: "page", path: own.path });
+  });
+
   it("leaves the middle of a long chain out, and lists it behind the dots", () => {
-    // Each part is 120 wide, in a row of 704 with two buttons at its end: the middle gives way.
+    // Each part is 120 wide, in a row of 584 with the page's buttons at its end: the middle gives way.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 120, left: 0, right: 120, top: 0, bottom: 28 } as DOMRect);
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(704);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(584);
     const crumbs = bar();
     const names = () => [...crumbs.querySelectorAll("button:not(.ui-panebar-slot)")].map((b) => b.textContent?.trim());
-    // The page's own name waits while its title is in sight, and its room goes to the way there.
-    expect(names()).toEqual(["Demo", "…", "Two", "Three", "Four"]);
-    act(() => usePaneBars.getState().setTitleAway(state().layout.panes[0]!.active, true));
     expect(names()).toEqual(["Demo", "…", "Three", "Four"]);
-    expect(crumbs.textContent).toContain("Four");
     // The dots are a button that names what it holds, and opens a menu of the parents left out.
     fireEvent.click(within(crumbs).getByRole("button", { name: "Show the parents left out" }));
     const left = within(screen.getByRole("menu", { name: "Show the parents left out" })).getAllByRole("menuitem");
@@ -149,24 +182,47 @@ describe("the breadcrumb", () => {
     expect(state().place.path).toBe("projects/demo/pages/tides.md");
   });
 
-  it("has an arrow before each part that lists what is beside it, also before the page's own name shows", async () => {
+  it("has an arrow before each part that lists what is beside it, before the open page's too", async () => {
     const crumbs = bar();
     const arrows = within(crumbs).getAllByRole("button", { name: /^Beside / });
     expect(arrows.map((b) => b.getAttribute("aria-label"))).toEqual(["Beside One", "Beside Two", "Beside Three", "Beside Four"]);
-    // Tab stops at the last one only: the others' names open the same list.
-    expect(arrows.map((b) => b.tabIndex)).toEqual([-1, -1, -1, 0]);
+    // Tab goes to the names, where the down arrow opens the same list.
+    expect(arrows.map((b) => b.tabIndex)).toEqual([-1, -1, -1, -1]);
     fireEvent.click(arrows[3]!);
     const list = await screen.findByRole("dialog", { name: "Beside Four" });
     expect(within(list).getAllByRole("option").map((o) => o.textContent)).toContain("Four");
     expect(arrows[3]!.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("names the page itself only once its title has scrolled away", () => {
+  it("names the open page as the last one, a link too: a press goes to its top", () => {
     const crumbs = bar();
-    const own = () => within(crumbs).getByText("Four").closest("[data-crumb]")!;
-    expect(own().hasAttribute("data-away")).toBe(true);
-    act(() => usePaneBars.getState().setTitleAway(state().layout.panes[0]!.active, true));
-    expect(own().hasAttribute("data-away")).toBe(false);
+    const pane = state().layout.panes[0]!.id;
+    const view = document.body.appendChild(Object.assign(document.createElement("div"), { innerHTML: `<div data-pane-id="${pane}"><div data-scroll-root=""></div></div>` }));
+    const top = vi.fn();
+    (view.querySelector("[data-scroll-root]") as HTMLElement).scrollTo = top as never;
+    const own = within(crumbs).getByRole("button", { name: "Four" });
+    expect(own.getAttribute("aria-current")).toBe("page");
+    fireEvent.click(own);
+    expect(top).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    expect(paneTabs(0)).toHaveLength(1);
+    // With a key it is as any other link.
+    fireEvent.click(own, { shiftKey: true });
+    expect(state().stack).toEqual(["projects/demo/pages/four.md"]);
+    view.remove();
+  });
+
+  it("leads from a database back to the page it stands in: the one it was opened from, else where it was made", async () => {
+    const pages = [...NOTES, note("library/old.md", "Old", { project: null, created: "2025-01-02" }), note("library/new.md", "New", { project: null, created: "2026-05-02" })];
+    const backlinks = vi.fn(async () => [{ path: "projects/demo/pages/two.md", title: "Two", icon: null, snippet: "" }, { path: "library/new.md", title: "New", icon: null, snippet: "" }, { path: "library/old.md", title: "Old", icon: null, snippet: "" }]);
+    useTags.setState({ schemas: [{ name: "venue", path: "tags/venue.yaml", properties: [], views: [] } as never] });
+    useWorkspace.setState({ client: { backlinks } as never, notes: pages, ...derive(initialLayout({ view: "tags", path: "#venue" })) });
+    const names = () => [...screen.getByRole("navigation", { name: "Where you are" }).querySelectorAll("[data-crumb]")].map((c) => c.textContent);
+    const { rerender } = render(<TopBar pane={state().layout.panes[0]!} />);
+    await vi.waitFor(() => expect(names()).toEqual(["Pages", "Old", "#venue"]));
+    expect(backlinks).toHaveBeenCalledWith("tags/venue.yaml");
+    const pane = state().layout.panes[0]!;
+    rerender(<TopBar pane={{ ...pane, tabs: [{ ...pane.tabs[0]!, back: [{ view: "page", path: "projects/demo/pages/two.md" }, { view: "home" }] }] }} />);
+    expect(names()).toEqual(["Demo", "One", "Two", "#venue"]);
   });
 
   it("names a terminal as its view, never by its inner id", () => {
@@ -183,7 +239,18 @@ describe("the breadcrumb", () => {
     useWorkspace.setState({ notes: NOTES, ...derive(initialLayout({ view: "plugin:diagrams", path: "projects/demo/diagrams/Login-flow.drawio" })) });
     render(<TopBar pane={state().layout.panes[0]!} />);
     const where = screen.getByRole("navigation", { name: "Where you are" });
-    expect([...where.querySelectorAll("[data-crumb]")].map((c) => c.textContent)).toEqual(["Diagrams", "Demo", "Login flow"]);
+    expect([...where.querySelectorAll("[data-crumb]")].map((c) => c.textContent)).toEqual(["Demo", "Login flow"]);
+  });
+
+  it("says where a page will be before it is made", () => {
+    const names = (path: string) => {
+      const crumbs = [...bar(path).querySelectorAll("[data-crumb]")].map((c) => c.textContent);
+      cleanup();
+      return crumbs;
+    };
+    expect(names(newDraft({ kind: "page", title: "", parent: "projects/demo/pages/one.md" }))).toEqual(["Demo", "One", "New page"]);
+    expect(names(newDraft({ kind: "page", title: "", project: "demo" }))).toEqual(["Demo", "New page"]);
+    expect(names(newDraft({ kind: "page", title: "" }))).toEqual(["Pages", "New page"]);
   });
 
   it("shows no dots when the chain is short", () => {

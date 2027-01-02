@@ -1,14 +1,10 @@
-// Tooltips for the whole window, in the app's own style. They say little, so
-// that nothing pops up as the pointer passes by: the name and the shortcut of
-// a control that shows only an icon, "Zoom in (+)" with the key as a keycap,
-// or a name in full where there was no room for it. Never contents, never
-// more than one line, and nothing that can be read already. The one exception
-// is what is wrong with a thing, which is said nowhere else (`data-tip`).
+// Tooltips for the whole window, the slide editor's included, in the app's own
+// style: one line, the key as a keycap. Most controls say nothing (tip.ts).
 //
 // One layer serves every control, so the words stay in each control's `title`
 // (where screen readers find them too) and the browser's grey box never
-// shows. Nothing inside the editor's text is touched: the editor owns that
-// part of the page.
+// shows. The editor's own text is left alone, but not the blocks in it that
+// are drawn by themselves, such as an embedded page or a picture.
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -16,30 +12,17 @@ import { createPortal } from "react-dom";
 import { overlaps } from "../features/browser/bounds";
 import { useOcclusion } from "../features/browser/occlusion";
 import { usePresence } from "../lib/presence";
+import { type Said, tipOf } from "./tip";
 
 /** A tooltip fades out in this long (the fast step). */
 const TIP_EXIT_MS = 90;
 
-/** How long the pointer rests on a control before its tooltip shows. */
-export const TIP_DELAY_MS = 400;
-/** Moving on to the next control this soon shows its tooltip at once. */
-const WARM_MS = 300;
+/** How long the pointer rests on a control before its tooltip shows: long enough that none comes up on the way to something else. */
+export const TIP_DELAY_MS = 700;
 const GAP = 6;
 const EDGE = 8;
 
-/** Brackets at the end of a title that hold keys rather than words. */
-const KEYS = /^(?:\S{1,3}|.*(?:Ctrl|Shift|Alt|Cmd|Option|⌘|⌥|⇧|Esc|Enter|Tab|Space|scroll|\+).*|[A-Z] then [A-Z])$/;
-
-/** A title's words, and the shortcut in brackets it ends with, if any. */
-export function splitTip(title: string): { text: string; keys?: string } {
-  const found = /^(.*\S)\s+\(([^()]{1,32})\)$/.exec(title.trim());
-  if (!found || !KEYS.test(found[2]!)) return { text: title.trim() };
-  return { text: found[1]!, keys: found[2]! };
-}
-
-interface Tip {
-  text: string;
-  keys?: string;
+interface Tip extends Said {
   at: DOMRect;
 }
 
@@ -52,53 +35,33 @@ function placeTip(at: DOMRect, size: DOMRect): CSSProperties {
   return { left, top };
 }
 
+/** Whether it is part of the text of an editor, where a change to an attribute is a change to the text. In a block that holds no text of its own the editor looks away. */
+function inText(el: Element): boolean {
+  const near = el.closest("[contenteditable], .ProseMirror");
+  if (!near) return false;
+  if (near.getAttribute("contenteditable") !== "false") return true;
+  const text = near.closest(".ProseMirror");
+  for (let at: Element | null = el; at && at !== text; at = at.parentElement) {
+    const drawn = (at as { pmViewDesc?: { contentDOM?: Node | null } }).pmViewDesc;
+    if (drawn) return Boolean(drawn.contentDOM);
+  }
+  return Boolean(text);
+}
+
+/** Whether a control's title is the app's to show. A frame's is its name for screen readers, and a terminal's says at the pointer where the link there leads. */
+const ours = (el: Element) => !el.matches("iframe, .kasten-term-host") && !el.closest(".kasten-tip") && !inText(el);
+
 /** The control a pointer or focus is on, if it has a tooltip to show. */
 function tipped(target: EventTarget | null): HTMLElement | null {
-  if (!(target instanceof Element)) return null;
-  const el = target.closest<HTMLElement>("[title], [data-tip-title]");
-  // A frame's title is its name for screen readers.
-  if (!el || el.matches("iframe") || el.closest(".ProseMirror, [contenteditable='true'], .kasten-tip")) return null;
-  return el;
+  const el = target instanceof Element ? target.closest<HTMLElement>("[title]") : null;
+  return el && ours(el) ? el : null;
 }
 
-/** A name has letters in it: a number, an emoji or a key does not say what a control is. */
-const NAME = /\p{L}{2}/u;
-
-const spaced = (words: string) => words.replace(/\s+/g, " ").trim();
-
-/** Whether the words in it can be seen. */
-const inSight = (el: Element) => !el.matches(".sr-only, select, svg") && (el.checkVisibility?.({ visibilityProperty: true }) ?? true);
-
-/** The words a control shows, without those only a screen reader gets. */
-function shownWords(el: Element): string {
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value || el.placeholder;
-  if (el instanceof HTMLSelectElement) return el.selectedOptions[0]?.textContent ?? "";
-  return [...el.childNodes].map((node) => (node instanceof Text ? node.data : node instanceof Element && inSight(node) ? ` ${shownWords(node)} ` : "")).join("");
-}
-
-/** The part of a control that has no room for its name. */
-function cutPart(el: HTMLElement): HTMLElement | undefined {
-  return [el, ...el.querySelectorAll<HTMLElement>("*")].find((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== "visible" && NAME.test(shownWords(part)));
-}
-
-/** What stands in a part in full; several things beside each other (chips) as a list. */
-function inFull(part: HTMLElement): string {
-  const things = [...part.children].map((child) => spaced(shownWords(child))).filter(Boolean);
-  const alone = [...part.childNodes].every((node) => !(node instanceof Text) || node.data.trim() === "");
-  return alone && things.length > 1 ? things.join(", ") : spaced(shownWords(part));
-}
-
-/** What the tip of a control says, or null where it would say nothing new. */
-export function tipOf(el: HTMLElement, title: string): Omit<Tip, "at"> | null {
-  const said = splitTip(title.split("\n", 1)[0]!);
-  if (!said.text) return null;
-  const words = spaced(shownWords(el));
-  if (!NAME.test(words) || el.dataset.tip !== undefined || el.matches(":disabled, [aria-disabled='true']")) return said;
-  const part = cutPart(el);
-  if (part) return { ...said, text: inFull(part) };
-  // Cut by hand: "A long na…".
-  if (words.endsWith("…") && said.text.startsWith(words.slice(0, -1)) && said.text !== words) return said;
-  return said.keys ? said : null;
+/** Every control with a title around a place. The browser shows the nearest of them that says something: over a button in a row, the row's. */
+function around(place: Element | null): HTMLElement[] {
+  const all: HTMLElement[] = [];
+  for (let el = place; el; el = el.parentElement) if (el.hasAttribute("title") && ours(el)) all.push(el as HTMLElement);
+  return all;
 }
 
 export function Tooltips() {
@@ -108,65 +71,90 @@ export function Tooltips() {
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    /** What says something, or is about to. */
     let target: HTMLElement | null = null;
-    let shown = false;
-    let lastShown = -Infinity;
+    /** What the pointer is on until it has left it, whatever happens meanwhile: a press, a key, a new title. */
+    let at: Element | null = null;
+    /** Those without their titles just now, so that the browser shows no box of its own: all around the pointer, and what says something. */
+    let held: HTMLElement[] = [];
     /** What was just pressed: its name is known, so it says nothing until the pointer has left it. */
     let pressed: Element | null = null;
 
+    /** An empty title stands in for its own. So one that the app gives it meanwhile is seen and taken too, and one that it takes away does not come back. */
+    const take = (el: HTMLElement) => {
+      const title = el.getAttribute("title");
+      if (title === null) delete el.dataset.tipTitle;
+      else if (title !== "") {
+        el.dataset.tipTitle = title;
+        el.setAttribute("title", "");
+      }
+    };
+    const hold = (next: HTMLElement[]) => {
+      for (const el of held) {
+        if (next.includes(el)) continue;
+        if (el.dataset.tipTitle !== undefined && el.getAttribute("title") === "") el.setAttribute("title", el.dataset.tipTitle);
+        delete el.dataset.tipTitle;
+      }
+      held = next;
+      held.forEach(take);
+    };
+    const changed = new MutationObserver(() => hold(around(at)));
+    /** The pointer is on `next` now. */
+    const goTo = (next: EventTarget | null) => {
+      const place = next instanceof Element ? next : null;
+      if (place !== at) {
+        at = place;
+        changed.disconnect();
+        for (let el = at; el; el = el.parentElement) changed.observe(el, { attributes: true, attributeFilter: ["title"] });
+      }
+      hold(around(at));
+    };
+
     const hide = () => {
       clearTimeout(timer);
-      if (target) {
-        const title = target.dataset.tipTitle;
-        // The control keeps a title the app gave it meanwhile.
-        if (title !== undefined && !target.hasAttribute("title")) target.setAttribute("title", title);
-        delete target.dataset.tipTitle;
-      }
-      if (shown) lastShown = performance.now();
       target = null;
-      shown = false;
+      hold(around(at));
       setTip(null);
       setStyle(null);
     };
-    /** Takes the title off for as long as the pointer is there, so that the browser's own box stays away. */
-    const hold = (el: HTMLElement): string => {
-      const title = el.getAttribute("title") ?? el.dataset.tipTitle ?? "";
-      el.dataset.tipTitle = title;
-      el.removeAttribute("title");
-      return title;
-    };
     const show = (el: HTMLElement) => {
-      const said = el.isConnected ? tipOf(el, hold(el)) : null;
+      const said = el.isConnected ? tipOf(el, el.getAttribute("title") || (el.dataset.tipTitle ?? "")) : null;
       if (!said) return;
-      shown = true;
+      // Told with the keys, its title stays until now: a screen reader may say it.
+      if (!held.includes(el)) hold([...held, el]);
       setTip({ ...said, at: el.getBoundingClientRect() });
     };
-    const start = (el: HTMLElement, pointer: boolean) => {
+    const start = (el: HTMLElement) => {
       if (el === target || el === pressed) return;
       hide();
       target = el;
-      // With the keys it stays a moment longer: a screen reader may say it.
-      if (pointer) hold(el);
-      timer = setTimeout(() => show(el), performance.now() - lastShown < WARM_MS ? 0 : TIP_DELAY_MS);
+      timer = setTimeout(() => show(el), TIP_DELAY_MS);
     };
 
     const onOver = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
+      goTo(event.target);
       const el = tipped(event.target);
-      if (el) start(el, true);
+      if (el) start(el);
       else if (target) hide();
     };
     const onOut = (event: PointerEvent) => {
-      if (pressed && !(event.relatedTarget instanceof Node && pressed.contains(event.relatedTarget))) pressed = null;
-      if (target && !(event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) hide();
+      const to = event.relatedTarget;
+      const left = (el: Element | null) => el !== null && !(to instanceof Node && el.contains(to));
+      if (left(pressed)) pressed = null;
+      goTo(to);
+      if (left(target)) hide();
     };
     const onFocus = (event: FocusEvent) => {
       const el = tipped(event.target);
-      if (el && event.target instanceof Element && event.target.matches(":focus-visible")) start(el, false);
+      if (el && event.target instanceof Element && event.target.matches(":focus-visible")) start(el);
     };
     const onLeave = () => target && hide();
     const onDown = (event: PointerEvent) => {
-      pressed = event.pointerType === "touch" ? null : tipped(event.target);
+      const touched = event.pointerType === "touch";
+      pressed = touched ? null : tipped(event.target);
+      // It may have come under a pointer that stood still.
+      if (!touched) goTo(event.target);
       onLeave();
     };
 
@@ -187,6 +175,7 @@ export function Tooltips() {
       document.removeEventListener("keydown", onLeave, true);
       document.removeEventListener("scroll", onLeave, true);
       window.removeEventListener("blur", onLeave);
+      goTo(null);
       hide();
     };
   }, []);

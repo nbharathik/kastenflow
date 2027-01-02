@@ -29,6 +29,10 @@ export interface FilterDef {
   value: string | null;
   /** The value of that choice, where its words alone would not tell it from another. */
   chosen?: string | null;
+  /** Of a filter that takes several choices at once: the values of those that are on. A press turns one on or off, and the list stays open for the next. */
+  picked?: readonly string[];
+  /** Small words beside it in the menu while it is off. */
+  hint?: string;
   options: readonly ChoiceOption[];
   onPick(value: string): void;
   onClear(): void;
@@ -42,17 +46,26 @@ export interface FilterDef {
 const Choices = laterPart(() => import("./FilterChoices").then((m) => m.FilterChoices));
 
 /** One choice and nothing else: on or off. */
-const isSwitch = (filter: FilterDef) => filter.options.length === 1 && !filter.more && !filter.list;
+const isSwitch = (filter: FilterDef) => filter.options.length === 1 && !filter.more && !filter.list && !filter.picked;
+
+/** The words of several choices that are on, as short as a chip needs them; null while there is none. */
+export function wordsOf(picked: readonly string[]): string | null {
+  const [first, second] = picked;
+  if (first === undefined) return null;
+  return second === undefined ? first : picked.length === 2 ? `${first}, ${second}` : `${first} and ${picked.length - 1} more`;
+}
 
 /** The button, an icon without words, for the pane's row or a bar: opens a menu of the filters, then of one filter's choices. A view with one filter has its choices at once. */
 export function FilterButton({ filters, label = "Filter" }: { filters: readonly FilterDef[]; label?: string }) {
   /** Nothing, the menu of filters, or the filter whose choices are open. */
-  const [open, setOpen] = useState<null | "menu" | { id: string }>(null);
+  const [asked, setOpen] = useState<null | "menu" | { id: string }>(null);
   const button = useRef<HTMLButtonElement>(null);
   const only = filters.length === 1 && !isSwitch(filters[0]!) ? { id: filters[0]!.id } : null;
   const first = only ?? "menu";
   const on = filters.filter((f) => f.value !== null).length;
-  const picking = open !== null && open !== "menu" ? filters.find((f) => f.id === open.id) : undefined;
+  const picking = asked !== null && asked !== "menu" ? filters.find((f) => f.id === asked.id) : undefined;
+  // A filter may go with the last of its choices.
+  const open = asked === "menu" || picking ? asked : null;
   const items = filters.map((filter): MenuEntry => {
     const icon = filter.icon && <Icon name={filter.icon} className="size-4" />;
     if (isSwitch(filter)) {
@@ -60,7 +73,7 @@ export function FilterButton({ filters, label = "Filter" }: { filters: readonly 
       const isOn = filter.value !== null;
       return { id: filter.id, label: only.label, icon, hint: only.detail, checked: isOn, onSelect: () => (isOn ? filter.onClear() : filter.onPick(only.value)) };
     }
-    return { id: filter.id, label: filter.label, icon, hint: filter.value ?? undefined, onSelect: () => setOpen({ id: filter.id }) };
+    return { id: filter.id, label: filter.label, icon, hint: filter.value ?? filter.hint, onSelect: () => setOpen({ id: filter.id }) };
   });
   return (
     <>
@@ -72,7 +85,7 @@ export function FilterButton({ filters, label = "Filter" }: { filters: readonly 
         aria-haspopup={only ? "listbox" : "menu"}
         aria-expanded={open !== null}
         aria-description={on > 0 ? `${on} on` : undefined}
-        onClick={() => setOpen((was) => (was === null ? first : null))}
+        onClick={() => setOpen(open === null ? first : null)}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown" || open !== null) return;
           event.preventDefault();

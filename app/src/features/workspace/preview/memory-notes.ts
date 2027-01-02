@@ -35,6 +35,8 @@ export const eolOf = (text: string) => (text.includes("\r\n") ? "\r\n" : "\n");
 /** Cards and highlight cards file into a project's cards/, and the inbox. */
 export const isCard = (kind: string) => kind === "card" || kind === "highlight";
 export const folderOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
+/** The folder a note of `kind` is made in inside the page at `parent`: in a project's page, where the project's pages are. */
+const insideOf = (parent: string, kind: string) => (parent.endsWith("/_project.md") ? `${folderOf(parent)}/${isCard(kind) ? "cards" : "pages"}` : folderOf(parent));
 
 export class MemoryNotes {
   readonly kind = "preview";
@@ -130,6 +132,14 @@ export class MemoryNotes {
     }
   }
 
+  /** The folder a new project called `title` gets. */
+  protected newFolder(title: string): string {
+    const base = slugify(title);
+    let folder = base;
+    for (let n = 2; Object.keys(this.data.files).some((p) => p.startsWith(`projects/${folder}/`)); n++) folder = `${base}-${n}`;
+    return folder;
+  }
+
   async list(): Promise<NoteMeta[]> {
     return Object.keys(this.data.files)
       .sort()
@@ -184,11 +194,8 @@ export class MemoryNotes {
     const project = note.project ? slugify(note.project) : null;
     let path: string;
     if (note.kind === "journal") path = journalPath(day, project);
-    else if (note.kind === "project") {
-      let folder = slugify(title);
-      for (let n = 2; Object.keys(this.data.files).some((p) => p.startsWith(`projects/${folder}/`)); n++) folder = `${slugify(title)}-${n}`;
-      path = `projects/${folder}/_project.md`;
-    } else if (note.parent) path = this.freePath(folderOf(note.parent), slugify(title));
+    else if (note.kind === "project") path = `projects/${this.newFolder(title)}/_project.md`;
+    else if (note.parent) path = this.freePath(insideOf(note.parent, note.kind), slugify(title));
     else if (project) path = this.freePath(`projects/${project}/${isCard(note.kind) ? "cards" : "pages"}`, slugify(title));
     else path = this.freePath(isCard(note.kind) ? "inbox" : "library", slugify(title));
     if (this.data.files[path]) return this.get(path);

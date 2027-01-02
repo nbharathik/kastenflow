@@ -1,0 +1,81 @@
+/* Agent settings at the side (AgentPanel.tsx): the frame is every side
+   panel's, its place and its way out are the side peek's. */
+.kasten-agent-panel {
+  width: var(--side-agent-settings, 360px);
+  max-width: 100%;
+  outline: none;
+}
+
+/* The last row can be scrolled clear of the round AI button. */
+.kasten-agent-panel .ui-side-body {
+  padding-bottom: 52px;
+}
+.kasten-agent-panel .kasten-mode-cards {
+  padding: 0 0 var(--space-2);
+}
+.kasten-agent-panel-all {
+  padding-bottom: var(--space-4);
+}
+.kasten-agent-panel-note {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  line-height: 1.45;
+}
+
+.kasten-agent-panel-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-1) 0 0;
+  list-style: none;
+}
+.kasten-agent-panel-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.kasten-agent-panel-name,
+.kasten-agent-panel-doing {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-agent-panel-name {
+  font-weight: 500;
+}
+.kasten-agent-panel-doing {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-agent-panel-rule {
+  height: 28px;
+  margin-top: 6px;
+}
+.kasten-agent-panel-trust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  margin-top: 6px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+
+.kasten-agent-panel .kasten-mode-project > select {
+  width: 100%;
+  max-width: none;
+}
+.kasten-agent-panel .kasten-mode-project-name {
+  font-size: var(--text-13);
+}
+.kasten-agent-panel-more {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+.kasten-agent-panel-more svg {
+  flex: none;
+  color: var(--color-muted);
+}

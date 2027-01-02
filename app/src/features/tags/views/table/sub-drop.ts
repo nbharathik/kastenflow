@@ -4,7 +4,8 @@
 
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { carries } from "../../model";
-import { isWithin, noteAt, treeOf } from "../../../workspace/tree";
+import { canHoldPages } from "../../../workspace/page/new-page-home";
+import { goesInside, isWithin, noteAt, treeOf } from "../../../workspace/tree";
 
 export type SubDrop =
   | { kind: "into" }
@@ -22,11 +23,11 @@ export function subDrop(notes: readonly NoteMeta[], dragged: readonly string[] |
   if (!dragged || dragged.length !== 1) return null;
   const moved = noteAt(notes, dragged[0]!);
   if (!moved || moved.path === over.path || !carries(moved, tag)) return null;
-  if (moved.kind !== "page" && moved.kind !== "card") return null;
+  if (!goesInside(moved)) return null;
   const edge = fraction < EDGE ? "before" : fraction > 1 - EDGE ? "after" : null;
 
   if (!edge) {
-    if (over.kind !== "page") return null;
+    if (!canHoldPages(over)) return null;
     if (moved.id && over.id && moved.parent === over.id) return null;
     return isWithin(notes, over.path, moved) ? { kind: "refuse", why: CYCLE } : { kind: "into" };
   }

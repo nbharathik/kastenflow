@@ -7,6 +7,7 @@
 import { useStoreApi, type Connection, type FinalConnectionState, type OnConnectEnd, type ReactFlowProps } from "@xyflow/react";
 import { useMemo, type MouseEvent as ReactMouseEvent } from "react";
 
+import { REST_MS } from "../../../../lib/motion";
 import type { BoardSide } from "../../../../lib/vault/types";
 import { howFrom } from "../../../workspace/store";
 import type { FlowEdge, FlowNode } from "../model/flow";
@@ -40,6 +41,7 @@ export function openFromClick(board: BoardController, node: FlowNode, event: Rea
 export function useFlowHandlers(board: BoardController): Partial<ReactFlowProps<FlowNode, FlowEdge>> {
   const flowStore = useStoreApi<FlowNode, FlowEdge>();
   return useMemo(() => {
+    let rest: ReturnType<typeof setTimeout> | undefined;
     const openMenu = (event: ReactMouseEvent | MouseEvent, target: MenuTarget) => {
       event.preventDefault();
       board.store.setState({ menu: { x: event.clientX, y: event.clientY, target } });
@@ -55,8 +57,17 @@ export function useFlowHandlers(board: BoardController): Partial<ReactFlowProps<
       // rectangle over a box selection. React Flow puts its own up right after
       // this, so it is taken away once that is done.
       onSelectionEnd: () => queueMicrotask(() => flowStore.setState({ nodesSelectionActive: false })),
-      onNodeMouseEnter: (_, node) => board.store.setState({ hovered: node.id }),
-      onNodeMouseLeave: (_, node) => board.store.getState().hovered === node.id && board.store.setState({ hovered: null }),
+      // What the pointer rests on has dots at its sides to draw a line from. With the connector in hand they come at once.
+      onNodeMouseEnter: (_, node) => {
+        clearTimeout(rest);
+        const here = () => board.store.setState({ hovered: node.id });
+        if (board.store.getState().tool === "connect") here();
+        else rest = setTimeout(here, REST_MS);
+      },
+      onNodeMouseLeave: () => {
+        clearTimeout(rest);
+        if (board.store.getState().hovered !== null) board.store.setState({ hovered: null });
+      },
       onConnectStart: (_, { nodeId }) => board.store.setState({ linking: nodeId }),
       onConnect: (c: Connection) => {
         connect(board, c.source, c.target, sideOf(c.sourceHandle), sideOf(c.targetHandle));
