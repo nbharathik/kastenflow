@@ -11,9 +11,9 @@ import { journalPath } from "../../journal/day-path";
 import { timedLine } from "../../journal/project/entry";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { plainRefusal } from "../../tags/views/table/bulk-run";
-import { flushPath, takeIn } from "../../workspace/page/open-page";
-import { newPageHome } from "../../workspace/page/new-page-home";
+import { homeIn } from "../../workspace/as-project";
 import { titleOf } from "../../workspace/names";
+import { flushPath, takeIn } from "../../workspace/page/open-page";
 import { useWorkspace } from "../../workspace/store";
 import { NoLongerFits } from "../../workspace/take-back";
 import { noteAt } from "../../workspace/tree";
@@ -101,7 +101,7 @@ async function addToJournal(client: VaultClient, { words, project, under }: Deed
 
 async function makePage({ words, page, template }: Deed): Promise<boolean> {
   if (!words) return false;
-  const made = await useWorkspace.getState().create({ kind: "page", title: words, template, ...newPageHome(page ?? undefined) });
+  const made = await useWorkspace.getState().create({ kind: "page", title: words, template, ...(await homeIn(page ?? undefined)) });
   if (!made) return false;
   useWorkspace.getState().toast(`Made “${titleOf(made.meta)}”`, {
     label: "Undo",

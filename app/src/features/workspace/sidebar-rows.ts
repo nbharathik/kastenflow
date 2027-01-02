@@ -85,21 +85,18 @@ export function matchTree(notes: readonly NoteMeta[], query: string, named: read
     show.add(path);
     open.add(path);
   };
-  const projectOf = (folder: string | null | undefined) => (folder ? index.projectNote.get(folder) : undefined);
   for (let i = 0; i < notes.length; i++) {
     if (!titles[i]!.includes(text)) continue;
     const note = notes[i]!;
     if (note.kind === "template") continue;
     show.add(note.path);
     for (const parent of ancestors(notes, note)) holder(parent.path);
-    const project = projectOf(note.project);
-    if (project && project.path !== note.path) holder(project.path);
   }
   for (const item of named) {
     if (!item.title.toLowerCase().includes(text)) continue;
     show.add(item.path);
-    const project = projectOf(item.project);
-    if (project) holder(project.path);
+    const project = item.project ? index.projectNote.get(item.project) : undefined;
+    if (project) for (const parent of [...ancestors(notes, project), project]) holder(parent.path);
   }
   return { query: text, show, open };
 }

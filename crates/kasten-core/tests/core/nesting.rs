@@ -112,18 +112,11 @@ fn refuses_what_cannot_hold_or_be_held() {
         (inner.meta.path.as_str(), "journal/2026/2026-09-23.md"),
         (
             inner.meta.path.as_str(),
-            "projects/photo-organiser/_project.md",
-        ),
-        (
-            inner.meta.path.as_str(),
             "projects/photo-organiser/cards/duplicate-score-sketch.md",
         ),
-        // Journal days and projects stay where they are.
+        // Journal days stay where they are (a project goes inside a page by
+        // its header alone: into_project.rs).
         ("journal/2026/2026-09-23.md", outer.meta.path.as_str()),
-        (
-            "projects/photo-organiser/_project.md",
-            outer.meta.path.as_str(),
-        ),
     ] {
         assert!(
             matches!(

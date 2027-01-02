@@ -26,13 +26,26 @@ fn destination(vault: &Vault, kind: &str, project: Option<&str>) -> Result<Strin
     let Some(project) = project else {
         return Ok("library".to_owned());
     };
-    let project = project_folder_in(vault, project)?;
+    Ok(below(&project_folder_in(vault, project)?, kind))
+}
+
+/// The folder a note of `kind` is in, in the project whose folder is `project`.
+pub(crate) fn below(project: &str, kind: &str) -> String {
     let sub = if matches!(kind, "card" | "highlight") {
         "cards"
     } else {
         "pages"
     };
-    Ok(format!("projects/{project}/{sub}"))
+    format!("projects/{project}/{sub}")
+}
+
+/// Whether a note of `kind` moves. Journal days, projects and saved chats
+/// live where their folder says.
+pub(crate) fn moves(kind: &str) -> bool {
+    !matches!(
+        kind,
+        "journal" | "project" | "template" | "chat" | AUTOMATION
+    )
 }
 
 /// The note and every sub-page below it, parents first.
@@ -176,22 +189,14 @@ fn file_into(
 ) -> Result<(NoteFile, Vec<(String, String)>)> {
     let note = vault.read(rel)?;
     let kind = note.meta.kind.as_str();
-    // Journal days, projects and saved chats live where their folder says.
-    if matches!(
-        kind,
-        "journal" | "project" | "template" | "chat" | AUTOMATION
-    ) || crate::vault::in_templates(rel)
-    {
+    if !moves(kind) || crate::vault::in_templates(rel) {
         return Err(Error::Invalid(format!("A {kind} note cannot move")));
     }
     // Every check first, so a refusal moves nothing.
     let mut plan = Vec::new();
     let mut planned = HashSet::new();
     for item in subtree(notes, &note.meta) {
-        if matches!(
-            item.kind.as_str(),
-            "journal" | "project" | "template" | "chat" | AUTOMATION
-        ) {
+        if !moves(&item.kind) {
             continue;
         }
         let dir = dir(&item.kind)?;
@@ -321,7 +326,10 @@ pub struct Nested {
     pub gave_id: Option<String>,
 }
 
-/// `nest_note` with every note's metadata given, before links are kept.
+/// `nest_note` with every note's metadata given, before links are kept. A
+/// project's page holds pages as any other does, and what goes inside it goes
+/// to the project. A project goes inside a page too: it keeps its folder, and
+/// only its page says where it is.
 pub fn nest_note_among(
     vault: &Vault,
     rel: &str,
@@ -331,7 +339,11 @@ pub fn nest_note_among(
 ) -> Result<Nested> {
     let note = vault.read(rel)?;
     let kind = note.meta.kind.as_str();
-    if !matches!(kind, "page" | "card") || crate::vault::in_templates(rel) {
+    let is_project = |note: &NoteMeta| {
+        note.kind == "project" && crate::studio::folder_of_page(&note.path).is_some()
+    };
+    let project = is_project(&note.meta);
+    if !(project || matches!(kind, "page" | "card")) || crate::vault::in_templates(rel) {
         return Err(Error::Invalid(format!(
             "A {kind} note cannot go inside a page"
         )));
@@ -348,17 +360,22 @@ pub fn nest_note_among(
         });
     };
     let holder = vault.read(parent)?;
-    if holder.meta.kind != "page" || crate::vault::in_templates(parent) {
+    let holds = holder.meta.kind == "page" || is_project(&holder.meta);
+    if !holds || crate::vault::in_templates(parent) {
         return Err(Error::Invalid("Only a page holds pages".to_owned()));
     }
-    if subtree(notes, &note.meta).iter().any(|n| n.path == parent) || parent == rel {
+    if crate::structure::within(notes, &note.meta, parent) {
         return Err(Error::Invalid(
             "A page cannot go inside itself or its own sub-page".to_owned(),
         ));
     }
     let gave_id = holder.meta.id.is_none().then(|| parent.to_owned());
     let id = crate::ops::ensure_id(vault, parent, now)?;
-    let (moved, moves) = file_note_among(vault, rel, holder.meta.project.as_deref(), notes)?;
+    let (moved, moves) = if project {
+        (note, Vec::new())
+    } else {
+        file_note_among(vault, rel, holder.meta.project.as_deref(), notes)?
+    };
     // If the parent key cannot be set the move goes back: not half nested.
     if let Err(err) = set_parent(vault, &moved.meta.path, Some(&id)) {
         undo_moves(vault, &moves);

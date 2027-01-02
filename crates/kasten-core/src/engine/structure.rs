@@ -13,7 +13,7 @@ use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::note::NoteFile;
 use crate::ops::{Kind, NewNote};
-use crate::structure::{order_text, ordered_ids};
+use crate::structure::{inside, order_text, ordered_ids};
 use crate::time::Instant;
 
 /// A project just made.
@@ -63,9 +63,10 @@ impl Kasten {
         self.nest_placed(actor, path, parent, now)
     }
 
-    /// Sets the order the sub-pages of the page at `parent` are shown in:
-    /// `ids` first, in that order, then the sub-pages it leaves out, by title.
-    /// An id that is not a sub-page is ignored; no ids at all goes back to
+    /// Sets the order the sub-pages of the page at `parent` are shown in, or
+    /// what is inside a project's page (`structure::inside`): `ids` first, in
+    /// that order, then the sub-pages it leaves out, by title. An id that is
+    /// not a sub-page is ignored; no ids at all goes back to
     /// alphabetical. Only `children_order` in the parent's frontmatter
     /// changes, nothing else in the file; one commit, and none when the order
     /// is already so.
@@ -77,7 +78,12 @@ impl Kasten {
         now: Instant,
     ) -> Result<NoteFile> {
         let holder = self.vault.read(parent)?;
-        if holder.meta.kind != "page" || crate::vault::in_templates(parent) {
+        let holds = match holder.meta.kind.as_str() {
+            "page" => !crate::vault::in_templates(parent),
+            "project" => crate::studio::folder_of_page(parent).is_some(),
+            _ => false,
+        };
+        if !holds {
             return Err(Error::Invalid(format!(
                 "Only a page has sub-pages to put in order, not a {} note",
                 holder.meta.kind
@@ -88,19 +94,10 @@ impl Kasten {
         }
         self.apply(actor, "reorder_children", false, now.millis, |vault| {
             let current = vault.read(parent)?;
-            let children = match current.meta.id.as_deref() {
-                Some(id) => self
-                    .index()
-                    .notes()?
-                    .into_iter()
-                    .filter(|note| note.parent.as_deref() == Some(id))
-                    .collect(),
-                None => Vec::new(),
-            };
             let wanted = if ids.is_empty() {
                 Vec::new()
             } else {
-                ordered_ids(ids, children)
+                ordered_ids(ids, inside(self.index().notes()?, &current.meta))
             };
             let text = match order_text(&current.text, &wanted)? {
                 Some(text) if wanted != current.meta.children_order => text,

@@ -94,8 +94,7 @@ function homeCrumb(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb {
 
 /** The way down to a page, and the page: its project and the pages above it, or the view it is found in. Home is at the top. */
 export function pagePath(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb[] {
-  const project = note.kind !== "project" && note.project ? projects(notes).find((p) => p.project === note.project) : undefined;
-  const above = [...(project ? [project] : []), ...ancestors(notes, note).filter((a) => a.path !== project?.path)];
+  const above = ancestors(notes, note);
   const way = above.length > 0 ? above.map((n) => noteCrumb(notes, n)) : isHomePath(notes, note.path) ? [] : [homeCrumb(notes, note)];
   return [...way, noteCrumb(notes, note)];
 }

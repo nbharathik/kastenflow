@@ -37,8 +37,11 @@ export function patch(prev: TreeIndex, before: readonly NoteMeta[], notes: reado
     if (index.titles.get(lower) === old) index.titles = new Map(index.titles).set(lower, next);
     if (next.project && index.projectNote.get(next.project) === old) index.projectNote = new Map(index.projectNote).set(next.project, next);
     index.children = replacedIn(index.children, next.parent, old, next);
-    index.projectPages = replacedIn(index.projectPages, next.project, old, next);
+    // It stands in the project it names, or in the one it lies in.
+    const named = next.parent ? prev.byId.get(next.parent)?.project : null;
+    for (const project of new Set([named ?? null, next.project])) index.projectPages = replacedIn(index.projectPages, project, old, next);
     index.projects = replaced(index.projects, old, next);
+    index.topProjects = replaced(index.topProjects, old, next);
     index.loose = replaced(index.loose, old, next);
     if (inOtherFolder(old.path)) index.folders = withNote(index.folders, old, next);
     index.journal = replaced(index.journal, old, next);

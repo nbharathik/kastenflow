@@ -7,7 +7,7 @@
 use std::fs;
 
 use crate::change_sets::{open, snapshot};
-use crate::comments::say;
+use crate::comments::{agent, say};
 use crate::common::{NOW, TempVault};
 use kasten_core::agent::AgentOp;
 use kasten_core::frontmatter::split;
@@ -172,24 +172,30 @@ fn only_a_page_holds_pages_and_only_a_page_or_card_goes_inside() {
     let (t, k, _s) = open();
     let inner = page(&k, "Inner", None, None);
     let before = snapshot(t.vault.root());
-    for into in [
-        "journal/2026/2026-09-23.md",
-        "projects/photo-organiser/_project.md",
-        "projects/photo-organiser/cards/duplicate-score-sketch.md",
+    for (who, into) in [
+        (Actor::Human, "journal/2026/2026-09-23.md"),
+        (
+            Actor::Human,
+            "projects/photo-organiser/cards/duplicate-score-sketch.md",
+        ),
+        (agent(), "projects/photo-organiser/_project.md"),
     ] {
         assert!(
-            k.set_parent(&Actor::Human, &inner.meta.path, Some(into), NOW)
+            k.set_parent(&who, &inner.meta.path, Some(into), NOW)
                 .is_err(),
             "{into}"
         );
     }
+    // For a person a project is a page with pages in it, which goes inside
+    // another and holds others (into_project.rs). An agent keeps the two apart.
     let outer = page(&k, "Outer", None, None);
-    for path in [
-        "journal/2026/2026-09-23.md",
-        "projects/photo-organiser/_project.md",
+    for (who, path) in [
+        (Actor::Human, "journal/2026/2026-09-23.md"),
+        (agent(), "journal/2026/2026-09-23.md"),
+        (agent(), "projects/photo-organiser/_project.md"),
     ] {
         assert!(
-            k.set_parent(&Actor::Human, path, Some(&outer.meta.path), NOW)
+            k.set_parent(&who, path, Some(&outer.meta.path), NOW)
                 .is_err(),
             "{path}"
         );

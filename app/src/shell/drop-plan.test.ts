@@ -51,6 +51,19 @@ describe("dropPlan", () => {
     expect(dropPlan(list, [at(list, "a").path], at(list, "c"), 0.9)).toMatchObject({ kind: "beside", moved: "a", target: "c", after: true, edge: "after" });
   });
 
+  it("puts a project's own pages in order, and what comes from elsewhere in that place", () => {
+    const lies = { project: "trip", kind: "page" } as const;
+    const list = [
+      ...notes(),
+      note("t", "Trip", { ...lies, kind: "project", path: "projects/trip/_project.md" }),
+      note("x", "Oslo", { ...lies, path: "projects/trip/pages/x.md" }),
+      note("y", "Rome", { ...lies, path: "projects/trip/pages/y.md" }),
+    ];
+    expect(dropPlan(list, [at(list, "y").path], at(list, "x"), 0.1)).toMatchObject({ kind: "beside", moved: "y", target: "x", after: false });
+    expect(dropPlan(list, [at(list, "o").path], at(list, "x"), 0.9)).toMatchObject({ kind: "out", parent: at(list, "t").path, edge: "after" });
+    expect(dropPlan(list, [at(list, "t").path], at(list, "x"), 0.9)).toMatchObject({ kind: "refuse" });
+  });
+
   it("does nothing for an edge drop that leaves the order as it is", () => {
     const list = notes();
     expect(dropPlan(list, [at(list, "a").path], at(list, "b"), 0.1)).toBeNull();

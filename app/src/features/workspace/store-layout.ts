@@ -6,6 +6,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { followOnBoards, moveKey } from "../boards/canvas/state/registry";
 import { stopLooking } from "../history/look-state";
 import { usePeek } from "../peek/store";
+import { followDrafts } from "./drafts";
 import { keepPane, keepYesterday } from "./earlier";
 import { settleStats } from "./note-stats";
 import { atHome, isHomePlace, withOwnHome } from "./home-page";
@@ -289,6 +290,7 @@ export function layoutSlice(set: Set, get: Get) {
           layout = tabs.renamePath(layout, from, to);
           moveKey(from, to);
         }
+        followDrafts(moves);
         followOnBoards(moves);
         if (layout !== get().layout) apply(layout);
         followLeft(moves);

@@ -20,10 +20,10 @@ import { useListKeys } from "../../../ui/useListKeys";
 import { DashCard, DashEmpty, MoreToggle } from "../../dashboard/DashCard";
 import { draggedNotes, dragNotes } from "../../workspace/drag";
 import { iconOf, titleOf } from "../../workspace/names";
-import { nestNote } from "../../workspace/placing";
+import { putInside } from "../../workspace/placing";
 import { moveBeside, moveStep } from "../../workspace/reorder";
 import { howFrom, useWorkspace } from "../../workspace/store";
-import { ancestors, isWithin, noteAt } from "../../workspace/tree";
+import { ancestors, holderOf, isWithin, noteAt } from "../../workspace/tree";
 import { newPage } from "../home-actions";
 import { togglePin } from "./actions";
 import { pinsOf } from "./choice";
@@ -43,12 +43,13 @@ interface Drop {
 /** Where a page dragged over the row of `target` would go, or null when it can't go there. */
 export function dropAt(notes: readonly NoteMeta[], path: string, target: NoteMeta, share: number): Side | null {
   const note = noteAt(notes, path);
-  if (!note || note.kind !== "page" || path === target.path || isWithin(notes, target.path, note)) return null;
-  // Only sub-pages of one page have an order; the project's own pages go by title.
-  const beside = note.parent !== null && note.parent === target.parent;
-  if (beside && share < 0.3) return "before";
-  if (beside && share > 0.7) return "after";
-  return note.parent !== null && note.parent === target.id ? null : "into";
+  if (!note || (note.kind !== "page" && note.kind !== "project") || path === target.path || isWithin(notes, target.path, note)) return null;
+  const holder = holderOf(notes, note);
+  if (holder && holder.path === holderOf(notes, target)?.path) {
+    if (share < 0.3) return "before";
+    if (share > 0.7) return "after";
+  }
+  return holder?.path === target.path ? null : "into";
 }
 
 export function PageTree({ project, folder }: { project: NoteMeta; folder: string }) {
@@ -124,7 +125,7 @@ export function PageTree({ project, folder }: { project: NoteMeta; folder: strin
     // It slides to its place from where it was let go.
     const row = (event.target as HTMLElement).closest("[data-row]")!;
     droppedAt(path, { y: event.clientY - row.getBoundingClientRect().height / 2 });
-    if (to.side === "into") void nestNote(path, to.id).then(() => setTreeOpen([to.id], true));
+    if (to.side === "into") void putInside(path, to.id).then(() => setTreeOpen([to.id], true));
     else void moveBeside(path, to.id, to.side === "after");
   };
 

@@ -179,6 +179,7 @@ mod index_narrow;
 mod index_safety;
 mod index_times;
 mod init;
+mod into_project;
 mod journal_templates;
 mod kept_out;
 mod kits;

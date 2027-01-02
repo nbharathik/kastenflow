@@ -18,6 +18,7 @@ import { showSpot, spotOfLink } from "../../sources/highlight-request";
 import { iconOf, titleOf } from "../names";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
+import { homeIn } from "../as-project";
 import { animationLinks } from "./animation-links";
 import { blockLinks } from "./block-links";
 import { boardLinks } from "./board-links";
@@ -25,7 +26,7 @@ import { databaseLinks } from "./database-links";
 import { deckLinks } from "./deck-links";
 import { diagramLinks } from "./diagram-links";
 import { moveBlockLinks } from "./move-blocks";
-import { HOLDS_PAGES, newPageHome } from "./new-page-home";
+import { HOLDS_PAGES } from "./new-page-home";
 import { pageFiles } from "./page-files";
 import { readLayout } from "./page-layout";
 import { smartLinks } from "./smart-links";
@@ -51,7 +52,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
           return null;
         }
         // A page's sub-page, or from a journal day or a card a page of its own.
-        const made = await workspace.create({ kind: "page", title, ...newPageHome(noteAt(workspace.notes, session.path)) }, false);
+        const made = await workspace.create({ kind: "page", title, ...(await homeIn(noteAt(workspace.notes, session.path))) }, false);
         if (made && open) useWorkspace.getState().openPath(made.meta.path, linksOpen);
         return made ? pageLink(made.meta, useWorkspace.getState().notes) : null;
       },

@@ -3,8 +3,7 @@
 // window's lists of notes and files.
 
 import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta, TaskRow } from "../../lib/vault/types";
-import { titleOf } from "../workspace/names";
-import { childrenOf, projectNotes } from "../workspace/tree";
+import { pagesIn } from "../workspace/tree";
 
 export interface ProjectParts {
   /** Pages and cards in the project, the project page left out, newest first. */
@@ -25,7 +24,6 @@ export interface ProjectParts {
   edited: number;
 }
 
-const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 const newest = (a: { modified: number }, b: { modified: number }) => b.modified - a.modified;
 
 export function partsOf(notes: readonly NoteMeta[], boards: readonly BoardInfo[], project: NoteMeta, decks: readonly DeckInfo[] = [], diagrams: readonly DiagramInfo[] = []): ProjectParts {
@@ -33,10 +31,7 @@ export function partsOf(notes: readonly NoteMeta[], boards: readonly BoardInfo[]
   const mine = folder ? notes.filter((n) => n.project === folder && n.path !== project.path && n.kind !== "template") : [];
   const pages = mine.filter((n) => n.kind === "page");
   const cards = mine.filter((n) => n.kind === "card" || n.kind === "highlight").sort(newest);
-  const top = projectNotes(notes, project)
-    .filter((n) => n.kind === "page")
-    .sort((a, b) => collator.compare(titleOf(a), titleOf(b)))
-    .map((note) => ({ note, children: childrenOf(notes, note).length }));
+  const top = pagesIn(notes, project).map((note) => ({ note, children: pagesIn(notes, note).length }));
   const own = folder ? boards.filter((b) => b.project === folder).sort(newest) : [];
   const ownDecks = folder ? decks.filter((d) => d.project === folder).sort(newest) : [];
   const ownDiagrams = folder ? diagrams.filter((d) => d.project === folder).sort(newest) : [];

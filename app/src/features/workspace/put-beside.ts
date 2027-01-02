@@ -4,7 +4,7 @@
 
 import type { BatchChange } from "../../lib/vault/batch-types";
 import { titleOf } from "./names";
-import { nestNote, spotOf, takeBackPlaced } from "./placing";
+import { placeInside, spotOf } from "./placing";
 import { moveBeside, storeOrder } from "./reorder";
 import { useWorkspace } from "./store";
 import { noteAt, treeOf } from "./tree";
@@ -13,27 +13,28 @@ import { still, type Say } from "./undo";
 /** Puts the page at `path` into the page at `holder`, before (or with `after`, behind) the sub-page at `target`. */
 export async function putBeside(path: string, target: string, after: boolean, holder: string, say: Say = useWorkspace.getState().toast): Promise<boolean> {
   const { notes } = useWorkspace.getState();
-  const spot = spotOf(notes, path);
+  const spot = JSON.stringify(spotOf(notes, path));
   const before = noteAt(notes, holder)?.childrenOrder ?? [];
-  const put = await nestNote(path, holder, false, say);
+  const put = await placeInside(path, holder, say);
   if (!put) return false;
-  await moveBeside(put.meta.path, target, after, true);
+  const { meta } = put.note;
+  await moveBeside(meta.path, put.at(target), after, true);
   // Told by its id, as it may be renamed until this is undone.
-  const into = () => treeOf(useWorkspace.getState().notes).byId.get(put.meta.parent ?? "");
+  const into = () => treeOf(useWorkspace.getState().notes).byId.get(meta.parent ?? "");
   const order = JSON.stringify(into()?.childrenOrder);
   const page = into();
-  say(`Put “${titleOf(put.meta)}” in “${page ? titleOf(page) : holder}”`, spot ? {
+  say(`Put “${titleOf(meta)}” in “${page ? titleOf(page) : holder}”`, {
     label: "Undo",
     run: async (say) => {
       const page = into();
       // An order the person changed since is theirs, and stays.
       if (page && JSON.stringify(page.childrenOrder) === order && !(await storeOrder(page.path, before, say))) return false;
-      return takeBackPlaced(put, spot, say);
+      return put.back(say);
     },
-    fits: () => still(put.meta, (n) => [n.project, n.parent]),
+    fits: () => still(meta, (n) => [n.project, n.parent]),
     again: (say) => putBeside(path, target, after, holder, say),
-    fitsAgain: () => JSON.stringify(spotOf(useWorkspace.getState().notes, path)) === JSON.stringify(spot),
-  } : undefined);
+    fitsAgain: () => JSON.stringify(spotOf(useWorkspace.getState().notes, path)) === spot,
+  });
   return true;
 }
 

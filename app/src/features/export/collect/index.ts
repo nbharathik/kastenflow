@@ -9,7 +9,7 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { sectionOf } from "../../pages/markdown/sections";
 import { shortAuthors, workOf } from "../../references/labels";
 import { titleOf } from "../../workspace/names";
-import { childrenOf, noteAt, projectNotes } from "../../workspace/tree";
+import { noteAt, rowsUnder } from "../../workspace/tree";
 import { readLayout } from "../../workspace/page/page-layout";
 import { languageOf } from "../language";
 import type { StillContext } from "../stills/registry";
@@ -83,12 +83,9 @@ export function readingOrder(notes: readonly NoteMeta[], project: NoteMeta): { n
     if (seen.has(note.path)) return;
     seen.add(note.path);
     out.push({ note, depth });
-    for (const child of childrenOf(notes, note)) add(child, depth + 1);
+    for (const child of rowsUnder(notes, note)) add(child, depth + 1);
   };
-  const all = projectNotes(notes, project);
-  const inside = new Set(all.map((n) => n.id).filter(Boolean));
-  for (const note of all) if (!note.parent || note.parent === project.id || !inside.has(note.parent)) add(note, 1);
-  for (const note of all) add(note, 1);
+  for (const note of rowsUnder(notes, project)) add(note, 1);
   return out;
 }
 

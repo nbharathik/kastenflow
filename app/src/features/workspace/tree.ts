@@ -7,7 +7,7 @@
 
 import { withoutPageEnding } from "../../lib/vault/note-name";
 import type { NoteMeta } from "../../lib/vault/types";
-import { treeOf } from "./tree-index";
+import { holderIn, treeOf } from "./tree-index";
 import { EMPTY } from "./tree-parts";
 
 export { build, treeOf } from "./tree-index";
@@ -25,6 +25,12 @@ export const templates = (notes: readonly NoteMeta[]) => treeOf(notes).templates
 export const templateName = (note: NoteMeta) => withoutPageEnding(note.path.slice("templates/".length));
 
 export const projects = (notes: readonly NoteMeta[]) => treeOf(notes).projects;
+
+/** The projects that are inside no other page. */
+export const topProjects = (notes: readonly NoteMeta[]) => treeOf(notes).topProjects;
+
+/** The page or project `note` is directly inside; undefined at the top. */
+export const holderOf = (notes: readonly NoteMeta[], note: NoteMeta): NoteMeta | undefined => holderIn(treeOf(notes), note);
 
 /** Sub-pages of `note`, by the id in their `parent` key. */
 export function childrenOf(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta[] {
@@ -51,28 +57,20 @@ export function goingWith(notes: readonly NoteMeta[], path: string): string[] {
   return [...out].map((n) => n.path);
 }
 
-/** A project's own pages and cards, sub-pages left to their parents. */
-export function projectNotes(notes: readonly NoteMeta[], project: NoteMeta): NoteMeta[] {
-  if (!project.project) return EMPTY;
-  const list = treeOf(notes).projectPages.get(project.project) ?? EMPTY;
-  return list.some((n) => n.path === project.path) ? list.filter((n) => n.path !== project.path) : list;
+/** All that is directly inside `note`, as the sidebar lists it under its row:
+ * the sub-pages of a page; of a project also what lies in its folder and is
+ * in no other page, its pages first and then its cards. */
+export function rowsUnder(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta[] {
+  const { projectNote, projectPages } = treeOf(notes);
+  const isProject = note.project !== null && projectNote.get(note.project)?.path === note.path;
+  return isProject ? (projectPages.get(note.project!) ?? EMPTY) : childrenOf(notes, note);
 }
 
-const joined = new WeakMap<NoteMeta[], { extra: NoteMeta[]; rows: NoteMeta[] }>();
-
-/** What nests under a row in the sidebar: a project's pages and cards, or
- * a page's sub-pages. The same array while those lists do not change. */
-export function rowsUnder(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta[] {
-  const subPages = childrenOf(notes, note);
-  if (note.kind !== "project") return subPages;
-  const own = projectNotes(notes, note);
-  if (subPages.length === 0) return own;
-  if (own.length === 0) return subPages;
-  const known = joined.get(own);
-  if (known?.extra === subPages) return known.rows;
-  const rows = [...own, ...subPages];
-  joined.set(own, { extra: subPages, rows });
-  return rows;
+/** The pages directly inside `note`. What lies in a project as a card is none of them, unless it was put inside its page. */
+export function pagesIn(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta[] {
+  const rows = rowsUnder(notes, note);
+  const loose = (n: NoteMeta) => n.kind === "card" && !(n.parent && n.parent === note.id);
+  return rows.some(loose) ? rows.filter((n) => !loose(n)) : rows;
 }
 
 /** Pages outside projects, the journal and the inbox. */
@@ -94,18 +92,14 @@ export function findByTitle(notes: readonly NoteMeta[], title: string): NoteMeta
   return treeOf(notes).titles.get(title.trim().toLowerCase());
 }
 
-/** The chain of parents above `note`, outermost first. */
+/** What `note` is in, outermost first: the pages above it, and its project among them. */
 export function ancestors(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta[] {
-  const { byId } = treeOf(notes);
+  const index = treeOf(notes);
   const out: NoteMeta[] = [];
   const seen = new Set<string>([note.path]);
-  let current = note;
-  while (current.parent) {
-    const parent = byId.get(current.parent);
-    if (!parent || seen.has(parent.path)) break;
-    seen.add(parent.path);
-    out.unshift(parent);
-    current = parent;
+  for (let at = holderIn(index, note); at && !seen.has(at.path); at = holderIn(index, at)) {
+    seen.add(at.path);
+    out.unshift(at);
   }
   return out;
 }
@@ -116,7 +110,7 @@ export function topmost(notes: readonly NoteMeta[], going: readonly NoteMeta[]):
   return going.filter((n) => !ancestors(notes, n).some((a) => paths.has(a.path)));
 }
 
-/** Whether `path` is `root` or sits below it in the sub-page tree. */
+/** Whether `path` is `root` or somewhere inside it. */
 export function isWithin(notes: readonly NoteMeta[], path: string, root: NoteMeta): boolean {
   const note = treeOf(notes).byPath.get(path);
   if (!note) return false;
@@ -125,17 +119,12 @@ export function isWithin(notes: readonly NoteMeta[], path: string, root: NoteMet
 
 let held: { notes: readonly NoteMeta[]; current: string | undefined; paths: Set<string> } | null = null;
 
-/** Rows that contain the open page and so stay expanded: its parents and
- * its project. Cached for the last notes and page asked about. */
+/** The rows that hold the open page: what it is in. Cached for the last notes
+ * and page asked about. */
 export function holders(notes: readonly NoteMeta[], current: string | undefined): Set<string> {
   if (held && held.notes === notes && held.current === current) return held.paths;
-  const paths = new Set<string>();
   const note = current ? treeOf(notes).byPath.get(current) : undefined;
-  if (note) {
-    for (const a of ancestors(notes, note)) paths.add(a.path);
-    const project = note.project ? treeOf(notes).projectNote.get(note.project) : undefined;
-    if (project && project.path !== note.path) paths.add(project.path);
-  }
+  const paths = new Set(note ? ancestors(notes, note).map((a) => a.path) : []);
   held = { notes, current, paths };
   return paths;
 }

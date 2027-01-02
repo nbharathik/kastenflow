@@ -10,7 +10,8 @@ import type { DragEvent } from "react";
 
 import { carriesNotes, draggedNotes, dragNotes, droppedNotes } from "../../features/workspace/drag";
 import { titleOf } from "../../features/workspace/names";
-import { nestable, nestNote } from "../../features/workspace/placing";
+import { makeRoom } from "../../features/workspace/as-project";
+import { nestable, putInside } from "../../features/workspace/placing";
 import { usePrefs } from "../../features/workspace/prefs";
 import { moveInto, moveProject } from "../../features/workspace/project-actions";
 import { projectKey } from "../../features/workspace/project-order";
@@ -50,8 +51,11 @@ async function land(landing: Landing, paths: readonly string[]): Promise<void> {
     if (!into) return;
     // A sub-page dragged along with its page stays in it.
     const going = nestable(ws.notes, topmost(ws.notes, paths.flatMap((path) => noteAt(ws.notes, path) ?? [])).map((n) => n.path), into);
-    if (going.length === 1) await nestNote(going[0]!.path, into.path);
-    else if (going.length > 1) await placeMany(going.map((n) => ({ kind: "set_parent", path: n.path, parent: into.path })), `into “${titleOf(into)}”`);
+    if (going.length === 1) return void (await putInside(going[0]!.path, into.path));
+    if (going.length === 0) return;
+    const moved = new Map((await makeRoom(into.path))?.moves);
+    const at = (path: string) => moved.get(path) ?? path;
+    await placeMany(going.map((n) => ({ kind: "set_parent", path: at(n.path), parent: at(into.path) })), `into “${titleOf(into)}”`);
     return;
   }
   const { target, after, holder } = landing;

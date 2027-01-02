@@ -19,7 +19,7 @@ import { moveProject, setArchived } from "../../features/workspace/project-actio
 import { groupOf, projectKey } from "../../features/workspace/project-order";
 import { moveStep, siblingsOf } from "../../features/workspace/reorder";
 import { useWorkspace } from "../../features/workspace/store";
-import { movable, projects, treeOf } from "../../features/workspace/tree";
+import { holderOf, movable, projects } from "../../features/workspace/tree";
 import { useShell } from "../../lib/store";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon, type IconName } from "../../ui/Icon";
@@ -83,6 +83,15 @@ function projectPlace(note: NoteMeta, row: SideRow, { projects: listed }: MenuAr
   ];
 }
 
+/** Takes the page out of the one it is in. What is directly in a project lies in its folder, and leaves that too. */
+function takeOutItem(note: NoteMeta): MenuItem[] {
+  const { notes, move } = useWorkspace.getState();
+  const holder = holderOf(notes, note);
+  const inFolder = holder?.kind === "project" && note.kind !== "project";
+  if (!holder || (inFolder && !movable(note))) return [];
+  return [{ label: `Take out of “${titleOf(holder)}”`, icon: icon("move-to"), onSelect: () => void (inFolder ? move(note.path, null) : nestNote(note.path, null)) }];
+}
+
 function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[] {
   const { path } = note;
   const { notes, duplicate } = useWorkspace.getState();
@@ -92,7 +101,6 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
   const pinned = pinnedPages.includes(path);
   const beside = siblingsOf(notes, note)?.list ?? [];
   const at = beside.findIndex((n) => n.path === path);
-  const holder = note.parent ? treeOf(notes).byId.get(note.parent) : undefined;
   // Its row in the list of projects, not one it has under Favourites or Recent.
   const listed = project && row.depth === (row.quiet ? 1 : 0) && row.section !== "Favourites" && row.section !== "Recent";
   const shared = [publishItem(note, icon("globe")), hiddenItem(path, titleOf(note))];
@@ -123,7 +131,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
           { label: "Move to…", icon: icon("move-to"), onSelect: () => useShell.getState().setMoving(path) },
         ]
       : []),
-    ...(holder?.kind === "page" && holder.path !== path ? [{ label: `Take out of “${titleOf(holder)}”`, icon: icon("move-to"), onSelect: () => void nestNote(path, null) }] : []),
+    ...takeOutItem(note),
     "divider",
     ...linkItem(path),
     ...homeItem(path),

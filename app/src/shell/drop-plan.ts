@@ -1,12 +1,13 @@
 // What dropping pages on a page row in the sidebar does, by where on the row
 // they land: the middle puts them inside it, the top or bottom edge puts them
-// before or after it: reordering among sub-pages of the same page, otherwise
-// into the row's own page, or out to a page of their own when it has none.
+// before or after it: reordering among the pages of the same page or project,
+// otherwise into the one the row is in, or out to a page of their own when it
+// is in none.
 
 import type { NoteMeta } from "../lib/vault/types";
 import { nestable } from "../features/workspace/placing";
 import { siblingsOf } from "../features/workspace/reorder";
-import { noteAt, treeOf } from "../features/workspace/tree";
+import { holderOf, isWithin, noteAt } from "../features/workspace/tree";
 import { movedIds } from "../features/workspace/tree-order";
 
 export type Edge = "before" | "after";
@@ -32,7 +33,7 @@ export function dropPlan(notes: readonly NoteMeta[], paths: readonly string[] | 
   if (!dragged) return edge ? null : { kind: "into" };
   // Passing over the row being dragged is not a drop on it.
   if (dragged.some((n) => n.path === into.path)) return null;
-  const cyclic = dragged.some((n) => isInside(notes, into, n));
+  const cyclic = dragged.some((n) => isWithin(notes, into.path, n));
   if (!edge || dragged.length !== 1) {
     if (cyclic && nestable(notes, paths!, into).length === 0) return { kind: "refuse", why: CYCLE };
     return nestable(notes, paths!, into).length > 0 ? { kind: "into" } : null;
@@ -41,23 +42,13 @@ export function dropPlan(notes: readonly NoteMeta[], paths: readonly string[] | 
   const moved = dragged[0]!;
   const beside = siblingsOf(notes, into);
   if (beside) {
-    if (cyclic || isInside(notes, beside.holder, moved)) return { kind: "refuse", why: CYCLE };
-    if (moved.parent === beside.holder.id) {
+    if (cyclic || isWithin(notes, beside.holder.path, moved)) return { kind: "refuse", why: CYCLE };
+    if (holderOf(notes, moved)?.path === beside.holder.path) {
       const ids = moved.id && into.id ? movedIds(beside.list, moved.id, into.id, edge === "after") : null;
       return ids ? { kind: "beside", moved: moved.id!, target: into.id!, after: edge === "after", edge } : null;
     }
     return moved.kind === "page" || moved.kind === "card" ? { kind: "out", path: moved.path, parent: beside.holder.path, edge } : null;
   }
-  // A row that is not inside a page: a sub-page dropped on its edge comes out.
-  const holder = moved.parent ? treeOf(notes).byId.get(moved.parent) : undefined;
-  return holder?.kind === "page" && holder.path !== moved.path ? { kind: "out", path: moved.path, parent: null, edge } : null;
-}
-
-/** Whether `inner` is `outer` or sits below it in the sub-page tree. */
-function isInside(notes: readonly NoteMeta[], inner: NoteMeta, outer: NoteMeta): boolean {
-  const { byId } = treeOf(notes);
-  for (let at: NoteMeta | undefined = inner, steps = 0; at && steps < 64; at = at.parent ? byId.get(at.parent) : undefined, steps++) {
-    if (at.path === outer.path) return true;
-  }
-  return false;
+  // A row that is not inside a page: what is in one comes out on its edge.
+  return holderOf(notes, moved) ? { kind: "out", path: moved.path, parent: null, edge } : null;
 }

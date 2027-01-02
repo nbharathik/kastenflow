@@ -94,6 +94,7 @@ const RULES = {
   nest: "own",
   reorderChildren: "own",
   convert: "own",
+  pageToProject: "make",
   duplicate: "make",
   trash: "own",
   applyTemplate: "own",
@@ -128,6 +129,8 @@ export interface DraftHooks {
   onMade(draft: string, note: NoteFile): void;
   /** The person's day, YYYY-MM-DD. */
   today?: () => string;
+  /** Has the page at `parent` ready to hold the one a draft becomes (as-project.ts), and says where it is then. */
+  inside?: (parent: string) => Promise<string>;
 }
 
 /** What a draft of a journal day needs; loaded with the first one. */
@@ -149,6 +152,13 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
     return draftFile(path, starts);
   }
 
+  /** The page a draft was opened in, as it is by now: written itself, and ready to hold another. Nothing when the first input says where the page goes. */
+  async function within({ parent }: Partial<NewNote>, first: Partial<NewNote>): Promise<Partial<NewNote>> {
+    if (!parent || first.parent !== undefined || first.project !== undefined) return {};
+    const at = await real(parent);
+    return { parent: (await hooks.inside?.(at)) ?? at };
+  }
+
   /** Makes the draft's page, once, with what its first input brings. */
   function make(path: string, first: Partial<NewNote> = {}): Promise<NoteFile> {
     const done = madeOf(path);
@@ -157,7 +167,7 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
     if (!pending) {
       const spec = draftSpec(path) ?? { kind: "page", title: "" };
       const { day, ...plain } = spec;
-      const page = day ? days().then((d) => d.makeDay(client, day, shown.get(path) ?? "", first, plain.project)) : client.create({ ...plain, date: today(), ...first });
+      const page = day ? days().then((d) => d.makeDay(client, day, shown.get(path) ?? "", first, plain.project)) : within(plain, first).then((home) => client.create({ ...plain, ...home, date: today(), ...first }));
       pending = page.then((note) => {
         markMade(path, note);
         hooks.onMade(path, note);

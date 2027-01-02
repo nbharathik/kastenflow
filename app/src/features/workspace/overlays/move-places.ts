@@ -5,7 +5,7 @@
 import type { NoteMeta } from "../../../lib/vault/types";
 import { lineIcon } from "../../../ui/glyph";
 import { iconOf, titleOf } from "../names";
-import { nestable, nestNote } from "../placing";
+import { nestable, nestNote, putInside } from "../placing";
 import { useWorkspace } from "../store";
 import { projects, treeOf } from "../tree";
 import { whereOf } from "../where";
@@ -82,7 +82,7 @@ export async function goTo(path: string, go: Go): Promise<void> {
   if (go.kind === "move") {
     await ws.move(path, go.project);
   } else if (go.kind === "nest") {
-    await nestNote(path, go.parent);
+    await (go.parent === null ? nestNote(path, null) : putInside(path, go.parent));
   } else {
     const made = await ws.create({ kind: "project", title: go.title, template: null }, false);
     if (made?.meta.project) await ws.move(path, made.meta.project);

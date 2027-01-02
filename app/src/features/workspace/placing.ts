@@ -1,8 +1,9 @@
 // Where a note sits (its project and the page it is in), putting a page
-// inside another as in Notion, and putting a note back where it sat, so a
-// move or a nest can be undone from its notice.
+// inside another as in Notion, which makes that one a project, and putting a
+// note back where it sat, so a move or a nest can be undone from its notice.
 
 import type { NoteMeta, Placed, Renamed } from "../../lib/vault/types";
+import { makeRoom, onlyRoom } from "./as-project";
 import { titleOf } from "./names";
 import { followMoved } from "../pick/follow-moved";
 import { flushOpenPage, pagesMoved } from "./page/open-page";
@@ -31,19 +32,21 @@ export function spotOf(notes: readonly NoteMeta[], path: string): Spot | null {
   return { project: note.project ?? null, parent: parent && parent.path !== note.path ? parent.path : null, inbox: note.path.startsWith("inbox/"), folder: folderOf(note.path) };
 }
 
-/** The notes among `paths` that can go inside the page `into`: pages and
- * cards, not it, not in it already, and not a page it is inside. */
+/** The notes among `paths` that can go inside the page `into`: pages, cards
+ * and projects, not it, not in it already, and not a page it is inside. */
 export function nestable(notes: readonly NoteMeta[], paths: readonly string[], into: NoteMeta): NoteMeta[] {
   return paths
     .map((path) => noteAt(notes, path))
-    .filter((n): n is NoteMeta => n !== undefined && (n.kind === "page" || n.kind === "card") && n.path !== into.path)
+    .filter((n): n is NoteMeta => n !== undefined && ["page", "card", "project"].includes(n.kind) && n.path !== into.path)
     .filter((n) => !(into.id && n.parent === into.id) && !isWithin(notes, into.path, n));
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Puts the page at `path` inside the page at `parent`, or with null makes
- * it a page of its own; the notice offers Undo unless `undo` is false. */
+ * it a page of its own; the notice offers Undo unless `undo` is false. The
+ * page it goes into stays what it is, as a database's rows do with what is
+ * inside them: where the person puts a page into another, it is `putInside`. */
 export async function nestNote(path: string, parent: string | null, undo = true, say: Say = useWorkspace.getState().toast): Promise<Placed | null> {
   const ws = useWorkspace.getState();
   if (!ws.client) return null;
@@ -69,6 +72,49 @@ export async function nestNote(path: string, parent: string | null, undo = true,
     } : undefined);
   }
   return note;
+}
+
+/** A page that was put inside another. */
+export interface PutIn {
+  note: Placed;
+  /** Where the page that was at `path` is, as the one it went into may have become a project for it, which moves what is in it. */
+  at(path: string): string;
+  /** Takes it out again, and makes the project it was put into the page it was. */
+  back(say: Say): Promise<boolean>;
+}
+
+/** Puts the page at `path` inside the page at `parent`, which is a project from then on (as-project.ts), without a notice but for what went wrong. */
+export async function placeInside(path: string, parent: string, say: Say = useWorkspace.getState().toast): Promise<PutIn | null> {
+  const room = await makeRoom(parent);
+  const moves = new Map(room?.moves);
+  const at = (path: string) => moves.get(path) ?? path;
+  const spot = spotOf(useWorkspace.getState().notes, at(path));
+  const note = await nestNote(at(path), at(parent), false, say);
+  if (!note || !spot) return null;
+  const back = async (say: Say) => {
+    if (!(await takeBackPlaced(note, spot, say))) return false;
+    // What was put in it since keeps it a project.
+    if (room && (await onlyRoom(room))) await takeBackMoves(room.commit, room.moves).catch(() => false);
+    return true;
+  };
+  return { note, at, back };
+}
+
+/** Puts the page at `path` inside the page at `parent`, which is a project from then on. One Undo takes both back. */
+export async function putInside(path: string, parent: string, say: Say = useWorkspace.getState().toast): Promise<Placed | null> {
+  const spot = JSON.stringify(spotOf(useWorkspace.getState().notes, path));
+  const put = await placeInside(path, parent, say);
+  if (!put) return null;
+  const { meta } = put.note;
+  const into = noteAt(useWorkspace.getState().notes, put.at(parent));
+  say(`Put “${titleOf(meta)}” in “${into ? titleOf(into) : parent}”`, {
+    label: "Undo",
+    run: put.back,
+    fits: () => still(meta, (n) => [n.project, n.parent]),
+    again: (say) => putInside(path, parent, say),
+    fitsAgain: () => JSON.stringify(spotOf(useWorkspace.getState().notes, path)) === spot,
+  });
+  return put.note;
 }
 
 /** Takes a move or a nesting back. Its commit gives back every byte and the folder it came from; without one, or when
