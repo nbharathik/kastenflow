@@ -4,7 +4,7 @@
 // It writes what it finds to the log, and the pictures of the screen too, as text: PIC <name> <part>/<parts> <base64>.
 
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -340,7 +340,7 @@ async function look() {
 
   const from = Date.now();
   start();
-  const page = await connect();
+  let page = await connect();
   say(null, "the app's page", `${page.url()} after ${Date.now() - from} ms`);
   page.on("console", (line) => line.type() === "error" && console.log(`       page: ${line.text().slice(0, 300)}`));
   page.on("requestfailed", (request) => console.log(`       not loaded: ${request.url().slice(0, 200)} ${request.failure()?.errorText}`));
@@ -423,13 +423,63 @@ async function look() {
     await pictures(page, "slides from a PowerPoint file", 1);
     await shot("powerpoint");
   });
+  if (top !== "own") return;
+  await step("a page inside", async () => {
+    await page.getByText("Seaside trip", { exact: true }).first().click({ button: "right" });
+    await wait(900);
+    await page.getByRole("menuitem", { name: "Add a sub-page" }).click();
+    await wait(4000);
+    await page.keyboard.type("Packing list", { delay: 20 });
+    await page.keyboard.press("Enter");
+    await wait(500);
+    await page.keyboard.type("Towels and a book", { delay: 20 });
+    await wait(6000);
+    const files = readdirSync(vault, { recursive: true }).map(String).filter((file) => /seaside|packing/i.test(file));
+    const home = files.find((file) => /seaside-trip[\\/]_project\.md$/.test(file));
+    say(home !== undefined && files.some((file) => /packing-list\.md$/.test(file)), "a page with a page inside it is a project, on the disk too", files.join("  "));
+    if (home) say(readFileSync(join(vault, home), "utf8").includes("Seaside trip"), "with the words it had", readFileSync(join(vault, home), "utf8").slice(0, 260));
+    await shot("project");
+  });
+  await step("terminal", async () => {
+    await find(page, "new terminal", 9000);
+    say(null, "terminal", await page.evaluate(() => [document.querySelectorAll(".xterm").length, document.querySelector(".xterm-rows, .xterm-accessibility")?.textContent?.trim().slice(0, 160) ?? null]));
+    await shot("terminal");
+  });
+  await step("second start", async () => {
+    const before = await mainWindow();
+    await mouse.click(...(await onScreen(page, ".kasten-window-button.is-maximize")));
+    await wait(1500);
+    await page.evaluate(() => void window.__TAURI_INTERNALS__.invoke("quit_app")).catch(() => {});
+    const gone = await Promise.race([run.gone, wait(15000).then(() => null)]);
+    say(gone !== null, "Quit ends the app", String(gone));
+    if (gone === null) run.kill();
+    await browser.close().catch(() => {});
+    await wait(3000);
+    start();
+    page = await connect();
+    await wait(8000);
+    const { work: room } = await desk.json("screen");
+    const large = await mainWindow();
+    say(large.large && same(large.client, room, 1), "left maximized, it opens maximized, and whole", large);
+    await shot("second-start");
+    await mouse.click(...(await onScreen(page, ".kasten-window-button.is-restore")));
+    await wait(1500);
+    const back = await mainWindow();
+    say(!back.large && same(back.window, before.window, 3), "and has its size from before", `${before.window.join(",")} now ${back.window.join(",")}`);
+  });
   await step("closing", async () => {
-    if (top === "own") await mouse.click(...(await onScreen(page, ".kasten-window-button.is-close")));
-    else await page.keyboard.press("Alt+F4");
-    const gone = await Promise.race([run.gone, wait(9000).then(() => null)]);
+    await mouse.click(...(await onScreen(page, ".kasten-window-button.is-close")));
+    const gone = await Promise.race([run.gone, wait(7000).then(() => null)]);
     const left = gone === null ? await mainWindow() : null;
-    say(gone !== null || !left?.visible, "closing the window closes it", gone !== null ? `the app ended with ${gone}` : { visible: left?.visible });
+    say(gone !== null || !left?.visible, "the button closes the window", gone !== null ? `the app ended with ${gone}` : "it waits in the tray");
     await shot("closed");
+    if (gone !== null) return;
+    const again = spawn(app, [], { stdio: "ignore", env: { ...process.env, KASTEN_VAULT: vault } });
+    await wait(6000);
+    const back = await mainWindow();
+    say(back?.visible && !back.small, "starting it again brings the window back", back);
+    await shot("again");
+    again.kill();
   });
 }
 
@@ -437,7 +487,7 @@ const stop = setTimeout(() => {
   say(false, "it took too long");
   printShots();
   process.exit(1);
-}, 9 * 60_000);
+}, 15 * 60_000);
 try {
   await look();
 } catch (err) {

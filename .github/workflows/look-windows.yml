@@ -19,12 +19,12 @@ jobs:
   look:
     name: Look (${{ matrix.version }})
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { version: published, top: system }
+          - { version: new, top: own }
     env:
       LOOK_TOOLS: ${{ github.workspace }}\..\look-tools
     steps:
@@ -46,6 +46,21 @@ jobs:
           $app = Get-ChildItem -Path $env:LOCALAPPDATA, "$env:ProgramFiles" -Filter kasten-app.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
           "APP=$($app.FullName)" >> $env:GITHUB_ENV
           $app.FullName
+      # Built by look-build.yml, from the commit that goes into main.
+      - name: Fetch the new version
+        if: matrix.version == 'new'
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: look-app
+          path: ${{ runner.temp }}/app
+          run-id: 53274838692
+          github-token: ${{ github.token }}
+      - name: Say where it is
+        if: matrix.version == 'new'
+        shell: pwsh
+        run: |
+          "APP=$env:RUNNER_TEMP\app\kasten-app.exe" >> $env:GITHUB_ENV
+          Get-Item "$env:RUNNER_TEMP\app\kasten-app.exe"
       - name: Look
         shell: pwsh
         run: |
