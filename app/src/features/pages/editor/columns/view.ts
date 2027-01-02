@@ -7,7 +7,7 @@ import type { EditorView, NodeView, ViewMutationRecord } from "@milkdown/kit/pro
 import { $view } from "@milkdown/kit/utils";
 
 import { el } from "../ui/dom";
-import { asPercent, dragGutter, ratioAfterDrag } from "./drag";
+import { asPercent, dragGutter, GAP, leastShare, ratioAfterDrag, roomFor } from "./drag";
 import { setColumnsRatio } from "./ops";
 import { columnsSchema } from "./node";
 import { formatRatio, MIN_SHARE, parseRatio } from "./serialize";
@@ -15,8 +15,6 @@ import "./columns.css";
 
 /** How far an arrow key moves a gutter, in percent of the whole. */
 const NUDGE = 5;
-/** The columns' gap in pixels, as columns.css sets it. */
-const GAP = 32;
 
 class ColumnsView implements NodeView {
   readonly dom: HTMLElement;
@@ -65,13 +63,20 @@ class ColumnsView implements NodeView {
   }
 
   private render(): void {
-    this.show(this.parts());
+    const parts = this.parts();
+    // Not while a gutter is dragged: they would fold under the pointer.
+    this.dom.dataset.room = String(roomFor(parts));
+    this.show(parts);
+  }
+
+  /** How wide they are together, in pixels. */
+  private width(): number {
+    return this.contentDOM.getBoundingClientRect().width;
   }
 
   /** Draws the columns at these widths (not yet written to the page). */
   private show(parts: readonly number[]): void {
     const count = parts.length;
-    this.dom.dataset.count = count > 3 ? "many" : String(count);
     this.contentDOM.style.setProperty("--kf-columns", parts.map((p) => `minmax(0, ${p}fr)`).join(" "));
     while (this.handles.length > count - 1) this.handles.pop()!.remove();
     while (this.handles.length < count - 1) this.handles.push(this.addHandle(this.handles.length));
@@ -109,7 +114,7 @@ class ColumnsView implements NodeView {
     event.preventDefault();
     handle.focus();
     const start = this.parts();
-    const room = this.contentDOM.getBoundingClientRect().width - GAP * (start.length - 1);
+    const width = this.width();
     this.dom.classList.add("is-resizing");
     const end = () => {
       this.dom.classList.remove("is-resizing");
@@ -118,7 +123,8 @@ class ColumnsView implements NodeView {
     this.stop = dragGutter(event, handle, {
       start,
       cut,
-      room,
+      room: width - GAP * (start.length - 1),
+      least: leastShare(width, start.length),
       onMove: (parts) => this.show(parts),
       onDrop: (parts) => {
         end();
@@ -138,7 +144,8 @@ class ColumnsView implements NodeView {
     if (step === 0 && event.key !== "Home") return;
     event.preventDefault();
     event.stopPropagation();
-    this.write(step === 0 ? this.parts().map(() => 1) : ratioAfterDrag(this.parts(), cut, step));
+    const parts = this.parts();
+    this.write(step === 0 ? parts.map(() => 1) : ratioAfterDrag(parts, cut, step, leastShare(this.width(), parts.length)));
   }
 }
 

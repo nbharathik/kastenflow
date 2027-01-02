@@ -87,8 +87,8 @@ export function AskAnimation({ request, onClose }: { request: AskRequest; onClos
   const runs = Boolean(shown) && !shown?.result?.error;
   const changed = !request.from || at > 0;
   return (
-    <Modal labelledBy={heading} onClose={onClose} className="kasten-ask">
-      <header className="kasten-ask-head">
+    <Modal labelledBy={heading} onClose={onClose} className="kasten-animation-ask">
+      <header className="kasten-animation-ask-head">
         <h2 id={heading}>{shown ? shown.settings.title : "Make an animation"}</h2>
         {versions.length > 1 && (
           <>
@@ -101,20 +101,20 @@ export function AskAnimation({ request, onClose }: { request: AskRequest; onClos
       {shown ? <Living program={shown} /> : doing && <div className="kasten-animation-room">{<DoingLine now={doing} />}</div>}
       {shown && !doing && <Remains result={shown.result} />}
       {doing ? (
-        <div className="kasten-ask-row">
+        <div className="kasten-animation-ask-row">
           <span className="is-wide">{shown && <DoingLine now={doing} />}</span>
           <Button icon="stop" onClick={() => stopMaking(key)}>
             Stop
           </Button>
         </div>
       ) : (
-        <div className="kasten-ask-row">
+        <div className="kasten-animation-ask-row">
           <Words label={changing ? "Change it" : "What should it show?"} value={words} disabled={busy} onChange={setWords} onSend={send} />
           <IconButton icon="send" label={changing ? "Change it" : "Make it"} primary disabled={!words.trim() || busy} onClick={() => send()} />
         </div>
       )}
       {!doing && !words && (!shown || anew || (request.from && at === 0)) && (
-        <div className="kasten-ask-ideas" role="group" aria-label="Ideas">
+        <div className="kasten-animation-ask-ideas" role="group" aria-label="Ideas">
           {ideasFor(anew ? { context: request.context } : request).map((idea) => (
             <Chip key={idea} onClick={() => send(idea)}>
               {idea}
@@ -128,7 +128,7 @@ export function AskAnimation({ request, onClose }: { request: AskRequest; onClos
         </p>
       )}
       {setup && (
-        <div className="kasten-ask-row" role="alert">
+        <div className="kasten-animation-ask-row" role="alert">
           <p className="is-wide text-13 text-muted">Add an AI provider to write animations.</p>
           <Button
             onClick={() => {
@@ -141,7 +141,7 @@ export function AskAnimation({ request, onClose }: { request: AskRequest; onClos
         </div>
       )}
       {shown && !doing && (
-        <div className="kasten-ask-row">
+        <div className="kasten-animation-ask-row">
           {!request.from && !anew && (
             <Button tone="quiet" onClick={() => setAnew(true)}>
               New one

@@ -85,7 +85,7 @@ describe("design tokens", () => {
       "features/tags/views/table/table.css",
       "features/tags/views/kanban/cards.css",
       "features/tags/views/kanban/board.css",
-      "features/pages/editor/blocks/database-embed.css",
+      "features/pages/editor/blocks/live-embed.css",
     ]);
     const paths = STYLES.filter((path) => listed.has(relative(SRC, path).replaceAll("\\", "/")));
     expect(paths).toHaveLength(listed.size);

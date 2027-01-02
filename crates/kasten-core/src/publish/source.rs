@@ -102,7 +102,9 @@ fn is_journal(note: &NoteMeta) -> bool {
 fn stays_by_kind(note: &NoteMeta) -> Option<LeftOutWhy> {
     if is_journal(note) {
         Some(LeftOutWhy::Journal)
-    } else if never(note) || note.kind == "project" || note.path.starts_with("inbox/") {
+    } else if note.kind == "project" {
+        Some(LeftOutWhy::Project)
+    } else if never(note) || note.path.starts_with("inbox/") {
         Some(LeftOutWhy::File)
     } else {
         None
@@ -175,7 +177,7 @@ impl<'a> Tree<'a> {
     /// All that belongs to what is asked for, the asked page first.
     fn belongs(&self, ask: &PublishAsk, root: &'a NoteMeta) -> Vec<&'a NoteMeta> {
         let mut found = Walk::default();
-        let project = ask.kind == PublishKind::Project;
+        let project = ask.whole_project();
         if !project && !ask.subpages {
             return vec![root];
         }
@@ -361,7 +363,8 @@ fn pages(vault: &Vault, tree: &Tree, ask: &PublishAsk) -> Result<PublishSource, 
     Ok(out)
 }
 
-/// The item published before that `source` is.
+/// The item published before that `source` is. A page with pages inside it is
+/// a project, so what went out as the one may go out as the other.
 pub(crate) fn item_of<'a>(source: &PublishSource, items: &'a [Item]) -> Option<&'a Item> {
     let root = source.pages.first()?;
     items.iter().find(|item| {
@@ -369,7 +372,7 @@ pub(crate) fn item_of<'a>(source: &PublishSource, items: &'a [Item]) -> Option<&
             path: item.path.clone(),
             ..page.clone()
         });
-        item.kind == source.kind
+        (item.kind == PublishKind::Deck) == (source.kind == PublishKind::Deck)
             && slugs::paired(first.as_slice(), &[(root.id.as_deref(), &root.path)])[0].is_some()
     })
 }

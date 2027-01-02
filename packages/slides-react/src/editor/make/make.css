@@ -1,0 +1,319 @@
+/* The window something new is made in: its kinds along the top, how it will look at the left, and what goes in it at the right. It has one
+   size for everything that is made in it, and what does not fit scrolls inside. */
+.ks-dialog:has(.ks-mk) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ks-dialog-body:has(> .ks-mk),
+.ks-mk {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.ks-mk {
+  gap: 14px;
+  outline: none;
+}
+.ks-mk-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 16px;
+  height: min(460px, 100vh - 250px);
+  min-height: 200px;
+}
+.ks-mk-view {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--ks-line);
+  border-radius: var(--ks-radius-md);
+  background: var(--ks-canvas);
+}
+.ks-mk-part {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--ks-radius);
+}
+.ks-mk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  min-height: 0;
+  /* The ring round a field at the edge is not cut off. */
+  margin: -3px;
+  padding: 3px max(0px, calc(3px - var(--bar, 0px))) 3px 3px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+/* The choices along the top. */
+.ks-mk-tiles {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 6px;
+}
+.ks-mk-tiles.is-bare {
+  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+}
+.ks-mk-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 4px 6px;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius-md);
+  cursor: pointer;
+}
+.ks-mk-tiles.is-bare > .ks-mk-tile {
+  align-items: stretch;
+  padding: 6px;
+}
+.ks-mk-tile > input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.ks-mk-tile:hover {
+  background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
+}
+.ks-mk-tile:has(> :checked) {
+  border-color: var(--ks-accent);
+  background: var(--ks-soft);
+  box-shadow: inset 0 0 0 1px var(--ks-accent);
+}
+.ks-mk-tile:has(> :focus-visible) {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 2px;
+}
+.ks-mk-tile:has(> :disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+.ks-mk-picture {
+  display: grid;
+  place-items: center;
+  height: 38px;
+}
+.ks-mk-tiles.is-bare .ks-mk-picture {
+  place-items: stretch;
+  height: auto;
+}
+.ks-mk-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-mk-formula {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+/* The small drawings on them. */
+.ks-mk-drawn :is(.is-first, .is-second, .is-third) {
+  stroke: none;
+}
+.ks-mk-drawn .is-first {
+  fill: var(--ks-accent);
+}
+.ks-mk-drawn .is-second {
+  fill: color-mix(in oklab, var(--ks-muted) 55%, transparent);
+}
+.ks-mk-drawn .is-third {
+  fill: color-mix(in oklab, var(--ks-muted) 28%, transparent);
+}
+.ks-mk-drawn :is(.is-first-line, .is-second-line, .is-arrow, .is-floor) {
+  fill: none;
+  stroke: var(--ks-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ks-mk-drawn :is(.is-second-line, .is-arrow) {
+  stroke: color-mix(in oklab, var(--ks-muted) 65%, transparent);
+}
+.ks-mk-drawn :is(.is-arrow, .is-floor) {
+  stroke-width: 1.4;
+}
+.ks-mk-drawn .is-floor {
+  stroke: var(--ks-line-strong);
+}
+
+/* What is filled in. */
+.ks-mk-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ks-mk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+.ks-mk-head > h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ks-mk-says {
+  min-height: 17px;
+  margin: 0;
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-mk .ks-chs-wrap {
+  max-height: 230px;
+  margin: 0;
+}
+.ks-mk .ks-sp-section.is-plain {
+  border: 0;
+}
+.ks-mk .ks-sp-section.is-plain > .ks-sp-section-body {
+  padding: 0;
+}
+
+/* The size of a table, and its parts beside it. */
+.ks-mk-beside {
+  display: flex;
+  gap: 20px;
+}
+.ks-mk-size {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+}
+.ks-mk-size > .ks-mk-says {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ks-mk-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 20px);
+  gap: 3px;
+}
+.ks-mk-cell {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: 3px;
+  background: var(--ks-canvas);
+  cursor: pointer;
+}
+.ks-mk-cell.is-in {
+  border-color: var(--ks-accent);
+  background: var(--ks-soft);
+}
+.ks-mk-cell:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 1px;
+}
+.ks-mk-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The cells of a table. */
+.ks-mk-cells {
+  max-height: 260px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius-md);
+}
+.ks-mk-cells > table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.ks-mk-cells td {
+  min-width: 84px;
+  padding: 0;
+  border-right: 1px solid var(--ks-line);
+  border-bottom: 1px solid var(--ks-line);
+}
+.ks-mk-cells td:last-child {
+  border-right: 0;
+}
+.ks-mk-cells tr:last-child > td {
+  border-bottom: 0;
+}
+.ks-mk-cells input {
+  display: block;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ks-ink);
+  font: inherit;
+}
+.ks-mk-cells .is-head input {
+  background: var(--ks-panel);
+  font-weight: 600;
+}
+.ks-mk-cells input:focus {
+  box-shadow: inset 0 0 0 2px var(--ks-accent);
+}
+
+/* How a diagram is written. */
+.ks-mk-how {
+  display: grid;
+  gap: 2px 0;
+  margin: 0;
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-mk-how dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--ks-ink);
+}
+.ks-mk-how dd {
+  margin: 0 0 8px;
+}
+
+/* A narrow window has them under one another and scrolls them, with the buttons always in sight below. */
+@media (max-width: 860px) {
+  .ks-mk {
+    margin: -3px;
+    padding: 3px;
+    overflow: auto;
+    scrollbar-gutter: stable;
+  }
+  .ks-mk-body {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    height: auto;
+  }
+  .ks-mk-view {
+    flex: none;
+    height: 220px;
+  }
+  .ks-mk-panel {
+    overflow: visible;
+  }
+}

@@ -1,6 +1,7 @@
 /* Calculated values and the formula field: tokens only. */
 
 .kasten-formula-cue {
+  display: inline-block;
   flex: none;
   width: 11px;
   height: 11px;

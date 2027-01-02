@@ -11,7 +11,6 @@ import "./changes.css";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { FoldBox } from "../../../lib/FoldBox";
-import { glideDetails } from "../../../lib/fold-glide";
 import { lazyNow } from "../../../lib/lazy-now";
 import { Icon } from "../../../ui/Icon";
 import { Words } from "../../../ui/Words";
@@ -51,7 +50,7 @@ export function ChangeSet({ view, by, note, dropped = [], problem = null, busy =
   const stale = useMemo(() => staleOf(view), [view]);
   const files = useMemo(() => ordered(view.files), [view]);
   return (
-    <div data-fold-body="" className="kasten-changes-view" role="region" aria-label="Staged changes">
+    <div className="kasten-changes-view" role="region" aria-label="Staged changes">
       {note && <p className="kasten-changes-note">{note}</p>}
       {stale.length > 0 && (
         <Callout tone="warn" icon="alert" role="status">
@@ -103,7 +102,7 @@ export function ChangeSet({ view, by, note, dropped = [], problem = null, busy =
       )}
       {view.steps.length > 0 && (
         <details className="kasten-changes-section">
-          <summary onClick={glideDetails}>What {by} did ({view.steps.length})</summary>
+          <summary>What {by} did ({view.steps.length})</summary>
           <ol>
             {view.steps.map((step, i) => (
               <li key={i}>{step.summary}</li>
@@ -138,7 +137,7 @@ function File({ file }: { file: FileChange }) {
         ) : lines && file.kind === "note" ? (
           <PageChange title={file.title} before={bodyOf(file.before)} after={bodyOf(file.after)} lines={lines} />
         ) : lines ? (
-          <div data-fold-body="" className="kasten-changes-diff">
+          <div className="kasten-changes-diff">
             {file.kind === "animation" && file.afterSvg && <AnimationStill file={file.afterSvg} title={file.title} />}
             <DiffView lines={lines} mode="unified" label={`Changes to ${file.title}`} />
           </div>

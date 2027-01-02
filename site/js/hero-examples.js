@@ -1,7 +1,6 @@
 // The guided examples under the live page. Each button does one thing a
 // visitor could do by hand, so the page and its Markdown file show what
-// happened; nothing here fakes a result. The hint beside the page goes away
-// at the first real touch.
+// happened; nothing here fakes a result.
 
 const NOTE = "Sample notes, running in your browser. Nothing is saved.";
 
@@ -11,7 +10,6 @@ export function setupHeroExamples(root, demo) {
   const claude = $("claude");
   const label = claude.querySelector("[data-try-claude]");
   const glyph = claude.querySelector("use");
-  const coach = root.querySelector("[data-coach]");
   const say = (text) => {
     note.textContent = text;
   };
@@ -56,9 +54,6 @@ export function setupHeroExamples(root, demo) {
     say(NOTE);
     drawClaude();
   });
-
-  const dismiss = () => coach?.classList.add("is-gone");
-  for (const type of ["pointerdown", "keydown"]) root.addEventListener(type, dismiss, { once: true });
 
   say(NOTE);
   drawClaude();

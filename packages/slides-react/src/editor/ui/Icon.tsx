@@ -18,6 +18,7 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      data-icon={name}
     >
       {ICONS[name].map(([tag, attributes], i) => createElement(tag, { key: i, ...attributes }))}
     </svg>

@@ -72,16 +72,6 @@ describe("how pages open", () => {
   });
 });
 
-describe("pages that may belong here", () => {
-  it("are offered unless somebody turned them off, whatever else was saved", async () => {
-    for (const [saved, on] of [[undefined, true], [{ font: "serif" }, true], [{ comeBack: "no" }, true], [{ comeBack: false }, false]] as const) {
-      vi.resetModules();
-      localStorage.clear();
-      expect((await open(saved)).getState().comeBack).toBe(on);
-    }
-  });
-});
-
 describe("two windows", () => {
   it("a change in one leaves what another changed meanwhile", async () => {
     const own = await open({ font: "serif", sidebarWidth: 240 });

@@ -1,7 +1,6 @@
-import { type ReactNode, createContext, useContext, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, createContext, useContext, useId, useMemo, useState } from "react";
 
 import { chromeOf, useChromeValue } from "../../chrome/chrome.ts";
-import { useFoldGlide } from "../../fold-glide.ts";
 import type { EditorUi } from "../../ui-state.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import "./format.css";
@@ -35,6 +34,9 @@ export function FoldsProvider({ folds, children }: { folds: Folds; children: Rea
   return <FoldsContext value={folds}>{children}</FoldsContext>;
 }
 
+/** Whether the sections stand without their title and their fold: in a window that holds only the one. */
+export const PlainSections = createContext(false);
+
 interface PanelSectionProps {
   /** Names the section for its folded state. */
   id: string;
@@ -43,32 +45,36 @@ interface PanelSectionProps {
 }
 
 /**
- * A group of controls under a title with a chevron: pressing the title folds it away. The sections under it slide to their new places
- * over the `--ks-base` time (not at all where motion is off), and what is typed in it is never moved or lost.
+ * A group of controls under a title with a chevron: pressing the title folds it away, and what is typed in it is never lost.
  */
 export function PanelSection({ id, title, children }: PanelSectionProps) {
   const folds = useContext(FoldsContext);
   const [alone, setAlone] = useState(true);
   const open = folds ? !folds.isClosed(id) : alone;
   const body = useId();
-  const section = useRef<HTMLElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  useFoldGlide(section, content, open);
+  const plain = useContext(PlainSections);
 
   const toggle = () => {
     if (folds) folds.toggle(id);
     else setAlone(!open);
   };
 
+  if (plain) {
+    return (
+      <section className="ks-sp-section is-plain" data-section={id} aria-label={title}>
+        <div className="ks-sp-section-body">{children}</div>
+      </section>
+    );
+  }
   return (
-    <section ref={section} className="ks-sp-section" data-section={id}>
+    <section className="ks-sp-section" data-section={id}>
       <h3 className="ks-sp-section-title">
         <button type="button" className="ks-sp-section-toggle" aria-expanded={open} aria-controls={body} onClick={toggle}>
           <span>{title}</span>
           <Icon name="chevron-down" size={14} />
         </button>
       </h3>
-      <div id={body} ref={content} className="ks-sp-section-body" hidden={!open}>
+      <div id={body} className="ks-sp-section-body" hidden={!open}>
         {children}
       </div>
     </section>

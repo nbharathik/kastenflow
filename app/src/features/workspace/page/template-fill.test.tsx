@@ -47,7 +47,11 @@ beforeEach(async () => {
   });
   await useWorkspace.getState().connect({ client: vault });
 });
-afterEach(cleanup);
+afterEach(() => {
+  // Looking for the place to type in ends with a press elsewhere, and so with the test.
+  document.dispatchEvent(new Event("pointerdown"));
+  cleanup();
+});
 
 describe("an empty page", () => {
   it("shows nothing under its title but the page", async () => {

@@ -9,7 +9,6 @@ import { insertComposite } from "../insert-composite.ts";
 import { MemoryHost } from "../memory-host.ts";
 import { EditorSession } from "../session/session.ts";
 import { EditorUi } from "../ui-state.ts";
-import { SAMPLE_QR_ADDRESS } from "./composites.ts";
 import { COMMANDS, dispatchKey, isEnabled, keysOf, runCommand } from "./index.ts";
 import type { CommandContext } from "./types.ts";
 
@@ -73,7 +72,7 @@ describe("the kinds of composite", () => {
 describe("inserting a composite", () => {
   it.each(["code", "math", "chat", "token-probs", "card-grid", "step-label"] as const)("puts a %s on the slide, selected, and is one step of undo", async (kind) => {
     const c = await context();
-    await runCommand(`insert.${kind}`, c);
+    insertComposite(c.session, kind);
     const [made] = composites(c);
     expect(made?.type).toBe(kind);
     expect(c.session.state.selection).toEqual([made?.id]);
@@ -91,10 +90,10 @@ describe("inserting a composite", () => {
   });
 
   it("puts a chart, a timer and a QR code on the slide, each one step of undo", async () => {
-    for (const [id, type] of [["insert.chart", "chart"], ["insert.timer", "timer"], ["insert.qr", "qr"]] as const) {
+    for (const kind of ["chart", "timer", "qr"] as const) {
       const c = await context();
-      await runCommand(id, c);
-      expect(composites(c).map((e) => e.type)).toEqual([type]);
+      insertComposite(c.session, kind);
+      expect(composites(c).map((e) => e.type)).toEqual([kind]);
       expect(c.session.state.selection).toEqual([composites(c)[0]?.id]);
       expect(c.errors).toEqual([]);
       c.session.undo();
@@ -102,29 +101,39 @@ describe("inserting a composite", () => {
     }
   });
 
-  it("makes a line chart and a pie chart from their own commands, with data to look at", async () => {
-    const c = await context();
-    await runCommand("insert.chart", c);
-    await runCommand("insert.chart.line", c);
-    await runCommand("insert.chart.pie", c);
-    const charts = composites(c) as Extract<Element, { type: "chart" }>[];
-    expect(charts.map((e) => e.kind)).toEqual(["bar", "line", "pie"]);
-    for (const chart of charts) {
-      expect(chart.categories.length).toBeGreaterThan(1);
-      for (const series of chart.series) expect(series.values).toHaveLength(chart.categories.length);
+  it("asks first what is to be in it, in the window it is made in, and puts nothing on the slide yet", async () => {
+    for (const [id, make] of [
+      ["insert.chart", { kind: "chart" }],
+      ["insert.chart.line", { kind: "chart", chart: "line" }],
+      ["insert.chart.pie", { kind: "chart", chart: "pie" }],
+      ["insert.table", { kind: "table" }],
+      ["insert.code", { kind: "code" }],
+      ["insert.math", { kind: "math" }],
+      ["insert.chat", { kind: "chat" }],
+      ["insert.token-probs", { kind: "token-probs" }],
+      ["insert.card-grid", { kind: "card-grid" }],
+      ["insert.timer", { kind: "timer" }],
+      ["insert.qr", { kind: "qr" }],
+      ["insert.mermaid", { kind: "mermaid" }],
+      ["insert.block.steps", { kind: "block", block: "steps" }],
+    ] as const) {
+      const c = await context();
+      const steps = c.session.stepLog.length;
+      await runCommand(id, c);
+      expect(c.ui.state.dialog, id).toBe("make");
+      expect(c.ui.state.make, id).toEqual(make);
+      // The dots in its name say so.
+      expect(COMMANDS.get(id)?.label, id).toMatch(/…$/);
+      expect(c.session.slide.elements, id).toHaveLength(0);
+      expect(c.session.stepLog, id).toHaveLength(steps);
     }
-    // No colours are fixed: the theme's accents are used in turn, so a new theme recolours the chart.
-    expect(charts[0]?.series.every((s) => !s.color)).toBe(true);
   });
 
-  it("starts a QR code from the web address the slide links to, and from an example when it links to none", async () => {
-    const empty = await context();
-    await runCommand("insert.qr", empty);
-    expect(composites(empty)[0]).toMatchObject({ type: "qr", data: SAMPLE_QR_ADDRESS });
-    const linked = await context();
-    linked.session.elements.insert([{ ...textBox({ x: 40, y: 40, w: 200, h: 40 }, "Docs"), link: "https://example.org/docs" } as Element]);
-    await runCommand("insert.qr", linked);
-    expect(composites(linked)[0]).toMatchObject({ type: "qr", data: "https://example.org/docs" });
+  it("puts a step label on the slide at once: there is nothing to fill in", async () => {
+    const c = await context();
+    await runCommand("insert.step-label", c);
+    expect(composites(c).map((e) => e.type)).toEqual(["step-label"]);
+    expect(c.ui.state.dialog).toBeNull();
   });
 
   it("opens the emoji picker from its command", async () => {
@@ -139,9 +148,6 @@ describe("inserting a composite", () => {
     await runCommand("insert.citation", c);
     expect(c.ui.state.dialog).toBe("citation");
     expect(composites(c)).toHaveLength(0);
-    const other = await context();
-    await runCommand("insert.code", other);
-    expect(other.ui.state.panel).toBeNull();
   });
 
   it("asks for an address, for a page or a video, instead of guessing one", async () => {
@@ -155,8 +161,8 @@ describe("inserting a composite", () => {
 
   it("puts each new one on top of what is there", async () => {
     const c = await context();
-    await runCommand("insert.math", c);
-    await runCommand("insert.code", c);
+    insertComposite(c.session, "math");
+    insertComposite(c.session, "code");
     expect(c.session.slide.elements.map((e) => e.type)).toEqual(["math", "code"]);
   });
 
@@ -166,7 +172,7 @@ describe("inserting a composite", () => {
     const box = c.session.elements.boxOf(title as Element);
     // The title has words, so it is something to keep clear of.
     c.session.elements.setText(title!.id, { paragraphs: [{ runs: [{ t: "A title" }] }] });
-    await runCommand("insert.code", c);
+    insertComposite(c.session, "code");
     const [made] = composites(c);
     expect(box).not.toBeNull();
     expect(made?.y).toBeGreaterThanOrEqual((box?.y ?? 0) + (box?.h ?? 0));
@@ -175,7 +181,7 @@ describe("inserting a composite", () => {
   it("does not put a new one on top of another where there is room beside it", async () => {
     const c = await context();
     c.session.elements.insert([textBox({ x: 48, y: 40, w: 300, h: 460 }, "A column of words")]);
-    await runCommand("insert.chat", c);
+    insertComposite(c.session, "chat");
     const [made] = composites(c);
     expect(made?.x).toBeGreaterThanOrEqual(348);
   });
@@ -196,15 +202,6 @@ describe("inserting a composite", () => {
     await runCommand("insert.step-label", c);
     const [, label] = c.session.slide.elements;
     expect([label?.x, label?.y]).not.toEqual([678, 484]);
-  });
-
-  it("is one step of undo also when the palette or a menu is the way in", async () => {
-    const c = await context();
-    const before = c.session.state.undoLabel;
-    await runCommand("insert.card-grid", c);
-    expect(c.session.state.undoLabel).not.toBe(before);
-    c.session.undo();
-    expect(c.session.state.undoLabel).toBe(before);
   });
 });
 

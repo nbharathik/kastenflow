@@ -1,7 +1,7 @@
 // One line of a list: a mark, the title, quiet facts at the right, and what
 // can be done with it. Its buttons are always there; only "…" (`aria-haspopup`)
-// and Open beside (`data-beside`) wait for the pointer or the keyboard, in room
-// that is kept, so nothing shifts and little changes as the pointer passes by.
+// waits for the pointer or the keyboard, in room that is kept, so nothing
+// shifts and little changes as the pointer passes by.
 //
 // In a RowList it is one of the list's rows: it reads its own state (current,
 // picked, open beside) from the list's keys, so a step draws two rows and not
@@ -16,6 +16,7 @@ import { Children, memo, useLayoutEffect, useRef, useSyncExternalStore, type HTM
 
 import { Icon } from "./Icon";
 import { useRowList, type ListContext } from "./RowList";
+import { cutAfterLines } from "./tip";
 
 export interface RowProps extends Omit<HTMLAttributes<HTMLDivElement>, "title" | "id" | "role"> {
   /** The row's id in its list. */
@@ -42,11 +43,11 @@ export interface RowProps extends Omit<HTMLAttributes<HTMLDivElement>, "title" |
   active?: boolean;
 }
 
-/** Shows the whole of a title or a fact in a tooltip, only where it is cut. */
+/** Shows the whole of a title or a fact in a tooltip, only where it is cut: at its end, or after the lines a card has for it. */
 export function tipIfCut(event: PointerEvent<HTMLElement>): void {
   for (const part of event.currentTarget.querySelectorAll<HTMLElement>("[data-cuts]")) {
     if (part.dataset.tipTitle !== undefined) continue;
-    const cut = [part, ...part.children].some((el) => el.scrollWidth > el.clientWidth && el.clientWidth > 0);
+    const cut = [part, ...part.children].some((el) => (el.scrollWidth > el.clientWidth && el.clientWidth > 0) || cutAfterLines(el));
     if (cut) part.title = part.textContent ?? "";
     else part.removeAttribute("title");
   }

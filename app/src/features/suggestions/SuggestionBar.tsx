@@ -11,6 +11,7 @@ import { said } from "../../lib/said";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Menu } from "../../shell/Menu";
+import { openAgentSettings } from "../agents/panel/state";
 import { ChangeSteps } from "../changes/ChangeSteps";
 import type { PageEditorHandle } from "../pages/editor/page-handle";
 import { clientHue, count } from "../review/words";
@@ -42,6 +43,7 @@ export default function SuggestionBar({ path, editor, ready, typed }: Props) {
     ...(turns > 1 ? [{ label: "Show the next agent's changes", onSelect: nextTurn }] : []),
     { label: "Open in Review", onSelect: () => useWorkspace.getState().go({ view: "review" }) },
     { label: "Hide for now", onSelect: () => hideSuggestions(from.map(({ one }) => one.id)) },
+    { label: "Agent settings", onSelect: () => openAgentSettings(clients.length === 1 && clients[0] !== "outside" ? clients[0] : null) },
   ];
   return (
     <div className="ui-pickbar-place is-foot sg-place">

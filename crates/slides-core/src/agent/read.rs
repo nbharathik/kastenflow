@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::session::Agent;
-use super::store::Store;
+use super::store::{DeckInfo, Store};
 use super::{ToolError, ToolOutput, ToolResult, images};
 use crate::lint::{self, Options, Severity};
 use crate::model::{Deck, Element, Slide};
@@ -19,7 +19,27 @@ pub fn list_decks(store: &mut dyn Store) -> ToolResult {
         .iter()
         .map(|d| json!({ "name": d.name, "title": d.title, "slides": d.slides, "modified": d.modified, "problem": d.problem }))
         .collect();
-    Ok(ToolOutput::json(json!({ "decks": list })))
+    let mut told = json!({ "decks": list });
+    let shared = shared_titles(&decks);
+    if !shared.is_empty() {
+        told["note"] = json!(format!(
+            "Several decks are called {}: name each of those by its `name`, not by its title.",
+            shared.join(" and ")
+        ));
+    }
+    Ok(ToolOutput::json(told))
+}
+
+/// The titles more than one deck has, in quotes: as a name, none of them says which deck is meant.
+fn shared_titles(decks: &[DeckInfo]) -> Vec<String> {
+    let mut shared: Vec<String> = Vec::new();
+    for (at, deck) in decks.iter().enumerate() {
+        let same = |other: &DeckInfo| other.title.eq_ignore_ascii_case(&deck.title);
+        if !decks[..at].iter().any(same) && decks[at + 1..].iter().any(same) {
+            shared.push(format!("“{}”", deck.title));
+        }
+    }
+    shared
 }
 
 /// The words a slide is known by: its title slot, else its first text, else its layout.
@@ -54,10 +74,19 @@ pub(super) fn slide_title(deck: &Deck, slide: &Slide) -> String {
         })
 }
 
+/// The slide a look is held to, when `slide` names one. Left out, null or an empty text, the look is at the whole deck.
+pub(super) fn slide_named(deck: &Deck, args: &Value) -> Result<Option<String>, ToolError> {
+    match args.get("slide") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(text)) if text.trim().is_empty() => Ok(None),
+        Some(given) => slide_id(deck, given).map(Some),
+    }
+}
+
 /// The slide a call names: by id, or by its place counted from 1.
 pub(super) fn slide_id(deck: &Deck, given: &Value) -> Result<String, ToolError> {
     let text = match given {
-        Value::String(s) => s.trim().to_owned(),
+        Value::String(s) if !s.trim().is_empty() => s.trim().to_owned(),
         Value::Number(n) => n.to_string(),
         _ => {
             return Err(ToolError::new(
@@ -335,12 +364,9 @@ pub fn search_assets(store: &mut dyn Store, args: &Value) -> ToolResult {
 pub fn lint_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolResult {
     let name = agent.deck_name(store, args)?;
     let (_, deck) = agent.read(store, &name)?;
-    let only = match args.get("slide") {
-        Some(v) if !v.is_null() => Some(slide_id(&deck, v)?),
-        _ => None,
-    };
+    let only = slide_named(&deck, args)?;
     let least = match args.get("severity").and_then(Value::as_str) {
-        None | Some("info") => Severity::Info,
+        None | Some("" | "info") => Severity::Info,
         Some("warning") => Severity::Warning,
         Some("error") => Severity::Error,
         Some(other) => {

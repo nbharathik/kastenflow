@@ -141,6 +141,7 @@ export function tauriVault(label: string): VaultClient {
     nest: (path, parent) => invoke<Placed>("nest_note", { path, parent }),
     reorderChildren: (parent, ids) => invoke<NoteFile>("reorder_children", { parent, ids }),
     convert: (path, kind) => invoke<Placed>("convert_note", { path, kind }),
+    pageToProject: (path) => invoke<Placed>("page_to_project", { path }),
     duplicate: (path) => invoke<NoteFile>("duplicate_note", { path }),
     trash: (path) => invoke<string>("trash_note", { path }),
     projectContents: (path) => invoke<ProjectContents>("project_contents", { path }),

@@ -33,11 +33,11 @@ import type { ToolPart } from "./step-words";
 import { stepNow, ToolRun } from "./ToolRun";
 import { clock, useElapsed } from "./use-elapsed";
 
-export const MessageRow = memo(function MessageRow({ message, thread, contextShown, enters = false }: { message: Message; thread: string; contextShown: boolean; enters?: boolean }) {
+export const MessageRow = memo(function MessageRow({ message, thread, contextShown }: { message: Message; thread: string; contextShown: boolean }) {
   // One message that cannot be drawn shows its words; the others stay as they are.
   return (
     <PartBoundary of={message} name="message" words={() => plainWords(message)}>
-      {message.role === "user" ? <Question message={message} thread={thread} contextShown={contextShown} enters={enters} /> : <AnswerView answer={message} thread={thread} enters={enters} />}
+      {message.role === "user" ? <Question message={message} thread={thread} contextShown={contextShown} /> : <AnswerView answer={message} thread={thread} />}
     </PartBoundary>
   );
 });
@@ -60,7 +60,7 @@ const answered = (thread: string, id: string) => (s: ReturnType<typeof useChat.g
   return next?.role === "assistant" && next.status === "done";
 };
 
-function Question({ message, thread, contextShown, enters }: { message: UserMessage; thread: string; contextShown: boolean; enters: boolean }) {
+function Question({ message, thread, contextShown }: { message: UserMessage; thread: string; contextShown: boolean }) {
   const can = useChat(editable(thread, message.id));
   const worked = useChat(answered(thread, message.id));
   const [editing, setEditing] = useState(false);
@@ -76,7 +76,7 @@ function Question({ message, thread, contextShown, enters }: { message: UserMess
   }, [thread, message.id]);
   if (editing && can) return <EditQuestion message={message.id} text={message.text} thread={thread} onDone={() => setEditing(false)} />;
   return (
-    <div className={enters ? "kasten-chat-question is-entering" : "kasten-chat-question"}>
+    <div className="kasten-chat-question">
       {message.attachments && message.attachments.length > 0 && <AttachmentStrip items={message.attachments} />}
       <p className="kasten-chat-bubble">{message.text}</p>
       <div className="kasten-chat-question-tools">
@@ -190,7 +190,7 @@ function WorkingLine({ since, step }: { since: number | undefined; step: number 
   );
 }
 
-function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string; enters: boolean }) {
+function AnswerView({ answer, thread }: { answer: Answer; thread: string }) {
   const links = useChatLinks();
   const streaming = answer.status === "streaming";
   const scope = useMemo(() => ({ thread, answer: answer.id }), [thread, answer.id]);
@@ -202,10 +202,10 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
   // While a step is under way its own line says it, and the time.
   const onStep = last !== undefined && "run" in last && stepNow(last.run, streaming) !== undefined;
   return (
-    <article className={enters ? "kasten-chat-answer is-entering" : "kasten-chat-answer"} aria-label="Answer" aria-busy={streaming}>
+    <article className="kasten-chat-answer" aria-label="Answer" aria-busy={streaming}>
       {items.map((item) =>
         "run" in item ? (
-          <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} since={answer.startedAt} />
+          <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} since={answer.startedAt} ended={!streaming && item === last} />
         ) : item.part.kind === "text" ? (
           <AnswerPlaceContext key={item.at} value={place}>
             <AnswerScopeContext value={scope}>

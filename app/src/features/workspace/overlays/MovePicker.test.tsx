@@ -1,5 +1,5 @@
-// "Move to" also puts a page inside another, as in Notion, so nesting does
-// not need a mouse, and takes a page out of the page it is in.
+// "Move to" also puts a page or a project inside another, as in Notion, so
+// nesting does not need a mouse, and takes it out of the page it is in.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -82,7 +82,30 @@ describe("Move to", () => {
     render(<MovePicker path="inbox/idea.md" />);
     type("rec");
     const names = within(picker()).getAllByRole("option").map((o) => o.textContent);
-    expect(names).toEqual([expect.stringContaining("New project “rec”")]);
+    expect(names).toEqual([expect.stringContaining("New page “rec”")]);
+  });
+
+  it("puts a project inside a page or another project, and takes it out again", async () => {
+    vault = new MemoryVault({ ...VAULT, "projects/trip/_project.md": "---\nid: TRIP\ntitle: Trip\ntype: project\n---\n" });
+    useWorkspace.setState({ client: vault, notes: await vault.list() });
+    const put = async (query: string, name: RegExp) => {
+      render(<MovePicker path="projects/trip/_project.md" />);
+      type(query);
+      await act(async () => fireEvent.click(option(name)));
+      cleanup();
+      return (await find("Trip"))?.parent ?? null;
+    };
+    expect(await put("demo", /^Demo project/)).toBe((await find("Demo project"))?.id);
+    // The page it goes into is a project from then on, under its own id.
+    expect(await put("rec", /^Recipes/)).toBe("RCP");
+    expect(await find("Recipes")).toMatchObject({ id: "RCP", kind: "project" });
+    // Now that one is inside Recipes, Recipes cannot go inside it.
+    render(<MovePicker path={(await find("Recipes"))!.path} />);
+    type("trip");
+    expect(within(picker()).queryByRole("option", { name: /^Trip/ })).toBeNull();
+    cleanup();
+    expect(await put("", /^Pages/)).toBeNull();
+    expect((await find("Trip"))?.path).toBe("projects/trip/_project.md");
   });
 
   it("is ready for Enter on the first place the page can go, and never makes a project by itself", async () => {

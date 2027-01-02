@@ -26,7 +26,10 @@ import { columnKey, takesCards } from "./model";
 import { useColumnWindow } from "./use-column-window";
 
 interface ColumnProps {
+  /** With the cards shown, which may be the first of more. */
   column: Column;
+  /** How many cards it has. */
+  total: number;
   /** The select the board groups by. */
   def: PropDef;
   schema: TagSchema | null;
@@ -49,7 +52,7 @@ function Mark({ value, def, schema }: { value: string | null; def: PropDef; sche
   return <span aria-hidden="true" className="kasten-group-dot" style={value === null ? undefined : { background: optionSwatch(value, def.options).fg }} />;
 }
 
-export const BoardColumn = memo(function BoardColumn({ column: { value, label, notes }, def, schema, look, typing, menu, onNew, foot }: ColumnProps) {
+export const BoardColumn = memo(function BoardColumn({ column: { value, label, notes }, total, def, schema, look, typing, menu, onNew, foot }: ColumnProps) {
   const { keys, press, redrawn, still } = useBoard();
   const list = useRef<HTMLDivElement>(null);
   const key = columnKey(value);
@@ -70,7 +73,7 @@ export const BoardColumn = memo(function BoardColumn({ column: { value, label, n
     redrawn(key);
   });
   const takes = takesCards(value, def);
-  const count = notes.length + (foot?.count ?? 0);
+  const count = total + (foot?.count ?? 0);
   return (
     <div
       role="rowgroup"
@@ -82,7 +85,7 @@ export const BoardColumn = memo(function BoardColumn({ column: { value, label, n
       // Keeps the middle button from starting to scroll, so that it can open a tab.
       onMouseDown={(event) => event.button === 1 && event.preventDefault()}
     >
-      <div role="row" className="kasten-kanban-head" title={takes ? undefined : `“${label}” is not one of the options of ${def.key}: cards can leave this column but not join it`}>
+      <div role="row" className="kasten-kanban-head ui-stays" title={takes ? undefined : `“${label}” is not one of the options of ${def.key}: cards can leave this column but not join it`}>
         <span role="rowheader" className="kasten-kanban-heading">
           <Mark value={value} def={def} schema={schema} />
           <span className="kasten-kanban-label">{label}</span>

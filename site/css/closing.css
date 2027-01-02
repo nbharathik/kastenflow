@@ -1,5 +1,5 @@
-/* The end of the page: the questions, the last call in the banner's glow
-   with the installers, and the footer in the dark zone under a large mark. */
+/* The end of the page: the questions, the downloads, and the footer in the dark
+   colours. */
 
 /* Questions: the heading stays beside the answers as they are read. */
 
@@ -61,55 +61,13 @@
   animation: msg-in 300ms var(--ease);
 }
 
-/* The last call. */
-
-.closing {
-  overflow: hidden;
-  border-top: 1px solid var(--line);
-}
-
-.download-head {
-  display: grid;
-  justify-items: center;
-  gap: 20px;
-  max-width: 820px;
-  margin: 0 auto clamp(40px, 5vw, 64px);
-  text-align: center;
-}
-
-.download-head h2 {
-  font-size: clamp(40px, 5.2vw, 68px);
-  letter-spacing: -0.04em;
-}
-
-.download-head .lead {
-  max-width: 36em;
-}
-
-.download-head .cta-row {
-  justify-content: center;
-}
-
-.download-mark {
-  width: 56px;
-  height: 56px;
-  margin-bottom: 4px;
-  padding: 12px;
-  border-radius: var(--r-md);
-  background: var(--btn);
-  color: var(--on-btn);
-  box-shadow: var(--shadow-md);
-}
-
-.download-mark .km-cards {
-  animation: cards-rise 3.2s var(--ease) infinite;
-}
+/* Downloads: a card for each system, the visitor's own marked. */
 
 .systems {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  max-width: 900px;
+  gap: 16px;
+  max-width: 1020px;
   margin: 0 auto;
   padding: 0;
   list-style: none;
@@ -117,69 +75,74 @@
 
 .systems li {
   display: grid;
-  justify-items: start;
-  gap: 3px;
-  padding: 20px 22px 22px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--surface) 78%, transparent);
-  backdrop-filter: blur(10px);
-  transition: border-color 200ms, box-shadow 200ms;
+  padding: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
-.systems li.is-you {
+.systems h3 {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+
+.systems p {
+  margin: 2px 0 22px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.systems .other {
+  justify-self: center;
+  margin-top: 10px;
+  padding: 4px 8px;
+  color: var(--muted);
+  font-size: 15px;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.systems .other:hover {
+  color: var(--ink);
+}
+
+.systems .is-you {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.systems .i {
-  margin-bottom: 10px;
+.systems.has-you li:not(.is-you) .cta {
+  border-color: var(--line-strong);
+  background: none;
+  color: var(--ink);
+}
+
+.small {
+  max-width: 46em;
+  margin: 28px auto 0;
   color: var(--muted);
-}
-
-.systems b {
-  font-family: var(--display);
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.systems span {
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.closing .small {
-  max-width: 44em;
-  margin: 24px auto 0;
-  color: var(--muted);
-  font-size: 14px;
+  font-size: 14.5px;
   text-align: center;
 }
 
-/* The footer: columns, then the name, large and quiet. */
+.small a {
+  text-underline-offset: 3px;
+}
+
+/* The footer. */
 
 .site-footer {
-  overflow: hidden;
-  padding-top: clamp(56px, 7vw, 88px);
+  padding-top: clamp(44px, 5vw, 64px);
   font-size: 15px;
 }
 
 .footer-grid {
   display: grid;
-  grid-template-columns: repeat(6, auto);
-  justify-content: space-between;
-  gap: 40px 28px;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  gap: 40px clamp(44px, 8vw, 120px);
 }
 
-.footer-brand {
-  grid-column: 1 / -1;
-}
-
-.footer-brand p {
-  max-width: 24em;
-  margin-top: 14px;
-  color: var(--muted);
+.footer-grid .brand {
+  align-self: start;
 }
 
 .site-footer nav {
@@ -189,7 +152,7 @@
 }
 
 .site-footer h2 {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .site-footer nav a {
@@ -198,24 +161,16 @@
 }
 
 .site-footer nav a:hover {
-  color: var(--accent);
-}
-
-.footer-mark {
-  margin: clamp(40px, 6vw, 72px) 0 -0.12em;
-  color: var(--panel);
-  font: 600 clamp(56px, 15vw, 226px) / 0.86 var(--display);
-  letter-spacing: -0.075em;
-  text-align: center;
-  white-space: nowrap;
-  user-select: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .footer-bottom {
+  margin-top: clamp(36px, 4vw, 56px);
   padding: 20px 0 28px;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 @media (max-width: 900px) {
@@ -227,23 +182,23 @@
     position: static;
   }
 
-  .footer-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-@media (max-width: 640px) {
   .systems {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 460px;
   }
 
   .footer-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+  }
+
+  .footer-grid .brand {
+    grid-column: 1 / -1;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .download-mark .km-cards {
-    animation: none;
+@media (max-width: 480px) {
+  .footer-grid {
+    grid-template-columns: repeat(2, auto);
   }
 }

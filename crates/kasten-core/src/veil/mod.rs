@@ -10,6 +10,7 @@
 //! frontmatter (a folder, a deck, a board) has its choice in the vault's
 //! settings, under `agents.hidden`. The nearest choice wins: the page's own,
 //! then the pages it is inside, then the folders, from the innermost out.
+//! A project inside another page is hidden with that page, all of its folder.
 
 mod clean;
 mod cut;
@@ -157,6 +158,7 @@ impl Veil {
             .iter()
             .filter_map(|p| Some((p.id.as_deref()?, p)))
             .collect();
+        veil.hide_with_their_pages(pages, &by_id);
         for page in pages {
             let hidden = veil.weigh(page, &by_id);
             // Of two files with one key (`x.md` and `x.markdown`), hidden wins.
@@ -174,6 +176,35 @@ impl Veil {
             places: HashMap::from([(String::new(), true)]),
             names,
             ..Veil::default()
+        }
+    }
+
+    /// The choices for the folders of projects that are inside another page
+    /// and say nothing themselves: what holds for that page holds for them. A
+    /// project may be in a page of another such project, so this goes on
+    /// until nothing is added.
+    fn hide_with_their_pages(&mut self, pages: &[Page], by_id: &HashMap<&str, &Page>) {
+        let mut waiting: Vec<(&str, &Page)> = pages
+            .iter()
+            .filter(|page| page.hidden.is_none())
+            .filter_map(|page| {
+                let folder = page.path.strip_suffix("/_project.md")?;
+                let holder = by_id.get(page.parent.as_deref()?)?;
+                (holder.path != page.path).then_some((folder, *holder))
+            })
+            .collect();
+        loop {
+            let before = waiting.len();
+            waiting.retain(|(folder, holder)| {
+                let hidden = self.weigh(holder, by_id);
+                if hidden {
+                    self.places.insert(key_of(folder), true);
+                }
+                !hidden
+            });
+            if waiting.len() == before {
+                return;
+            }
         }
     }
 

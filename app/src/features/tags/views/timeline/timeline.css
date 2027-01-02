@@ -1,30 +1,77 @@
-/* The timeline view of a tag database: a toolbar, the grid (lane labels at
-   the left, the scale across the top, bars in lanes, a line for today),
-   and the aside for notes without dates. Light and dark follow the theme
-   tokens; nothing here moves while motion is off (the duration tokens go to
-   nothing, and scrolling is instant). */
+/* The timeline view of a tag database: its tools, and the grid (lane labels
+   at the left, the scale across the top, bars in lanes, a line for today).
+   The projects' timeline is made of the same parts. Light and dark follow the
+   theme tokens; nothing lights up as the mouse passes over it. */
 
-.kasten-tagdb:has(> .kasten-tagdb-body > .kasten-tl) {
+.kasten-tagdb:not(.is-in-page):has(> .kasten-tagdb-body > .kasten-tl) {
   height: 100%;
 }
 
 .kasten-tl {
   --tl-head: 52px;
-  --tl-bar: 24px;
+  --tl-bar: 26px;
+  /* How wide the lanes' names are, which stand in front of the days. */
+  --tl-names: 0px;
+  --stay: var(--tl-head);
 
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  height: 100%;
-  min-height: 380px;
+  gap: 4px;
+
+  &.has-lanes {
+    --tl-names: 168px;
+  }
+  /* By itself it fills its room, its sideways bar at the foot of that. */
+  &:not(.is-in-page) {
+    height: 100%;
+    min-height: 240px;
+  }
 }
 
+/* What stands over it */
+
 .kasten-tl-tools {
+  container: kasten-tl-tools / inline-size;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
-  min-height: 28px;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.kasten-tl-switches {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+
+  & .ui-seg {
+    margin-left: 6px;
+  }
+  & .kasten-tl-scales {
+    display: none;
+  }
+  @container kasten-tl-tools (max-width: 460px) {
+    & .ui-seg {
+      display: none;
+    }
+    & .kasten-tl-scales {
+      display: inline-flex;
+    }
+  }
+}
+
+.kasten-tl-link {
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &:is(:hover, [aria-expanded="true"]) {
+    color: var(--color-ink);
+    text-decoration: underline;
+  }
 }
 
 .kasten-tl-empty {
@@ -32,24 +79,36 @@
   font-size: var(--text-13);
 }
 
-.kasten-tl-body {
-  display: flex;
-  flex: 1;
-  gap: 12px;
-  min-height: 0;
-}
-
-/* The grid scrolls both ways; the scale and the lane labels stay in view. */
+/* The grid. By itself it scrolls both ways; in a page it is as high as its
+   lanes, the page moves it up and down, and nothing here cuts off what sticks
+   to the page's edges. */
 .kasten-tl-scroll {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
-  background: var(--color-canvas);
+  scrollbar-gutter: stable;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
+  background: var(--color-canvas);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
 
-  &[data-carrying] {
+  &.ui-across-box {
+    flex: none;
+    overflow: auto hidden;
+    scrollbar-gutter: auto;
+    scrollbar-width: none;
+  }
+  &:is([data-carrying], [data-panning]) {
     cursor: grabbing;
+
+    & * {
+      cursor: inherit;
+    }
+  }
+  &[data-carrying] .kasten-tl-bar {
+    pointer-events: none;
   }
 }
 
@@ -61,6 +120,7 @@
   align-content: start;
   width: max-content;
   min-width: 100%;
+  min-height: 100%;
 }
 
 /* The scale */
@@ -95,20 +155,16 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 1px solid var(--color-line);
-  /* The label stays in view as the band scrolls past under the lane labels. */
-  &:first-child {
-    border-left: 0;
-  }
 }
 
+/* The month stays in view as it scrolls past, beside the lanes' names. */
 .kasten-tl-band-label {
   position: sticky;
-  left: 0;
+  left: var(--tl-names);
   display: inline-block;
   padding: 5px 8px;
   color: var(--color-ink);
-  font-size: var(--text-12);
+  font-size: var(--text-13);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -117,18 +173,22 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  padding: 5px 0 0 5px;
+  padding: 4px 0 0 8px;
   color: var(--color-muted);
   font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-
-  &[data-strong] {
-    color: var(--color-ink);
-  }
 }
 
-.kasten-tl-scroll[data-carrying] .kasten-tl-bar {
-  pointer-events: none;
+/* Today: a dot on the scale's edge, and the line under it. */
+.kasten-tl-now {
+  position: absolute;
+  bottom: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  transform: translateX(-3px);
 }
 
 /* Lines down the grid; today's is the accent. */
@@ -137,12 +197,13 @@
   position: absolute;
   top: 0;
   bottom: 0;
+  left: var(--tl-names);
   z-index: 0;
   pointer-events: none;
 
   /* A faint line for every day at the week scale (40px wide), the Mondays drawn on top. */
   &[data-scale="week"] {
-    background: repeating-linear-gradient(to right, color-mix(in srgb, var(--color-line) 55%, transparent) 0 1px, transparent 1px 40px) 0 var(--tl-head) / 100% calc(100% - var(--tl-head)) no-repeat;
+    background: repeating-linear-gradient(to right, color-mix(in srgb, var(--color-line) 40%, transparent) 0 1px, transparent 1px 40px) 0 var(--tl-head) / 100% calc(100% - var(--tl-head)) no-repeat;
   }
 }
 
@@ -151,16 +212,16 @@
   top: var(--tl-head);
   bottom: 0;
   width: 1px;
-  background: color-mix(in srgb, var(--color-line) 60%, transparent);
+  background: color-mix(in srgb, var(--color-line) 45%, transparent);
 
   &[data-strong] {
-    background: var(--color-line);
+    background: color-mix(in srgb, var(--color-line) 90%, transparent);
   }
 }
 
 .kasten-tl-today {
   position: absolute;
-  top: 0;
+  top: var(--tl-head);
   bottom: 0;
   z-index: 1;
   width: 1px;
@@ -180,15 +241,26 @@
   grid-column: 1;
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--color-line);
+  padding: 9px 10px 9px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
   background: var(--color-canvas);
+  cursor: default;
   font-size: var(--text-13);
   font-weight: 500;
+  line-height: 20px;
 
-  & > span:first-child {
+  & > i {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    margin-top: 6px;
+    border-radius: 50%;
+    background: var(--color-line-strong);
+    forced-color-adjust: none;
+  }
+  & > span:not(.kasten-tl-count) {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -197,9 +269,9 @@
 }
 
 .kasten-tl-count {
-  margin-left: auto;
   color: var(--color-muted);
   font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
   font-weight: 400;
 }
 
@@ -207,74 +279,61 @@
   position: relative;
   z-index: 1;
   grid-column: 2;
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
 }
 
 /* Bars, markers and their edges are in timeline-bars.css. */
 
-/* Notes without dates */
+/* Pages without dates */
 
 .kasten-tl-nodates {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 4px;
-  width: 216px;
-  min-height: 0;
+  width: min(340px, calc(100vw - 32px));
 
-  & h2 {
-    display: flex;
-    height: 32px;
-    align-items: center;
-    gap: 8px;
-    padding: 0 8px;
-    font-size: var(--text-13);
-    font-weight: 500;
+  & p {
+    margin: 0;
+    padding: 2px 8px;
+    color: var(--color-muted);
+    font-size: var(--text-12);
   }
-
-  & h2 > .kasten-tl-count {
-    margin-left: 0;
-  }
-
   & ul {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     margin: 0;
     padding: 0;
-    overflow-y: auto;
     list-style: none;
   }
-
   & li {
     display: flex;
     align-items: center;
-    height: 30px;
-    padding-right: 4px;
-    border-radius: var(--radius-md);
-
-    &:hover {
-      background: var(--color-hover);
-    }
+    height: 32px;
   }
 }
 
 .kasten-tl-nodates-name {
+  display: flex;
   min-width: 0;
-  flex: 1;
-  overflow: hidden;
   height: 100%;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
   padding: 0 8px;
   border-radius: var(--radius-md);
   font-size: var(--text-13);
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+  & > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &:hover {
+    background: var(--color-hover);
+  }
 }
 
 .kasten-tl-nodates-set {
   flex: none;
-  height: 22px;
+  height: 24px;
   padding: 0 8px;
   border-radius: var(--radius-md);
   color: var(--color-muted);
@@ -286,25 +345,8 @@
   }
 }
 
-/* While motion is off, scrolling to today and the bar's colours do not animate. */
-:root[data-motion="off"] {
-  .kasten-tl-scroll {
-    scroll-behavior: auto;
-  }
-
-  .kasten-tl-bar,
-  .kasten-tl-grip::after {
-    transition: none;
-  }
-}
-
 @media (max-width: 720px) {
-  .kasten-tl-body {
-    flex-direction: column;
-  }
-
-  .kasten-tl-nodates {
-    width: auto;
-    max-height: 30%;
+  .kasten-tl.has-lanes {
+    --tl-names: 120px;
   }
 }

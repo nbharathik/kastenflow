@@ -37,6 +37,7 @@
   }
   .kasten-kanban:not([data-carrying]) .ui-list:not([data-by-keys]) .kasten-kanban-card:hover {
     box-shadow: var(--shadow-ring-strong);
+    transition: box-shadow 0s var(--motion-rest);
   }
   .kasten-kanban-card[data-open] {
     background: var(--color-selected);
@@ -122,7 +123,7 @@
     color: var(--color-danger);
   }
 
-  /* At the end of the name's line: the buttons, or the checkbox, on the keyboard's card and on every card once one is picked. */
+  /* At the end of the name's line: the "…", or the checkbox, on the keyboard's card and on every card once one is picked. */
   .kasten-kanban-card-more,
   .kasten-kanban-pick {
     position: absolute;
@@ -131,7 +132,7 @@
     height: 24px;
   }
   .kasten-kanban-name {
-    --card-more: 50px;
+    --card-more: 24px;
   }
   .ui-list[data-picking] .kasten-kanban-card-more,
   .ui-list[data-by-keys] .kasten-kanban-card-more {

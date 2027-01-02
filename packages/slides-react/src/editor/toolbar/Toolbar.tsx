@@ -16,7 +16,6 @@ import { ShapeTools } from "./ShapeTools.tsx";
 import { type BarSlot, slotsFor } from "./slots.ts";
 import { SlideTools } from "./SlideTools.tsx";
 import { TextGroups } from "./TextTools.tsx";
-import { TipView, useTips } from "./Tips.tsx";
 import { useBarMode } from "./useBarMode.ts";
 import { useOverflow } from "./useOverflow.ts";
 import { useRowRoom } from "./useRowRoom.ts";
@@ -53,12 +52,10 @@ export function Toolbar({ session, ui }: { session: EditorSession; ui: EditorUi 
   const density = useChromeValue(ui, (state) => state.density);
   const hidden = useOverflow(bar, box, pinned, slots, w, density);
   const here = useMemo<Shown>(() => ({ shows: (id) => !hidden.has(id) }), [hidden]);
-  const { tip, handlers } = useTips();
   usePaintBrush(session, ui);
 
   // Left and Right go from button to button.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    handlers.onKeyDown();
     const element = bar.current;
     const target = event.target;
     if (!element || !(target instanceof HTMLElement) || target.closest(".ks-popover") || target instanceof HTMLInputElement) return;
@@ -88,19 +85,7 @@ export function Toolbar({ session, ui }: { session: EditorSession; ui: EditorUi 
   );
 
   return (
-    <div
-      ref={bar}
-      className="ks-toolbar"
-      data-room={room}
-      role="toolbar"
-      aria-label="Toolbar"
-      onKeyDown={onKeyDown}
-      onMouseOver={handlers.onMouseOver}
-      onMouseLeave={handlers.onMouseLeave}
-      onMouseDown={handlers.onMouseDown}
-      onFocus={handlers.onFocus}
-      onBlur={handlers.onBlur}
-    >
+    <div ref={bar} className="ks-toolbar" data-room={room} role="toolbar" aria-label="Toolbar" onKeyDown={onKeyDown}>
       <div ref={box} className="ks-tb-groups">
         <ShownContext value={here}>{groups}</ShownContext>
         {hidden.size > 0 ? <MoreMenu hidden={hidden}>{groups}</MoreMenu> : null}
@@ -109,7 +94,6 @@ export function Toolbar({ session, ui }: { session: EditorSession; ui: EditorUi 
         {formatting ? null : <SlideTools session={session} ui={ui} />}
         <PanelTools session={session} ui={ui} />
       </div>
-      {tip ? <TipView tip={tip} /> : null}
     </div>
   );
 }

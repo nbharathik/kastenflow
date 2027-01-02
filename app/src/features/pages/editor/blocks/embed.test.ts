@@ -8,7 +8,7 @@ import type { EmbeddedPage, LinkProvider } from "../links";
 import { openNote } from "../session";
 import { refreshMentions } from "./wikilink-view";
 
-const TRIP = ["Intro to the trip.", "", "## Plan", "", "Book the guesthouse with [[Hotels|the hotels]].", "", "![1.00](../assets/map.png)", "", "## Budget", "", "About 1200.", ""].join("\n");
+const TRIP = ["Intro to the trip.", "", "## Plan", "", "Book the guesthouse with [[Hotels|the hotels]].", "", '![0.50](../assets/map.png "The way there")', "", "## Budget", "", "About 1200.", ""].join("\n");
 
 let crepe: Crepe | undefined;
 let root: HTMLElement | undefined;
@@ -48,7 +48,8 @@ describe("note embeds", () => {
     expect(card.querySelector(".kasten-embed-title")!.textContent).toBe("Trip plan");
     expect(card.querySelector(".kasten-embed-body")!.textContent).toContain("Book the guesthouse with the hotels.");
     expect([...card.querySelectorAll(".kasten-embed-body h2")].map((h) => h.textContent)).toEqual(["Plan", "Budget"]);
-    expect(card.querySelector("img")!.getAttribute("src")).toBe("asset://vault/assets/map.png");
+    expect(card.querySelector(".kasten-embed-picture > img")!.getAttribute("src")).toBe("asset://vault/assets/map.png");
+    expect(card.querySelector(".kasten-embed-picture")!.textContent).toBe("The way there");
     // In a sentence, an embed stays a mention.
     expect(root!.querySelectorAll(".kasten-embed")).toHaveLength(1);
     expect(root!.querySelector(".kasten-mention.is-embed")).not.toBeNull();

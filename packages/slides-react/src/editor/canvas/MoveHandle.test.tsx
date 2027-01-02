@@ -1,7 +1,7 @@
 // The move handle on the slide: when it is shown, where, and what a press on it does, in the canvas as a person meets it.
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { newDeck } from "../../test/engine.ts";
 import { shape, textBox } from "../factory.ts";
@@ -9,6 +9,7 @@ import { MemoryHost } from "../memory-host.ts";
 import { EditorSession } from "../session/session.ts";
 import { EditorUi } from "../ui-state.ts";
 import { SlideCanvas } from "./SlideCanvas.tsx";
+import { REST_MS } from "./useRested.ts";
 
 afterEach(cleanup);
 
@@ -35,7 +36,13 @@ async function open() {
   const chips = () => [...view.container.querySelectorAll<HTMLElement>(".ks-move")];
   const chip = (id = "") => view.container.querySelector<HTMLElement>(`.ks-move[data-move="${id}"]`);
   const find = (id: string) => session.slide.elements.find((e) => e.id === id)!;
-  const hover = (x: number, y: number) => fireEvent.pointerMove(page(), { clientX: x, clientY: y });
+  /** The pointer goes there and rests. */
+  const hover = (x: number, y: number) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.pointerMove(page(), { clientX: x, clientY: y });
+    act(() => void vi.advanceTimersByTime(REST_MS));
+    vi.useRealTimers();
+  };
   return { session, ui, view, page, stage, chips, chip, find, hover, a, b, words };
 }
 
@@ -126,6 +133,13 @@ describe("the lighter handle of a block that is hovered", () => {
     expect(chips()).toHaveLength(1);
     fireEvent.pointerLeave(page());
     expect(chips()).toHaveLength(0);
+  });
+
+  it("does not show as the pointer passes over it", async () => {
+    const { page, chips } = await open();
+    for (const x of [90, 150, 210, 320]) fireEvent.pointerMove(page(), { clientX: x, clientY: 130 });
+    expect(chips()).toHaveLength(0);
+    expect(page().parentElement!.querySelector(".ks-outline")).toBeNull();
   });
 
   it("stays while the pointer is on the handle, out beyond the block, on its way there", async () => {

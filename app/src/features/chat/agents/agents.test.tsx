@@ -153,7 +153,7 @@ describe("what an agent does shows as the chat's own answer", () => {
     expect(await within(card).findByText("No longer asked")).toBeTruthy();
   });
 
-  it("can be used from the keyboard alone: both buttons are reachable and Enter presses the focused one", async () => {
+  it("can be used from the keyboard alone: its buttons are reachable and Enter presses the focused one", async () => {
     const { id, box } = await show([CLAUDE, CODE]);
     await pickAgent("Model: Claude, model-small", "Claude Code (CLI)");
     await send(box, "Go");
@@ -161,7 +161,7 @@ describe("what an agent does shows as the chat's own answer", () => {
     await act(async () => chat.emit(event(id, { kind: "approval", approval: ASK })));
     const card = await screen.findByRole("group", { name: ASK.question });
     const buttons = within(card).getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Allow", "Deny"]);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Allow", "Allow for this chat", "Deny"]);
     expect(buttons.every((b) => b.tabIndex >= 0)).toBe(true);
     buttons[0]!.focus();
     expect(document.activeElement).toBe(buttons[0]);
@@ -191,6 +191,48 @@ describe("what an agent does shows as the chat's own answer", () => {
     await screen.findByRole("button", { name: "Made 1 page" });
     expect(useChat.getState().threads[id]?.changed).toBe(true);
     expect(await screen.findByRole("region", { name: "This chat's changes" })).toBeTruthy();
+  });
+});
+
+describe("Allow for this chat", () => {
+  const asks = (id: string, ask: Partial<Approval>) => act(() => useChat.getState().receive(event(id, { kind: "approval", approval: { ...ASK, ...ask } })));
+
+  it("answers the very same question by itself, in that chat and for nothing else", async () => {
+    const { id, box } = await show([CLAUDE, CODE]);
+    await pickAgent("Model: Claude, model-small", "Claude Code (CLI)");
+    await send(box, "Run the tests");
+    await waitFor(() => expect(chat.requests).toHaveLength(1));
+    asks(id, {});
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Allow for this chat" })));
+    expect(vi.mocked(answerApproval).mock.calls).toEqual([[id, "req_1", true]]);
+
+    vi.mocked(answerApproval).mockClear();
+    asks(id, { id: "req_2" });
+    expect(vi.mocked(answerApproval).mock.calls).toEqual([[id, "req_2", true]]);
+
+    vi.mocked(answerApproval).mockClear();
+    // Another command, another tool with the same words, and the same in another chat all ask.
+    asks(id, { id: "req_3", detail: "npm test && rm -rf ." });
+    asks(id, { id: "req_4", tool: "Write" });
+    const other = useChat.getState().start({ open: false });
+    asks(other, { id: "req_5" });
+    expect(answerApproval).not.toHaveBeenCalled();
+  });
+
+  it("holds nothing when the question was over already, and Allow is for once", async () => {
+    vi.mocked(answerApproval).mockResolvedValueOnce(false);
+    const { id, box } = await show([CLAUDE, CODE]);
+    await pickAgent("Model: Claude, model-small", "Claude Code (CLI)");
+    await send(box, "Run the tests");
+    await waitFor(() => expect(chat.requests).toHaveLength(1));
+    asks(id, { detail: "npm run lint" });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Allow for this chat" })));
+    asks(id, { id: "req_2", detail: "npm run build" });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Allow" })));
+    vi.mocked(answerApproval).mockClear();
+    asks(id, { id: "req_3", detail: "npm run lint" });
+    asks(id, { id: "req_4", detail: "npm run build" });
+    expect(answerApproval).not.toHaveBeenCalled();
   });
 });
 

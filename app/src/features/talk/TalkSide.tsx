@@ -5,6 +5,7 @@ import type { Slide } from "@kasten-slides/wasm";
 import { isSpoken } from "@kasten-slides/wasm";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
+import { atOnce } from "../../lib/at-once";
 import { said } from "../../lib/said";
 import { useGone } from "../../lib/use-kept";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
@@ -68,7 +69,7 @@ function useRoom(side: RefObject<HTMLElement | null>, root: RefObject<HTMLElemen
     };
     read();
     if (typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(read);
+    const watch = new ResizeObserver(atOnce(read));
     watch.observe(page);
     return () => watch.disconnect();
   }, [side, root, shown]);

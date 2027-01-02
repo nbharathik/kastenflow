@@ -15,7 +15,7 @@ const OLDER: usize = 64;
 
 /// Ops that rewrite the links in other pages along with what they are about:
 /// a page they only touched was not worked on.
-pub(crate) const LINK_FOLLOWING_OPS: [&str; 8] = [
+pub(crate) const LINK_FOLLOWING_OPS: [&str; 9] = [
     "rename_note",
     "rename_tag",
     "rename_diagram",
@@ -23,6 +23,7 @@ pub(crate) const LINK_FOLLOWING_OPS: [&str; 8] = [
     "move_diagram",
     "nest_note",
     "convert_note",
+    "page_to_project",
     "trash_note",
 ];
 

@@ -86,6 +86,15 @@ describe("the box with words in it", () => {
     expect(ids.filter((id) => id !== "loose").slice(-2)).toEqual(["text", "more"]);
   });
 
+  it("leads to “New page” for a new project, and says why", () => {
+    expect(group("best", "new project")).toMatchObject([{ label: "New page", detail: "A page with pages inside it is a project" }]);
+    expect(group("best", "new page")).toMatchObject([{ label: "New page", detail: undefined }]);
+    // A view with the very word comes before it.
+    const keys = groups("> project")[0]!.rows.map((r) => r.key);
+    expect(keys.indexOf("cmd:projects")).toBe(0);
+    expect(keys).toContain("cmd:new-page");
+  });
+
   it("puts a command that fits only by its search words after the notes that hold the word", () => {
     const ids = groups("plan", { found: found([hit("library/glaze.md", "Glaze recipes")]), foundFor: "plan" }).map((g) => g.id);
     expect(ids.indexOf("loose")).toBeGreaterThan(ids.indexOf("text"));
@@ -102,7 +111,8 @@ describe("the box with words in it", () => {
   });
 
   it("takes a command or a view typed out whole as that one", () => {
-    expect(labels("best", "new project")).toEqual(["New project…"]);
+    expect(labels("best", "new studio")).toEqual([]);
+    expect(labels("best", "quick note")).toEqual(["Quick note"]);
     expect(labels("best", "trash")).toEqual(["Go to Trash"]);
     // The setting with the word in it stays below.
     const keys = groups("trash").flatMap((g) => g.rows.map((r) => r.key));
@@ -149,14 +159,14 @@ describe("the box with words in it", () => {
   it("lists what else can be done with a page, and changes a command's key", () => {
     expect(group("go", "kiln")[0]!.actions!().map((a) => a.id)).toEqual(["beside", "tab", "copy-link", "move", "duplicate", "trash"]);
     group("best", "new project")[0]!.actions!()[0]!.run();
-    expect(takeSettingsJump()).toEqual({ group: "shortcuts", row: "shortcuts.key.new-project" });
+    expect(takeSettingsJump()).toEqual({ group: "shortcuts", row: "shortcuts.key.new-page" });
   });
 });
 
 describe("the signs that narrow it", () => {
   it("lists commands alone after >", () => {
     expect(groups(">").map((g) => g.id)).toEqual(["commands"]);
-    expect(groups("> new project")[0]!.rows[0]!.label).toBe("New project…");
+    expect(groups("> new project")[0]!.rows[0]!.label).toBe("New page");
     expect(groups(">kiln firing")).toEqual([]);
   });
 

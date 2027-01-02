@@ -13,7 +13,7 @@ const HIGHLIGHTS = [mark("h1", 1), mark("h2", 3), mark("h3", 3), mark("h4", 12)]
 beforeEach(() => {
   localStorage.clear();
   resetChat(scriptedChat());
-  useShell.setState({ chatOpen: false });
+  useShell.setState({ miniOpen: false });
 });
 afterEach(cleanup);
 
@@ -34,7 +34,7 @@ describe("Ask AI about these pages", () => {
     act(() => fireEvent.click(within(form).getByRole("button", { name: "Ask in chat" })));
 
     expect(screen.queryByRole("dialog", { name: "Ask AI about these pages" })).toBeNull();
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     // The next thing typed is the question.
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Message, opening the chat");
     const thread = useChat.getState().threads[useChat.getState().active!]!;
@@ -83,6 +83,6 @@ describe("Ask AI about these pages", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog", { name: "Ask AI about these pages" })).toBeNull();
     expect(useChat.getState().order).toEqual([]);
-    expect(useShell.getState().chatOpen).toBe(false);
+    expect(useShell.getState().miniOpen).toBe(false);
   });
 });

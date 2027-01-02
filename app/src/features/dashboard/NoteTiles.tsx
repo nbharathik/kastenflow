@@ -9,9 +9,9 @@ import type { BoardInfo, DeckInfo, NoteMeta } from "../../lib/vault/types";
 import { openMenuHandlers } from "../../shell/open-menu";
 import { BoardThumb } from "../boards/BoardThumb";
 import { usePreview } from "../boards/previews";
-import { coverBackground } from "../pages/page/covers";
 import { DeckThumb } from "../slides/DeckThumb";
 import { useDeckPreview } from "../slides/previews";
+import { useCover } from "../tags/views/cover";
 import { iconOf, startOf, titleOf } from "../workspace/names";
 import { howFrom, howFromView, useWorkspace } from "../workspace/store";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -29,9 +29,10 @@ const open = (path: string, peek = false) => (e: MouseEvent) => useWorkspace.get
 /** A page or card: its cover or a tint, its icon, title and a detail line.
  * `peek` opens it as views of many do (a plain click peeks). */
 export function NoteTile({ note, detail, peek = false }: { note: NoteMeta; detail?: ReactNode; peek?: boolean }) {
+  const cover = useCover(note, true);
   return (
     <button type="button" onClick={open(note.path, peek)} {...openMenuHandlers(note.path)} data-flip={note.path} className="kasten-tile">
-      <span className="kasten-tile-cover" style={{ background: (note.cover && coverBackground(note.cover)) || tint(note.title) }} aria-hidden="true" />
+      <span className="kasten-tile-cover" style={{ background: cover ?? tint(note.title) }} aria-hidden="true" />
       <span className="kasten-tile-body">
         <span className="kasten-tile-icon"><IconOrEmoji icon={iconOf(note)} /></span>
         <span className="kasten-tile-title">{titleOf(note)}</span>
@@ -79,7 +80,7 @@ export function DeckTile({ deck, detail }: { deck: DeckInfo; detail?: ReactNode 
   );
 }
 
-/** A whiteboard as a compact row: a small sketch, a one-line title and what is on it. */
+/** A whiteboard as a compact row: a small sketch, its icon and a one-line title, and what is on it. */
 export function BoardMini({ board }: { board: BoardInfo }) {
   const view = usePreview(board);
   const things = board.nodes === 1 ? "1 thing" : `${board.nodes} things`;
@@ -89,7 +90,10 @@ export function BoardMini({ board }: { board: BoardInfo }) {
         <BoardThumb board={view} />
       </span>
       <span className="kasten-mini-text">
-        <span className="kasten-mini-title">{board.title}</span>
+        <span className="kasten-mini-title">
+          <IconOrEmoji icon={lineIcon("board")} />
+          {board.title}
+        </span>
         <span className="kasten-mini-detail">
           {things} · {relativeTime(board.modified)}
         </span>
@@ -98,7 +102,7 @@ export function BoardMini({ board }: { board: BoardInfo }) {
   );
 }
 
-/** A deck as a compact row: its first slide small, a one-line title and its length. */
+/** A deck as a compact row: its first slide small, its icon and a one-line title, and its length. */
 export function DeckMini({ deck }: { deck: DeckInfo }) {
   const preview = useDeckPreview(deck);
   const slides = deck.slides === 1 ? "1 slide" : `${deck.slides} slides`;
@@ -108,7 +112,10 @@ export function DeckMini({ deck }: { deck: DeckInfo }) {
         <DeckThumb deck={preview} frame="fill" />
       </span>
       <span className="kasten-mini-text">
-        <span className="kasten-mini-title">{deck.title}</span>
+        <span className="kasten-mini-title">
+          <IconOrEmoji icon={lineIcon("present")} />
+          {deck.title}
+        </span>
         <span className="kasten-mini-detail">
           {slides} · {relativeTime(deck.modified)}
         </span>

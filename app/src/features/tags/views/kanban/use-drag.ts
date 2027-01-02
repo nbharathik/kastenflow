@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
-import { nudge, SLOP, swallowClick } from "../../../../ui/pointer-drag";
+import { nudge, scrollerOf, SLOP, swallowClick } from "../../../../ui/pointer-drag";
 import { closeGap, laidOut, openGap, spotAt, type Laid, type Spot } from "./gap";
 import { ghostOf, type Ghost } from "./ghost";
 
@@ -48,6 +48,8 @@ interface Session {
   ghost: Ghost | null;
   moving: ReadonlySet<string>;
   over: HTMLElement | null;
+  /** What scrolls the board up and down, where its columns do not scroll themselves: a page. */
+  pane: HTMLElement | null;
   laid: Map<HTMLElement, Laid | null>;
   /** Where the view itself puts it in each column it was over. */
   owns: Map<string, Spot | null>;
@@ -141,6 +143,7 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, host: DragHost)
         const carried = latest.current.carries(path);
         s.moving = new Set(carried);
         s.ghost = ghostOf(card, carried.length);
+        s.pane = root.current && scrollerOf(root.current);
         root.current?.setAttribute("data-carrying", "");
         document.getSelection()?.removeAllRanges();
         for (const one of carried) cardIn(root.current, one)?.closest("[data-flip]")?.setAttribute("data-carried", "");
@@ -151,7 +154,7 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, host: DragHost)
         const board = root.current?.querySelector<HTMLElement>("[data-board]");
         const list = s.over?.querySelector<HTMLElement>("[data-cards]");
         const sideways = board ? nudge(board, "x", s.x) : false;
-        const down = list ? nudge(list, "y", s.y) : false;
+        const down = (list !== null && list !== undefined && nudge(list, "y", s.y)) || (s.pane !== null && nudge(s.pane, "y", s.y));
         if (!sideways && !down) return;
         hit();
         s.frame = requestAnimationFrame(scroll);
@@ -205,6 +208,7 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, host: DragHost)
         ghost: null,
         moving: new Set(),
         over: null,
+        pane: null,
         laid: new Map(),
         owns: new Map(),
         spot: null,

@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { mapPlaces } from "./history";
 import { closePane, closeTab, currentTab, dropPlaces, focusedPane, forgetPath, goBack, goForward, HOME, initialLayout, navigate, openRight, openTab, openTabs, renamePath, reopenTab, selectTab, split, togglePin, type Layout, type Place } from "./tabs";
 
 const page = (path: string): Place => ({ view: "page", path });
@@ -222,6 +223,28 @@ describe("What Back keeps", () => {
     expect(shown(goForward(saved))).toBe("c.md");
     expect(shown(goBack(reopenTab(saved)))).toBe("b.md");
     expect(shown(goBack(selectTab(saved, "p1", "t1")))).toBe("home");
+  });
+});
+
+describe("places that move", () => {
+  it("leaves the layout as it is where none of them does, so that nothing is drawn again", () => {
+    const layout = openTab(project(), page("sub.md"));
+    expect(renamePath(layout, "other.md", "new.md")).toBe(layout);
+    expect(mapPlaces(layout, (place) => place)).toBe(layout);
+  });
+
+  it("follows one into the steps and the closed tabs, and tells which tabs show another place", () => {
+    const layout = openTab(project(), page("sub.md"));
+    const closed = closeTab(layout, layout.panes[0]!.id, currentTab(layout).id);
+    const told: string[] = [];
+    const next = mapPlaces(
+      openTab(closed, page("sub.md")),
+      (place) => (place.path === "sub.md" ? { ...place, path: "new.md" } : place),
+      (tab) => void told.push(tab.place.path!),
+    );
+    expect(open(next)).toEqual([["project.md", "new.md"]]);
+    expect(next.closed.map((place) => place.path)).toEqual(["new.md"]);
+    expect(told).toEqual(["sub.md"]);
   });
 });
 

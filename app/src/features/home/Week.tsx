@@ -24,7 +24,7 @@ import { useThings } from "./use-things";
 /** As far back as days are remembered for what was worked on. */
 const MOST_BACK = 8;
 
-const weekday = (day: string): string => dateOf(day).toLocaleDateString(undefined, { weekday: "short" });
+const weekday = (day: string, as: "short" | "narrow"): string => dateOf(day).toLocaleDateString(undefined, { weekday: as });
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 export function Week() {
@@ -67,7 +67,9 @@ export function Week() {
           const said = ahead ? [e ? plural(e, "event") : "", t ? plural(t, "to-do") : ""].filter(Boolean).join(", ") : worked ? `worked on ${plural(worked, "thing")}` : "";
           return (
             <button key={day} type="button" data-rove="" data-day={day} className={`kasten-week-day${day === today ? " is-today" : ""}`} aria-pressed={shown === day} aria-label={`${longDay(day)}${said ? `: ${said}` : ""}`} title={said || undefined} onClick={() => setPicked(shown === day ? null : day)}>
-              <span className="kasten-week-name">{weekday(day)}</span>
+              <span className="kasten-week-name" data-letter={weekday(day, "narrow")}>
+                {weekday(day, "short")}
+              </span>
               <span className="kasten-week-date">{Number(day.slice(8))}</span>
               <span className={`kasten-week-count${ahead ? "" : " is-work"}`}>{(ahead ? e + t : worked) || ""}</span>
             </button>

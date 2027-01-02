@@ -60,6 +60,7 @@
   min-height: 0;
   max-height: min(35vh, 320px);
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 10px;
   border-radius: var(--radius-xl);
   box-shadow: inset 0 0 0 1px var(--notion-line);
@@ -130,6 +131,7 @@
 .kasten-changes-diff {
   max-height: 22rem;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .kasten-changes-section {

@@ -1,5 +1,6 @@
-// The window's Chat button says that a chat works, or how many finished or
-// need you while you were elsewhere, without loading the chat.
+// The main chat's button is always at the end of the window's actions, and says
+// that a chat works, or how many finished or need you while you were
+// elsewhere, without loading the chat.
 
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,10 +15,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const chat = () => screen.getByRole("button", { name: "Chat" });
+const chat = () => screen.getByRole("button", { name: "Main chat" });
 const badge = () => chat().querySelector<HTMLElement>(".ui-icon-badge");
 
-describe("the Chat button", () => {
+describe("the main chat's button", () => {
+  it("is there beside the round AI button too, always in the last place, whatever comes before it", () => {
+    usePanelPrefs.setState({ button: true });
+    render(<GlobalActions />);
+    const names = () => screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names()).toEqual(["Side stack", "Main chat"]);
+    act(() => useUnread.getState().setWorking(1));
+    expect(names()).toEqual(["Running chats", "Side stack", "Main chat"]);
+  });
+
   it("is plain when nothing happens", () => {
     render(<GlobalActions />);
     expect(badge()).toBeNull();
@@ -53,6 +63,6 @@ describe("the Chat button", () => {
   it("keeps its name, so it is found as before", () => {
     render(<GlobalActions />);
     act(() => useUnread.getState().note("a", "failed"));
-    expect(chat().getAttribute("aria-label")).toBe("Chat");
+    expect(chat().getAttribute("aria-label")).toBe("Main chat");
   });
 });

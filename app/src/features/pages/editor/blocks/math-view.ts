@@ -74,7 +74,6 @@ class MathInlineView implements NodeView {
     private readonly getPos: () => number | undefined,
   ) {
     this.dom = el("span", "kasten-math", { contentEditable: "false" });
-    this.dom.title = "Edit the equation";
     draw(this.dom, String(node.attrs.value), false);
     this.unwatch = onMathCommands(() => draw(this.dom, String(this.node.attrs.value), false));
     this.dom.addEventListener("mousedown", (event) => {
@@ -122,7 +121,7 @@ class MathInlineView implements NodeView {
     const field = el("input", "kasten-math-field", { type: "text", value: String(this.node.attrs.value), spellcheck: false, placeholder: "E = mc^2" });
     field.setAttribute("aria-label", "Equation in TeX");
     const hint = el("span", "kasten-math-hint", { textContent: "Enter" });
-    const own = el("button", "kasten-math-own", { type: "button", textContent: "My commands…", title: "Maths commands of your own, for every page and slide" });
+    const own = el("button", "kasten-math-own", { type: "button", textContent: "My commands…" });
     // The field keeps the caret until the commands are open.
     own.addEventListener("mousedown", (event) => event.preventDefault());
     own.addEventListener("click", () => {

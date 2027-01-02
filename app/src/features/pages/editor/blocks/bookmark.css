@@ -9,11 +9,6 @@
   border-radius: var(--radius-lg);
   cursor: pointer;
 
-  &:hover {
-    border-color: var(--notion-line);
-    background: var(--notion-hover);
-  }
-
   & a {
     font-weight: 600;
     text-decoration: none;

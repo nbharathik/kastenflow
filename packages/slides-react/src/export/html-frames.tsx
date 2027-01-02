@@ -41,7 +41,7 @@ export function ExportFrames({ deck, slide, step }: { deck: Deck; slide: Slide; 
         };
         return (
           <div key={element.id} className="ks-show-live-item" style={place}>
-            <div className="ks-embed-box" style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
+            <div className="ks-embed-box" style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", borderRadius: 12 }}>
               <div className="ks-embed-stage" style={{ position: "absolute", transformOrigin: "0 0", ...stage }}>
                 <iframe
                   className="ks-show-live-frame"

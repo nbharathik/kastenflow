@@ -110,7 +110,7 @@ describe("undo, redo and the menus", () => {
     expect(isDisabled(button(/^Redo/))).toBe(true);
     act(() => void session.elements.insert([shape("rect", { x: 10, y: 10, w: 50, h: 50 })]));
     expect(button(/^Undo/).getAttribute("aria-label")).toBe("Undo Add elements");
-    expect(button(/^Undo/).getAttribute("data-tip")).toMatch(/^Undo Add elements \((Ctrl\+Z|⌘Z)\)$/);
+    expect(button(/^Undo/).getAttribute("title")).toMatch(/^Undo Add elements \((Ctrl\+Z|⌘Z)\)$/);
     click(button(/^Undo/));
     expect(session.slide.elements.some((e) => e.type === "shape")).toBe(false);
     expect(button(/^Redo/).getAttribute("aria-label")).toBe("Redo Add elements");
@@ -190,8 +190,8 @@ describe("the slide's own buttons", () => {
     expect(session.slide.layout).toBe("two-columns");
     click(button("Layout"));
     expect(row("Two columns").getAttribute("aria-checked")).toBe("true");
-    // One row for each layout, and the choice at their end.
-    expect(screen.getAllByRole("menuitemcheckbox").length).toBe(session.deck.theme.layouts.length + 1);
+    // One row for each layout.
+    expect(screen.getAllByRole("menuitemcheckbox").length).toBe(session.deck.theme.layouts.length);
   });
 
   it("open the themes panel, and the design ideas, and show them open", async () => {
@@ -216,25 +216,17 @@ describe("the slide's own buttons", () => {
   });
 });
 
-describe("tooltips", () => {
-  it("come from the toolbar itself, with the keys, after a short wait, so the row cannot clip them", async () => {
+describe("labels", () => {
+  it("are the host's: each button has its name and keys as its title, and nothing of its own pops up", async () => {
     const { session } = await setup(true);
     act(() => {
       const [id] = session.elements.insert([textBox({ x: 40, y: 40, w: 300, h: 60 }, "Words")]) as [string];
       session.select([id]);
     });
     const bold = button("Bold");
+    expect(bold.title).toMatch(/^Bold \((Ctrl\+B|⌘B)\)$/);
+    expect(bold.querySelector("svg")!.dataset.icon).toBe("bold");
     fireEvent.mouseOver(bold);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    });
-    expect(screen.queryByRole("tooltip")).toBeNull();
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    });
-    const tip = screen.getByRole("tooltip");
-    expect(tip.textContent).toMatch(/^Bold \((Ctrl\+B|⌘B)\)$/);
-    fireEvent.mouseDown(bold);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });

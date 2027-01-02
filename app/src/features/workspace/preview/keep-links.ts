@@ -72,12 +72,16 @@ export function linkingByNote(notes: readonly NoteMeta[], bodyOf: (path: string)
   return out;
 }
 
-/** The notes whose links reach the note at `path`, one row per note with
- * the line that does. `targetsOf` gives a note's link targets, lowercased,
- * to pass over notes that cannot link it. */
+/** The notes whose links reach the note at `path`, or a file that is none (a
+ * database's), one row per note with the line that does. `targetsOf` gives a
+ * note's link targets, lowercased, to pass over notes that cannot link it. */
 export function backlinksIn(notes: readonly NoteMeta[], path: string, bodyOf: (path: string) => string, targetsOf: (path: string) => Set<string>): Backlink[] {
   const me = notes.find((n) => n.path === path);
-  if (!me) return [];
+  if (!me) {
+    const key = path.toLowerCase();
+    const holds = (n: NoteMeta) => n.kind !== "template" && targetsOf(n.path).has(key);
+    return notes.filter(holds).map((n) => ({ path: n.path, title: n.title, icon: n.icon, snippet: bodyOf(n.path).split("\n").find((line) => line.toLowerCase().includes(`[[${key}`))?.trim().slice(0, 200) ?? "" }));
+  }
   const dir = new Directory(notes);
   const keys = [titleKey(me.title), pathKey(path), `${pathKey(path)}.md`];
   const out: Backlink[] = [];

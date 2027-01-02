@@ -73,7 +73,7 @@ export function BoardDialog({ notes, onClose }: { notes: readonly NoteMeta[]; on
           {boards !== null && shown.length === 0 && <li className="py-2 text-13 text-muted">{q ? "No whiteboard has that name." : "No whiteboards yet."}</li>}
           {shown.map((board) => (
             <li key={board.path}>
-              <button type="button" disabled={busy} onClick={() => void go(board)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 hover:bg-hover">
+              <button type="button" disabled={busy} onClick={() => void go(board)} className="ui-wakes flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14">
                 <Icon name="board" className="size-4 text-muted" />
                 <span className="truncate">{board.title}</span>
               </button>
@@ -81,7 +81,7 @@ export function BoardDialog({ notes, onClose }: { notes: readonly NoteMeta[]; on
           ))}
           {q && (
             <li>
-              <button type="button" disabled={busy} onClick={() => void go({ title: text.trim() })} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 text-accent hover:bg-hover">
+              <button type="button" disabled={busy} onClick={() => void go({ title: text.trim() })} className="ui-wakes flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 text-accent">
                 <Icon name="plus" className="size-4" />
                 <span className="truncate">New whiteboard “{text.trim()}”</span>
               </button>

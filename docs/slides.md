@@ -83,7 +83,7 @@ The day after the talk, the page asks once whether to keep the version you gave.
 
 ## Make a deck from pages you have
 
-Choose **Present & export → Turn sections into a deck** in a page's menu. A storyboard opens, with a row for each slide: its picture, and its words to change where they stand. Point at a row to pick a layout, move it, split it, merge it with the next or leave it out. **Make the deck** builds it.
+Choose **Present & export → Turn sections into a deck** in a page's menu. A storyboard opens, with a row for each slide: its picture, and its words to change where they stand. Rest the mouse on a row to pick a layout, move it, split it, merge it with the next or leave it out. **Make the deck** builds it.
 
 **Make a talk from pages…** in a project's menu does the same with several pages: tick the pages, untick the sections you do not want, and go on to the storyboard.
 
@@ -144,13 +144,15 @@ In the list of slides, drag to reorder; Shift and Ctrl pick several. A right-cli
 
 ## Tables, charts, code and formulas
 
-**Tables.** **Table** asks for the size, and Enter takes 3 by 3. While you write in a cell, Tab goes to the next (and adds a row after the last), Enter goes down and Esc leaves the cell. A right-click adds or deletes rows and columns, merges cells and colours them. You can paste cells from Excel or Google Sheets.
+Each of these is made in a window before it lands on the slide: the kinds along the top, how it will look at the left, and what you fill in at the right. **Insert** puts it on the slide, and so does Enter on a choice or `Ctrl+Enter` in a field. Until then the slide stays as it is.
 
-**Charts.** **Chart** puts bars on the slide. Pick the chart and press Enter, or **Edit** in its small bar, to change the numbers. **From a table…** takes them from a table in your vault; when that has changed, **Update numbers…** shows what is new before it changes the chart. In **Format options** you choose the type (bars, stacked bars, line, area, pie, doughnut, points, or bars and a line), the titles and how numbers are written.
+**Tables.** **Table** lets you choose the look, the size and the header row, and write the words or paste cells from Excel or Google Sheets. On the slide, while you write in a cell, Tab goes to the next (and adds a row after the last), Enter goes down and Esc leaves the cell. A right-click adds or deletes rows and columns, merges cells and colours them.
 
-**Code and formulas.** Both are in **More → Text & content**. A code block is coloured by its language, and can bring some lines into focus, one group at a time. A formula is written in LaTeX and knows [your own maths commands](latex.md#your-own-maths-commands).
+**Charts.** **Chart** shows the types first: bars, stacked bars, line, area, stacked area, pie, doughnut, points, or bars and a line. Type over the example numbers or paste your own; **From a table…** takes them from a table in your vault. Under them are the titles and how numbers are written. Later, **Edit** in the chart's small bar (or Enter) opens the numbers again, and **Format options** has its type and look. When the table in your vault has changed, **Update numbers…** shows what is new before it changes the chart.
 
-**Smart parts.** **Insert → Smart parts** has parts that draw themselves from a few words, such as a card grid, a conversation, a timer or a Mermaid diagram. **Arrange → Ungroup to shapes** turns one into plain shapes.
+**Code and formulas.** Both are in **More → Text & content**. A formula can start from one of nine shapes, such as a fraction, a sum or a matrix. A code block is coloured by its language, and can bring some lines into focus, one group at a time. A formula is written in LaTeX and knows [your own maths commands](latex.md#your-own-maths-commands).
+
+**Smart parts.** **Insert → Smart parts** has parts that draw themselves from a few words, such as a card grid, a conversation, a timer, a QR code or a Mermaid diagram. **Design ideas** has ready-made ones, such as an agenda, a timeline or a comparison. **Arrange → Ungroup to shapes** turns one into plain shapes.
 
 ## Pictures, video and citations
 
@@ -169,6 +171,8 @@ The same menu has **Icon…**, **Video…**, **Audio…**, **Web page…**, **Di
 ## Work with the assistant
 
 **Assistant** opens the [chat](chat.md) beside the slide. It knows the slide you are on and what you picked, so "tighten this" is enough. Each deck has its own conversation. Changes wait for you to apply them, and **Undo this chat's changes** takes them back later.
+
+You need not apply each one: the button next to **+** in the message box says what happens to the changes. On **Balanced** small changes to this deck are saved by themselves; a larger change, a slide that goes or moves, and a change in another file wait for you. On **Auto** everything is saved as it is made. See [what happens to your notes](chat.md#what-happens-to-your-notes).
 
 **Tools → Write with AI** has the common requests: rewrite, shorten, write speaker notes, suggest a layout, build slides from a note. **Improve the design of this deck** restyles slides without changing words or numbers, and shows each one before and after.
 

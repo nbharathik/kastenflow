@@ -4,7 +4,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 24px 24px 72px;
+  scrollbar-gutter: stable;
+  padding: 24px max(0px, calc(24px - var(--bar, 0px))) 72px 24px;
   background: var(--ks-well);
   outline: none;
 }
@@ -112,9 +113,10 @@
 .ks-ol-title.is-none {
   cursor: default;
 }
-.ks-ol-field:hover .ks-ol-title:not(.is-none),
-.ks-ol-grow:hover .ks-ol-body {
+.ks-ol-field:hover .ks-ol-title:not(.is-none, :focus-visible),
+.ks-ol-grow:hover .ks-ol-body:not(:focus-visible) {
   border-color: var(--ks-line);
+  transition: border-color 0s var(--ks-rest);
 }
 .ks-ol-title:focus-visible,
 .ks-ol-body:focus-visible {
@@ -260,7 +262,7 @@
 /* It comes as the pointer rests between two slides, not as it passes by. */
 .ks-ol-gap:hover .ks-btn.ks-ol-plus {
   opacity: 1;
-  transition-delay: 250ms;
+  transition-delay: var(--ks-rest);
 }
 .ks-btn.ks-ol-plus:focus-visible {
   opacity: 1;

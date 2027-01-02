@@ -6,6 +6,7 @@ import { usePrefs } from "../../features/workspace/prefs";
 import { openSettingsAt } from "../../features/workspace/views/settings/jump";
 import { Icon, type IconName } from "../../ui/Icon";
 import type { MenuEntry } from "../menu-types";
+import { openView } from "../NavRow";
 import { arrangedSections, MAKES, moveSection, switchSection, type SectionId } from "./sections";
 import { showPart } from "./show-part";
 
@@ -35,6 +36,8 @@ export function headMenu(id: SectionId, { drawn, makes, filter }: Around): MenuE
   return [
     ...(made ? [{ label: made.label, icon: icon("plus"), command: made.command, onSelect: makes }] : []),
     { label: "Filter pages", icon: icon("filter"), hint: "/", onSelect: filter },
+    // Its name leads to all notes.
+    ...(id === "Pages" ? [{ label: "All projects", icon: icon("project"), onSelect: () => openView("projects") }] : []),
     "divider",
     ...(at > 0 ? [{ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: () => stepSection(id, drawn, -1) }] : []),
     ...(at >= 0 && at < drawn.length - 1 ? [{ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: () => stepSection(id, drawn, 1) }] : []),

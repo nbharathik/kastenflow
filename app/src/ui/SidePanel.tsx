@@ -6,9 +6,8 @@
 import "./side-panel.css";
 
 import { useId, useRef, useState, type ComponentPropsWithRef, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 
-import { motionMs } from "../lib/motion";
+import { useFold } from "../lib/fold";
 import { Menu, type MenuEntry } from "../shell/Menu";
 import { IconButton } from "./Button";
 import { Icon } from "./Icon";
@@ -70,8 +69,6 @@ export function PanelTabs<T extends string>(props: PanelTabsProps<T>) {
 }
 
 const FOLD_KEY = "kasten.panel.fold.";
-/** How long the groups below take to find their places (the base step). */
-const FOLD_MS = 140;
 
 function savedFold(name: string, start: boolean): boolean {
   try {
@@ -88,17 +85,6 @@ function keepFold(name: string, folded: boolean): void {
   } catch {
     // Storage can be off: the group is as it started on the next page.
   }
-}
-
-/** Makes `change`, and lets what stands below `group` slide from where it was. A second change half-way starts from where things are then. */
-function slideBelow(group: HTMLElement, change: () => void): void {
-  const ms = motionMs(FOLD_MS);
-  const below: { el: HTMLElement; top: number }[] = [];
-  if (ms) for (let el = group.nextElementSibling; el; el = el.nextElementSibling) below.push({ el: el as HTMLElement, top: el.getBoundingClientRect().top });
-  flushSync(change);
-  for (const { el } of below) for (const running of el.getAnimations?.() ?? []) if (running.id === "ui-side-slide") running.cancel();
-  const moves = below.map(({ el, top }) => ({ el, by: top - el.getBoundingClientRect().top }));
-  for (const { el, by } of moves) if (Math.abs(by) > 1) el.animate?.([{ translate: `0 ${by}px` }, { translate: "0 0" }], { id: "ui-side-slide", duration: ms, easing: "cubic-bezier(0.2, 0, 0, 1)" });
 }
 
 interface PanelGroupProps {
@@ -124,15 +110,11 @@ export function PanelGroup({ name, title, count, summary, menu, actions, startFo
   const [shut, setFolded] = useState(() => savedFold(name, startFolded));
   const folded = shut && !open;
   const group = useRef<HTMLElement>(null);
-  /** Unfolded by hand: only then does the content fade in. */
-  const [turned, setTurned] = useState(false);
+  useFold(group, !folded);
   const id = useId();
   const toggle = () => {
     keepFold(name, !folded);
-    slideBelow(group.current!, () => {
-      setFolded(!folded);
-      setTurned(true);
-    });
+    setFolded(!folded);
   };
   return (
     <section ref={group} className={`ui-side-group ${className}`} aria-label={title} data-group={name} data-folded={folded ? "" : undefined}>
@@ -157,7 +139,7 @@ export function PanelGroup({ name, title, count, summary, menu, actions, startFo
         )}
       </div>
       {!folded && (
-        <div id={id} className={`ui-side-content${turned ? " is-unfolding" : ""}`}>
+        <div id={id} className="ui-side-content">
           {children}
         </div>
       )}

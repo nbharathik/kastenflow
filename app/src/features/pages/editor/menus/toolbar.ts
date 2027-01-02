@@ -28,9 +28,6 @@ import { ToolbarBuilder, type ToolbarGroup, type ToolbarItem } from "./toolbar-g
 const COLOR_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 16 12 5l4.5 11M9.2 12h5.6"/><path d="M5.5 20h13" stroke-width="2.4"/></svg>';
 
-const UNDERLINE_ICON =
-  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7.5 5v6.5a4.5 4.5 0 0 0 9 0V5"/><path d="M6 20h12"/></svg>';
-
 const TURN_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h10M5 12h7M5 17h10"/><path d="m16.5 11 2 2 2-2"/></svg>';
 
@@ -44,14 +41,15 @@ const EXPLAIN_ICON =
 const CHAT_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" style="fill:none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>';
 
-/** A line icon in the bar's size, from the paths in it. */
-const drawn = (paths: string) =>
-  `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+/** A line icon in the bar's size, from the paths in it. One that everybody knows has a name, so that no label pops up over it (ui/tip.ts). */
+const drawn = (paths: string, name = "") =>
+  `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${name && ` data-icon="${name}"`}>${paths}</svg>`;
 
 const ALOUD_ICON = drawn('<path d="M11 5 6.5 8.5H3v7h3.5L11 19z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6a9 9 0 0 1 0 12"/>');
-const BOLD_ICON = drawn('<path stroke-width="2.4" d="M7.5 12H13a3.5 3.5 0 0 1 0 7H7.5V5H12a3.5 3.5 0 0 1 0 7"/>');
-const ITALIC_ICON = drawn('<path d="M18 5h-7M13 19H6M14.5 5l-5 14"/>');
-const STRIKE_ICON = drawn('<path d="M16 7.5C15.5 6 14 5 12 5c-2.2 0-4 1.2-4 3.2 0 1.6 1.2 2.6 3 3.3M8 16.5C8.5 18 10 19 12 19c2.3 0 4.2-1.2 4.2-3.3 0-.7-.2-1.2-.5-1.7M5 12h14"/>');
+const BOLD_ICON = drawn('<path stroke-width="2.4" d="M7.5 12H13a3.5 3.5 0 0 1 0 7H7.5V5H12a3.5 3.5 0 0 1 0 7"/>', "bold");
+const UNDERLINE_ICON = drawn('<path d="M7.5 5v6.5a4.5 4.5 0 0 0 9 0V5"/><path d="M6 20h12"/>', "underline");
+const ITALIC_ICON = drawn('<path d="M18 5h-7M13 19H6M14.5 5l-5 14"/>', "italic");
+const STRIKE_ICON = drawn('<path d="M16 7.5C15.5 6 14 5 12 5c-2.2 0-4 1.2-4 3.2 0 1.6 1.2 2.6 3 3.3M8 16.5C8.5 18 10 19 12 19c2.3 0 4.2-1.2 4.2-3.3 0-.7-.2-1.2-.5-1.7M5 12h14"/>', "strikethrough");
 const CODE_ICON = drawn('<path d="m16.5 16 4-4-4-4M7.5 8l-4 4 4 4M13.5 5.5l-3 13"/>');
 const LINK_ICON = drawn('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>');
 

@@ -20,7 +20,22 @@ const MOVES: readonly ((saved: Saved) => Saved)[] = [
   // Slides stands among the sidebar's views. A list that is the usual one of
   // then gets it once; one that somebody arranged stays as it is.
   (saved) => (String(saved.navPinned) === "inbox,journal,tasks,calendar" ? { ...saved, navPinned: ["inbox", "journal", "tasks", "calendar", "slides"] } : saved),
+  // Projects and pages stand in one section of the sidebar, "Pages", where the
+  // projects stood. It is folded or off where both were.
+  (saved) => ({
+    ...saved,
+    ...(Array.isArray(saved.sidebarSections) && { sidebarSections: inOne(saved.sidebarSections, false) }),
+    ...(Array.isArray(saved.sidebarOff) && { sidebarOff: inOne(saved.sidebarOff, true) }),
+    ...(Array.isArray(saved.foldedSections) && { foldedSections: inOne(saved.foldedSections, true) }),
+  }),
 ];
+
+/** A saved list of sections with "Pages" in the place of "Projects"; with `both`, only if it named the two of them. */
+function inOne(sections: readonly unknown[], both: boolean): unknown[] {
+  if (!sections.includes("Projects")) return both ? sections.filter((id) => id !== "Pages") : [...sections];
+  const goes = both && !sections.includes("Pages");
+  return sections.filter((id) => id !== "Pages").flatMap((id) => (id !== "Projects" ? [id] : goes ? [] : ["Pages"]));
+}
 
 /** What every version has kept of a window that was used: its tabs, and the
  * pages opened last. Versions before the first move saved no number. */

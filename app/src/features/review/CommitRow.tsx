@@ -36,7 +36,7 @@ import { undoCommitted } from "../workspace/undo";
 /** Most files drawn at first for a commit that touched many. */
 const FIRST_FILES = 8;
 
-const ROW = "group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-panel";
+const ROW = "ui-wakes flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left";
 
 /** Who made a change: the dot in an agent's own colour, and the name. */
 function MadeBy({ commit }: { commit: CommitInfo }) {
@@ -113,7 +113,7 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
           {commit.approvedBy && commit.approvedBy !== "autonomous-mode" && <Pill tone="ok">approved by {commit.approvedBy}</Pill>}
-          {commit.mode === "autonomous" && <Pill tone="warn" title="Made while agents were set to Autonomous">autonomous</Pill>}
+          {commit.mode === "autonomous" && <Pill tone="warn" title="Made while agents were on Auto">auto</Pill>}
           {commit.undoes && <Pill title="Takes an earlier change back">undo</Pill>}
           {undone && <Pill title="A later change undid this one">undone</Pill>}
           {author && <MadeBy commit={commit} />}
@@ -264,7 +264,7 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
   const shown = all ? files : files.slice(0, FIRST_FILES);
   const byPath = new Map(notes.map((n) => [n.path, n]));
   return (
-    <FoldBox open stage={all} head="box" data-fold-body="" className={className}>
+    <FoldBox open stage={all} head="box" className={className}>
       {shown.map((file) => (
         <FileChange key={file.path} file={file} note={byPath.get(file.path)} withSource={files.some((f) => f.path === file.path.replace(/\.svg$/, "") && f.before !== f.after)} />
       ))}

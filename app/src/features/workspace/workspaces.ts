@@ -10,7 +10,8 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { isPanelTab, usePanel } from "../panel/panel-store";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
-import { setsOfProject, withoutSet, withSet, type Arrangement, type SetLayout, type SetTab, type TabSet } from "./tab-sets";
+import type { Arrangement } from "./gather-tabs";
+import { setsOfProject, withoutSet, withSet, type SetLayout, type SetTab, type TabSet } from "./tab-sets";
 import { focusedPane, MAX_PANES, samePlace, type Pane, type Place } from "./tabs";
 import { isPagePath, withoutPageEnding } from "../../lib/vault/note-name";
 

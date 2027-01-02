@@ -1,5 +1,6 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useRef } from "react";
 
+import { useWords } from "../live.ts";
 import "./composites.css";
 
 interface CodeAreaProps {
@@ -26,34 +27,30 @@ interface CodeAreaProps {
  * the box is left or on Ctrl+Enter, as one step of undo; Escape puts back what was there.
  */
 export function CodeArea({ label, value, mixed, onCommit, placeholder, rows = 8, code = true, tabs = code, primary, invalid }: CodeAreaProps) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value, mixed]);
+  const words = useWords(value, mixed, onCommit);
   // After Escape the next Tab leaves the box instead of typing a tab.
   const released = useRef(false);
-  const commit = () => {
-    if (text !== value) onCommit(text);
-  };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const tabbing = event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
     if (tabbing && tabs && !released.current) {
       event.preventDefault();
       const box = event.currentTarget;
       box.setRangeText("\t", box.selectionStart, box.selectionEnd, "end");
-      setText(box.value);
+      words.type(box.value);
       return;
     }
     released.current = event.key === "Escape";
-    if (event.key === "Escape") setText(value);
+    if (event.key === "Escape") words.back();
     else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      commit();
+      words.commit();
     }
   };
   return (
     <textarea
       className={`ks-input ks-sp-area ks-cs-area${code ? " is-code" : ""}`}
       rows={rows}
-      value={text}
+      value={words.text}
       aria-label={label}
       aria-invalid={invalid || undefined}
       placeholder={mixed ? "Mixed" : placeholder}
@@ -62,8 +59,8 @@ export function CodeArea({ label, value, mixed, onCommit, placeholder, rows = 8,
       autoCorrect="off"
       wrap={code ? "off" : "soft"}
       {...(primary ? { "data-primary": "" } : {})}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={commit}
+      onChange={(event) => words.type(event.target.value)}
+      onBlur={words.leave}
       onKeyDown={onKeyDown}
     />
   );

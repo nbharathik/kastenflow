@@ -1,6 +1,6 @@
 // Where a note lives, in a few words, to tell apart notes that share a
-// title: "in Trip plan" for a sub-page, a project's name, Pages,
-// Inbox, Journal or a folder.
+// title: "in Trip plan" for a sub-page, the name of the project it is
+// directly in, Pages, Inbox, Journal or a folder.
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { directoryOf } from "./links";
@@ -10,7 +10,7 @@ import { treeOf } from "./tree";
 export function whereOf(note: NoteMeta, notes: readonly NoteMeta[]): string {
   const index = treeOf(notes);
   const parent = note.parent ? index.byId.get(note.parent) : undefined;
-  if (parent && parent.path !== note.path) return `in ${titleOf(parent)}`;
+  if (parent && parent.path !== note.path) return parent.kind === "project" ? titleOf(parent) : `in ${titleOf(parent)}`;
   if (note.project) {
     const project = index.projectNote.get(note.project);
     return project ? titleOf(project) : note.project;

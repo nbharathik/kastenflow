@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { readSets, setOf, setOfWindow, setsOfProject, withSet, withoutSet, type TabSet } from "./tab-sets";
+import { setOf, setOfWindow } from "./gather-tabs";
+import { readSets, setsOfProject, withSet, withoutSet, type TabSet } from "./tab-sets";
 import { focusedPane, initialLayout, openTabs, resizePanes, split, type Place } from "./tabs";
 
 const page = (path: string): Place => ({ view: "page", path });
@@ -18,6 +19,13 @@ describe("tab sets", () => {
     ]);
     expect(setOf(focusedPane(initialLayout()), "Empty")).toBeNull();
     expect(setOf(focusedPane(layout), " ")).toBeNull();
+  });
+
+  it("leaves out Home where it is a page of one's own", () => {
+    const notes = [{ ...note("home.md", "01H"), props: { home: true } }, note("a.md", "01A")];
+    const layout = openTabs(initialLayout(page("home.md")), [page("a.md")]);
+    expect(setOf(focusedPane(layout), "Trip", notes)!.tabs.map((tab) => tab.place.path)).toEqual(["a.md"]);
+    expect(setOfWindow(layout, "Trip", notes, { sidebarOpen: true, sidebarWidth: 240 })!.tabs.map((tab) => tab.place.path)).toEqual(["a.md"]);
   });
 
   it("keeps a page's id, and the project a set belongs to", () => {

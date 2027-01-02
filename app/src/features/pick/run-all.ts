@@ -152,8 +152,8 @@ async function eachAlone(ran: Ran, changes: readonly BatchChange[], progress: Ru
   }
 }
 
-/** The one Undo for all that was made. Undefined when there is nothing to take back. */
-export function undoAll(ran: Ran, undone: string): UndoAction["run"] | undefined {
+/** The one Undo for all that was made, and for what `also` takes back after it. Undefined when there is nothing to take back. */
+export function undoAll(ran: Ran, undone: string, also?: () => Promise<void>): UndoAction["run"] | undefined {
   const parts = ran.parts.filter((part) => part.back);
   if (parts.length === 0) return undefined;
   const total = parts.reduce((sum, part) => sum + part.size, 0);
@@ -185,6 +185,7 @@ export function undoAll(ran: Ran, undone: string): UndoAction["run"] | undefined
     left = failed;
     await catchUp(ran.made, ran.moves).catch(() => {}); // It is undone; what shows it is read again at the next change on disk.
     const open = failed.reduce((sum, part) => sum + part.size, 0);
+    if (open === 0) await also?.();
     const back = total - lost - open;
     const others = stays.length > 2 ? `${stays.slice(0, 2).join(". ")}. ${stays.length - 2} more could not go back either` : stays.join(". ");
     if (open > 0) throw new Error([`Took back ${back} of ${total} changes`, others, why].filter(Boolean).join(". "));
@@ -201,19 +202,21 @@ export interface Told {
   did(what: string): string;
   /** What is said once it is taken back. */
   undone: string;
+  /** What is taken back after it, as the room made for the pages. */
+  also?(): Promise<void>;
   /** What else there is to say of the ones that needed no change: " (2 already were)". */
   more?: string;
 }
 
 /** Says what was made, with one Undo for all of it. True when everything was. */
-export function tellAll(ran: Ran, { noun, did, undone, more = "" }: Told): boolean {
+export function tellAll(ran: Ran, { noun, did, undone, also, more = "" }: Told): boolean {
   const { toast } = useWorkspace.getState();
   const [done, whole] = [ran.made.length, ran.why === null];
   if (done === 0) {
     if (ran.why) toast(ran.why, "failed");
     return false;
   }
-  const run = undoAll(ran, undone);
+  const run = undoAll(ran, undone, also);
   const action = run && ({ label: "Undo", run } as const);
   if (whole) {
     toast(`${did(done === 1 ? `“${ran.titles.get(ran.made[0]!) ?? ran.made[0]}”` : counted(ran.made, noun))}${more}`, action);

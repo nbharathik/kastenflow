@@ -1,5 +1,6 @@
 // An animation on a page, in a deck or in full screen: first its still, then the living thing in the same place, so nothing jumps.
-// Under it is a quiet row that comes when it is pointed at or reached by the keyboard. A deck leaves the row out and drives it by hand.
+// Under it is a row of controls: always there in a window of its own, and on a page once the animation is clicked or reached by the
+// keyboard. A deck leaves the row out and drives it by hand.
 
 import "./animation.css";
 
@@ -29,6 +30,8 @@ export interface AnimationViewProps {
   bare?: boolean;
   /** Keeps still: for a list, a print or an editor. */
   still?: boolean;
+  /** One thing among others, on a page or a whiteboard: the row waits until the animation is picked. */
+  quiet?: boolean;
   /** In a show: whether it stands on the screen (true) or is only got ready behind it (false). */
   front?: boolean;
   /** Where to begin: what `snapshot()` of another view gave. */
@@ -78,7 +81,7 @@ export async function stillWithFonts(file: AnimationFile, theme: AnimationTheme)
 const IDLE: StageState = { phase: "still", waits: null, player: null };
 
 export function AnimationView(props: AnimationViewProps) {
-  const { theme = LIGHT, bare = false, show = false, still = false, className, style, ref } = props;
+  const { theme = LIGHT, bare = false, show = false, still = false, quiet: waits = false, className, style, ref } = props;
   const file = useMemo(() => {
     if (typeof props.file !== "string") return props.file;
     try {
@@ -146,7 +149,7 @@ export function AnimationView(props: AnimationViewProps) {
   useImperativeHandle<Stage | null, Stage | null>(ref, () => stage, [stage]);
   useEffect(() => () => clearTimeout(quiet.current), []);
 
-  /** The pointer moved: the row comes, and goes again when nothing moves for a while. */
+  /** The pointer moved: in full screen the row comes, and goes again when nothing moves for a while. */
   const stir = () => {
     setOver(true);
     clearTimeout(quiet.current);
@@ -208,6 +211,7 @@ export function AnimationView(props: AnimationViewProps) {
       aria-label={title}
       aria-describedby={description ? about : undefined}
       tabIndex={bare || still ? undefined : 0}
+      data-quiet={waits || undefined}
       data-over={over || undefined}
       data-phase={state.phase}
       onKeyDown={onKeyDown}
@@ -273,20 +277,20 @@ export function AnimationRow({ state, stage, title, onFill }: { state: StageStat
   const ended = !playing && !endless && step === steps.length - 1 && player.resting;
   return (
     <div className="ka-row" role="toolbar" aria-label={`Controls for ${title}`}>
-      <button type="button" onClick={() => stage.toggle()} aria-label={playing ? "Pause" : ended ? "Play again" : "Play"} title={playing ? "Pause" : ended ? "Play again" : "Play"}>
+      <button type="button" onClick={() => stage.toggle()} aria-label={playing ? "Pause" : ended ? "Play again" : "Play"}>
         <Icon name={playing ? "pause" : ended ? "again" : "play"} />
       </button>
       {!ended && (
-        <button type="button" onClick={() => stage.restart()} aria-label="Start again" title="Start again">
+        <button type="button" onClick={() => stage.restart()} aria-label="Start again">
           <Icon name="again" />
         </button>
       )}
       {more && (
         <>
-          <button type="button" onClick={() => stage.back()} disabled={step === 0} aria-label="Step back" title="Step back">
+          <button type="button" onClick={() => stage.back()} disabled={step === 0} aria-label="Step back">
             <Icon name="back" />
           </button>
-          <button type="button" onClick={() => stage.next()} disabled={step >= steps.length - 1} aria-label="Next step" title="Next step">
+          <button type="button" onClick={() => stage.next()} disabled={step >= steps.length - 1} aria-label="Next step">
             <Icon name="next" />
           </button>
         </>
@@ -319,12 +323,12 @@ export function AnimationRow({ state, stage, title, onFill }: { state: StageStat
         <span className="ka-line" />
       )}
       {more && (
-        <span className="ka-count" title={steps[step]!.name}>
+        <span className="ka-count">
           {step + 1} of {steps.length}
         </span>
       )}
       {onFill && (
-        <button type="button" onClick={onFill} aria-label="Full screen" title="Full screen">
+        <button type="button" onClick={onFill} aria-label="Full screen">
           <Icon name="full" />
         </button>
       )}

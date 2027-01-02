@@ -1,5 +1,5 @@
-// In the window: the panels' code loads when the first one is opened, they sit beside the pages, and the chat
-// dock counts the room they take.
+// In the window: the panels' code loads when the first one is opened, they sit beside the pages, and the main
+// chat counts the room they take.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -10,9 +10,8 @@ import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
-import { usePanelPrefs } from "../panel-prefs";
 import { useChat } from "../store";
-import { chatButton, resetChat, scriptedChat } from "../test-kit";
+import { resetChat, scriptedChat } from "../test-kit";
 import { forgetPageThreads } from "./page-thread";
 import { usePanels } from "./state";
 
@@ -26,7 +25,7 @@ beforeEach(() => {
   forgetPageThreads();
   usePanels.setState({ list: [] });
   useWorkspace.setState({ ...derive(initialLayout()), notes: [], recent: [], stack: [], stackOpen: false });
-  useShell.setState({ chatOpen: false });
+  useShell.setState({ chatOpen: false, miniOpen: false });
   Object.defineProperty(window, "innerWidth", { value: 1600, configurable: true, writable: true });
 });
 afterEach(cleanup);
@@ -38,36 +37,41 @@ async function openShell() {
   await act(async () => useWorkspace.getState().openPath("library/plan.md"));
 }
 
+/** Opens the page's panel from its menu. */
+async function openPanel() {
+  await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Page options" })));
+  await act(async () => fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "AI panel beside this page" })));
+}
+
 describe("the panels in the window", () => {
   it("are not there until one is opened, then sit beside the page, and go when closed", async () => {
     await openShell();
     expect(screen.queryByRole("complementary", { name: "AI panels" })).toBeNull();
-    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "AI panel" })));
+    await openPanel();
     const column = await screen.findByRole("complementary", { name: "AI panels" }, { timeout: 20_000 });
     const region = within(column).getByRole("region", { name: "AI panel for Plan" });
     expect(await within(region).findByRole("textbox", { name: "Message" })).toBeTruthy();
-    // The chat dock is not what opened, and no chat was made for it.
-    expect(useShell.getState().chatOpen).toBe(false);
+    // Neither of the window's chats opened, and no conversation was made for one.
+    expect(useShell.getState()).toMatchObject({ chatOpen: false, miniOpen: false });
     expect(useChat.getState().active).toBeNull();
     await act(async () => fireEvent.click(within(region).getByRole("button", { name: "Close the AI panel" })));
     expect(screen.queryByRole("complementary", { name: "AI panels" })).toBeNull();
   });
 
-  it("are counted in the room the chat at the side shares with the pages: without it, the chat is the pop-up", async () => {
-    usePanelPrefs.getState().set({ form: "side" });
+  it("are counted in the room the main chat shares with the pages: without it, the chat stands over the page", async () => {
     await openShell();
-    await act(async () => fireEvent.click(await screen.findByRole("button", { name: chatButton }, { timeout: 20_000 })));
-    const dock = await screen.findByRole("complementary", { name: "Chat dock" }, { timeout: 20_000 });
-    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "AI panel" })));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Main chat" })));
+    const dock = await screen.findByRole("complementary", { name: "Main chat" }, { timeout: 20_000 });
+    await openPanel();
     await screen.findByRole("complementary", { name: "AI panels" }, { timeout: 20_000 });
-    expect(dock.getAttribute("data-form")).toBe("side");
-    // 1000 px of room: the dock fits beside the pages alone, but not once the panels take 360 of it.
+    expect(dock.dataset.over).toBeUndefined();
+    // 1000 px of room: the chat fits beside the pages alone, but not once the panels take 360 of it.
     const room = dock.parentElement!;
     Object.defineProperty(room, "clientWidth", { value: 1000, configurable: true });
     act(() => void window.dispatchEvent(new Event("resize")));
-    expect(dock.getAttribute("data-form")).toBe("side");
+    expect(dock.dataset.over).toBeUndefined();
     Object.defineProperty(screen.getByRole("complementary", { name: "AI panels" }), "offsetWidth", { value: 360, configurable: true });
     act(() => void window.dispatchEvent(new Event("resize")));
-    expect(dock.getAttribute("data-form")).toBe("popup");
+    expect(dock.dataset.over).toBeDefined();
   });
 });

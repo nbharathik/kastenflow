@@ -83,14 +83,6 @@
   height: 24px;
   padding: 0 4px;
 }
-/* The tooltips of the buttons at the right edge open leftward, so the panel does not clip them. */
-.ks-sp-body .ks-cs-tools > [data-tip]:hover::after,
-.ks-sp-body .ks-cs-tools > [data-tip]:focus-visible::after {
-  left: auto;
-  right: 0;
-  transform: none;
-}
-
 /* The language box and its list. */
 .ks-cs-language {
   flex: 1;
@@ -100,8 +92,9 @@
 .ks-cs-options {
   max-height: 240px;
   margin: 0;
-  padding: 4px;
+  padding: 4px max(0px, calc(4px - var(--bar, 0px))) 4px 4px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 .ks-cs-option {
@@ -167,6 +160,7 @@
   gap: 6px;
   max-height: 240px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .ks-cs-gallery:empty {
   display: none;

@@ -4,14 +4,28 @@
 import { create } from "zustand";
 
 import { goLabel } from "./go-keys";
-import { assign, formatBinding, isMac, lookupFor, resolveKeymap, type Keymap } from "./keymap";
+import { assign, DEFAULT_KEYS, formatBinding, isMac, lookupFor, resolveKeymap, type Keymap } from "./keymap";
 
 const KEY = "kasten.keys";
+
+/** Commands that are gone, and the one that does what they did: a key somebody set for the first runs the second. */
+const GONE: readonly [string, string][] = [["new-project", "new-page"]];
+
+/** The saved keys, with those of a command that is gone at the one that took its place. */
+function current(saved: Keymap): Keymap {
+  const next: Record<string, readonly string[]> = { ...saved };
+  for (const [gone, now] of GONE) {
+    const keys = next[gone];
+    delete next[gone];
+    if (Array.isArray(keys) && keys.length > 0) next[now] = [...(next[now] ?? DEFAULT_KEYS[now] ?? []), ...keys];
+  }
+  return next;
+}
 
 function load(): Keymap {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    return saved && typeof saved === "object" && !Array.isArray(saved) ? (saved as Keymap) : {};
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? current(saved as Keymap) : {};
   } catch {
     return {};
   }

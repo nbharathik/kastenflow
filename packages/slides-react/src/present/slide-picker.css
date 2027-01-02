@@ -36,6 +36,7 @@
 
 .ks-pv-pick:hover .ks-pv-thumb {
   opacity: 1;
+  transition-delay: var(--ks-rest, 200ms);
 }
 
 .ks-pv-thumb {
@@ -145,6 +146,7 @@
   gap: 18px 16px;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 4px;
 }
 
@@ -201,6 +203,7 @@
   gap: 10px 32px;
   margin: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .ks-pv-keys > div {

@@ -121,11 +121,11 @@ export interface Thread {
   /** What it has staged for the person to review and has not applied yet;
    * absent when nothing waits. */
   changes?: ChangesInfo;
-  /** Its writes are made at once ("Apply directly") instead of waiting as
-   * staged changes. Off unless set. */
+  /** On Auto: its writes are made at once instead of waiting as staged
+   * changes. Off unless set. */
   direct?: boolean;
-  /** "Auto": small writes to the page in front are applied when the turn ends,
-   * larger ones wait as staged changes (changes/auto.ts). Off unless set. */
+  /** On Balanced: small writes to the page or deck in front are applied when the
+   * turn ends, larger ones wait as staged changes (changes/auto.ts). Off unless set. */
   auto?: boolean;
   /** "Look only": the model is given no tool that writes. Off unless set. */
   look?: boolean;

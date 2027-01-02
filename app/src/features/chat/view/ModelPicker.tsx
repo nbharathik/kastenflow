@@ -1,8 +1,7 @@
-// The model and how its changes reach the notes, as one quiet control in the
-// message box: the model's short name and, only when it is not the default,
-// what happens to changes. Its panel has the providers, the model (picked from
-// what the provider lists, or typed), the generation settings, what the chat
-// used and "Changes".
+// The model, as one quiet control in the message box: its short name. Its
+// panel has the providers, the model (picked from what the provider lists, or
+// typed), the generation settings and what the chat used. What happens to the
+// changes it makes is a button of its own (ChangesPicker.tsx).
 
 import { useEffect, useRef, useState } from "react";
 
@@ -16,7 +15,6 @@ import type { ChatKind } from "../types";
 import { Icon } from "../../../ui/Icon";
 import { Words } from "../../../ui/Words";
 import { AdvancedPopover } from "./AdvancedPopover";
-import { ChangesChoice, useChanges } from "./ChangesChoice";
 import { ModelList } from "./ModelList";
 
 export const KIND_LABELS: Record<ChatKind, string> = { anthropic: "Anthropic", openai: "OpenAI-compatible", chatgpt: "ChatGPT plan", cli: "Coding agent" };
@@ -41,7 +39,6 @@ export function ModelPicker({ thread }: { thread: ComposerThread }) {
     window.addEventListener(CHOOSE, ask);
     return () => window.removeEventListener(CHOOSE, ask);
   }, [thread.id]);
-  const { held, label: mode } = useChanges(thread, choice?.provider);
   if (!providers?.length || !choice) return null;
   const provider = providers.find((p) => p.name === choice.provider)!;
   // A coding agent has no model list or settings here: it uses its own account, model and limits.
@@ -54,19 +51,18 @@ export function ModelPicker({ thread }: { thread: ComposerThread }) {
         ref={button}
         type="button"
         className="kasten-chat-model-button"
-        aria-label={mode ? `${name}. ${mode}` : name}
+        aria-label={name}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={[choice.provider, agent ? null : choice.model, mode].filter(Boolean).join(", ")}
+        title={agent ? choice.provider : `${choice.provider}, ${choice.model}`}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="kasten-chat-model-name">{agent ? choice.provider : shortModel(choice.model)}</span>
-        {mode && <span className="kasten-chat-model-mode">{mode}</span>}
         <Icon name="chevron-down" className="size-3" />
       </button>
       {open && (
         <Popup label="Provider and model" anchor={button} onClose={() => setOpen(false)} className="kasten-chat-model-menu">
-          {/* This part scrolls; what the chat may change stays in sight under it. */}
+          {/* This part scrolls; the way to the settings stays in sight under it. */}
           <div className="kasten-chat-model-scroll">
             <div role="radiogroup" aria-label="Provider">
               {providers.map((p) => (
@@ -98,7 +94,6 @@ export function ModelPicker({ thread }: { thread: ComposerThread }) {
             )}
             <AdvancedPopover thread={thread} choice={choice} agent={agent} />
           </div>
-          <ChangesChoice thread={thread} held={held} agent={agent} />
           <button
             type="button"
             className="kasten-chat-model-manage"

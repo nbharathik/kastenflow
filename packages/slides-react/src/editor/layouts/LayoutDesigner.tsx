@@ -1,6 +1,5 @@
 import { type JSX, type KeyboardEvent, useMemo, useRef, useState } from "react";
 
-import { useLeaving } from "../chrome/usePassage.ts";
 import { SlideCanvas } from "../canvas/SlideCanvas.tsx";
 import { dispatchKey } from "../commands/index.ts";
 import type { DialogProps } from "../dialogs/types.ts";
@@ -15,6 +14,7 @@ import { Popover, usePopover } from "../ui/Popover.tsx";
 import { useKept } from "../../use-kept.ts";
 import { useEditor } from "../useEditor.ts";
 import { useUiState } from "../useUi.ts";
+import { useLeaving } from "../ui/useLeaving.ts";
 import { type Design, openDesign } from "./design-session.ts";
 import { setLayoutDesign, slidesOn } from "./ops.ts";
 import { SLOT_KINDS, type SlotKind, boxOfKind, freeRole, kindOfRole, slotElement, slotLabel } from "./slots.ts";

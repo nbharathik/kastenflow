@@ -1,8 +1,8 @@
 // Where a message is written: the thread's context chips (and the files,
 // pictures and long pastes waiting to go with it), a box that grows with what
 // is typed up to eight rows (in the style sheet: nothing is measured, so typing
-// stays quick), "+" for more context, the model, and Send, with Stop beside it
-// while an answer streams. Send while it works queues the message for the
+// stays quick), "+" for more context, what happens to the changes it makes, the
+// model, and Send, with Stop beside it while an answer streams. Send while it works queues the message for the
 // model's next step. Enter sends and Shift+Enter starts a new line. A "/" at
 // the start of a line lists what can be done; @ or [[ adds a page, a
 // whiteboard, a presentation or a day. Files dropped or pasted on the box are
@@ -18,6 +18,7 @@ import { requestEdit } from "../edit-request";
 import { takeWantedBox } from "../focus";
 import { DRAFT_CHANGED, drafts, giveBack } from "../message-drafts";
 import { chatModelFor } from "../prefs";
+import { ADD_WORDS, dropReady, makeReady, useReadyActions, withAction, type ReadyAction } from "../ready-action";
 import { fieldsFor } from "../saved-actions/dialogs";
 import { useChat } from "../store";
 import { chipKey, composerOf, lastQuestion, type ComposerThread } from "../thread";
@@ -26,9 +27,11 @@ import { AddContext } from "./AddContext";
 import { INSERT_TEXT } from "./AttachmentChips";
 import type { Choice, Trigger } from "./box-menu";
 import { BoxMenu, rowId } from "./BoxMenu";
+import { ChangesPicker } from "./ChangesPicker";
 import { ContextChips } from "./ContextChips";
 import { ModelPicker } from "./ModelPicker";
 import { newChat } from "./new-chat";
+import { ReadyChip } from "./ReadyChip";
 import { useBoxMenu } from "./useBoxMenu";
 
 /** The box is eight rows at most, so no more than this decides its height. */
@@ -70,7 +73,9 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
   const off = choice ? null : providers === null ? null : "Set up an AI to chat";
   // Files still being read are waited for; while the model works a message is queued, not refused.
   const reading = useAttachments((s) => s.byThread[thread.id]?.some((a) => a.state === "busy") ?? false);
-  const ready = Boolean(text.trim()) && !thread.stopping && choice !== null && !reading;
+  /** An AI action that waits to go with the message. */
+  const action = useReadyActions((s) => s[thread.id]);
+  const ready = Boolean(text.trim() || action) && !thread.stopping && choice !== null && !reading;
   const paste = usePasteDrop(thread.id, !off);
 
   const change = (next: string) => {
@@ -132,8 +137,12 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
     const start = text.slice(0, at);
     const end = text.slice(at).replace(/^(\[\[|.)/, "").slice(query.length);
     if (choice.action) {
-      change(start + end);
-      void fieldsFor(choice.action).then((words) => insert(words ?? "", at));
+      const { title } = choice.action;
+      change((start + end).trimEnd());
+      void fieldsFor(choice.action).then((words) => {
+        if (words !== null) makeReady(thread.id, { title, words, ask: ADD_WORDS, from: [] });
+        box.current?.focus();
+      });
       return;
     }
     const words = choice.text ?? "";
@@ -149,11 +158,12 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
   const menu = useBoxMenu({ page, canClear: thread.context.length > 0, onPick: chosen });
 
   /** Sends `words` with what waits to go with them; if they do not go, it all comes back. */
-  const post = async (words: string) => {
+  const post = async (words: string, action?: ReadyAction) => {
     const taken = useAttachments.getState().take(thread.id);
-    if (!(await useChat.getState().send(thread.id, words, taken.map(sentOf)))) {
+    if (!(await useChat.getState().send(thread.id, withAction(action, words), taken.map(sentOf), action?.from ?? []))) {
+      if (action) makeReady(thread.id, action);
       // Before what was typed since, which stays.
-      giveBack(thread.id, words);
+      if (words) giveBack(thread.id, words);
       useAttachments.getState().restore(thread.id, taken);
     }
   };
@@ -161,7 +171,8 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
     if (!ready) return;
     menu.close();
     change("");
-    void post(text);
+    if (action) dropReady(thread.id);
+    void post(text, action);
   };
 
   return (
@@ -175,7 +186,7 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
       }}
       {...paste.drop}
     >
-      <ContextChips thread={thread} />
+      <ContextChips thread={thread}>{action && <ReadyChip thread={thread.id} action={action} onWords={(words) => insert(words + "\n\n", 0)} />}</ContextChips>
       {/* The words again for the style sheet, which gives the box its height from them where the browser cannot by itself. */}
       <div className="kasten-chat-input" data-text={`${text.slice(0, SIZED_BY)} `}>
         <textarea
@@ -188,7 +199,7 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
           aria-autocomplete="list"
           aria-controls={menu.open ? listId : undefined}
           aria-activedescendant={menu.open && menu.active ? rowId(listId, menu.active.key) : undefined}
-          placeholder={off ?? (thread.streaming ? "Add to it: it is read at the next step…" : started ? "Reply…" : ask)}
+          placeholder={off ?? action?.ask ?? (thread.streaming ? "Add to it: it is read at the next step…" : started ? "Reply…" : ask)}
           onPaste={paste.onPaste}
           onChange={(event) => {
             menu.look(event.target.value, event.target.selectionStart ?? event.target.value.length, true);
@@ -216,6 +227,7 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
       {menu.open && <BoxMenu id={listId} menu={menu} />}
       <div className="kasten-chat-composer-bar">
         <AddContext thread={thread} page={page} showFollow={showFollow} />
+        <ChangesPicker thread={thread} />
         <span className="kasten-chat-grow" />
         <ModelPicker thread={thread} />
         {thread.streaming && (

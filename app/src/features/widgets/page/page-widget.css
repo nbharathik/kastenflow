@@ -6,7 +6,7 @@
 
 .kasten-widget-tools {
   position: absolute;
-  /* Above it, not over its own buttons; it touches the block, so the pointer gets there. */
+  /* Above it, not over its own buttons. */
   bottom: 100%;
   right: 0;
   z-index: 1;
@@ -21,17 +21,10 @@
   transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
-.kasten-page-widget:hover > .kasten-widget-tools {
-  opacity: 1;
-  pointer-events: auto;
-  transition-delay: var(--motion-rest);
-}
-.kasten-page-widget:focus-within > .kasten-widget-tools,
-.kasten-page-widget.is-open > .kasten-widget-tools,
+.kasten-page-widget:is(:focus-within, .is-open) > .kasten-widget-tools,
 .ProseMirror-selectednode .kasten-widget-tools {
   opacity: 1;
   pointer-events: auto;
-  transition-delay: 0ms;
 }
 
 .kasten-widget-settings {
@@ -42,6 +35,7 @@
   width: min(320px, calc(100vw - 32px));
   max-height: 60vh;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 12px;
   border-radius: var(--radius-xl);
   background: var(--color-raised);

@@ -69,7 +69,7 @@ describe("reordering sub-pages", () => {
     expect(await moveStep("library/cherry.md", 1)).toBe(false);
     expect(toasts().at(-1)?.text).toBe("“Cherry” is already last.");
     expect(await moveStep("library/alone.md", 1)).toBe(false);
-    expect(toasts().at(-1)?.text).toBe("Only a page inside another page can be moved up or down.");
+    expect(toasts().at(-1)?.text).toMatch(/^“.+” is in no page, so it has no order to change\.$/);
     expect(await parentText()).not.toContain("children_order");
   });
 

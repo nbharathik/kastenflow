@@ -118,6 +118,10 @@ box: Widgetwords
 
 ![[tags/exportrow.yaml]]
 
+![[Project with views#view:Tasks]]
+
+![[#view:Today]]
+
 <!-- view gallery {"name":"Reading"} -->
 
 - [[Mentionwords page]] Pickedwords beside it

@@ -12,7 +12,6 @@
   font-family: var(--notion-font);
   font-size: var(--text-14);
   line-height: 1.5;
-  animation: kasten-enter var(--motion-fast) var(--ease-standard);
 
   /* It holds the keyboard between two steps; what is pressed in it has its own ring. */
   &:focus {
@@ -110,6 +109,7 @@ p.kasten-ask-quiet,
   margin: 6px 0 0;
   padding: 8px 10px;
   overflow: auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   font-size: var(--text-13);

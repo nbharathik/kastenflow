@@ -1,7 +1,7 @@
-import type { TableEl } from "@kasten-slides/wasm";
+import type { TableEl, TableStyle } from "@kasten-slides/wasm";
 import type { JSX } from "react";
 
-import { TABLE_STYLES, cellLook } from "../../../render/table-style.ts";
+import { TABLE_STYLES, cellLook, drawnTableStyle } from "../../../render/table-style.ts";
 import { colorOf } from "../../../theme/index.ts";
 import { TextButton } from "../../ui/Button.tsx";
 import { Toggle } from "../../ui/Fields.tsx";
@@ -10,17 +10,32 @@ import type { EditorSession } from "../../session/session.ts";
 import { type CellSelection, rangeOfSelection, rowsIn } from "../../table/cells.ts";
 import "./table-style.css";
 
-/** A style's look in nine little cells, drawn with the theme's colours. */
-function Swatch({ session, preset }: { session: EditorSession; preset: string }): JSX.Element {
+/** A style's look in nine little cells, drawn with the theme's colours; `none` is how the theme draws a table without one. */
+export function Swatch({ session, preset }: { session: EditorSession; preset: string }): JSX.Element {
   const { theme } = useEditor(session).deck;
+  const style = preset === "none" ? (drawnTableStyle(theme, {}) ?? { preset: "grid" }) : { preset, bandedRows: true };
   return (
-    <span className="ks-ts-swatch" aria-hidden="true">
+    <span className="ks-ts-swatch" aria-hidden="true" style={{ background: colorOf(theme, "bg1") }}>
       {Array.from({ length: 9 }, (_, i) => {
         const [row, col] = [Math.floor(i / 3), i % 3];
-        const look = cellLook({ preset, bandedRows: true }, true, 3, 3, row, col);
-        return <i key={i} style={{ background: look.fill ? colorOf(theme, look.fill.color, look.fill.alpha) : colorOf(theme, "bg1"), borderBottom: look.bottom ? `1px solid ${colorOf(theme, look.bottom.color, look.bottom.alpha)}` : undefined }} />;
+        const look = cellLook(style, true, 3, 3, row, col);
+        return <i key={i} style={{ background: look.fill && colorOf(theme, look.fill.color, look.fill.alpha), borderBottom: look.bottom ? `1px solid ${colorOf(theme, look.bottom.color, look.bottom.alpha)}` : undefined }} />;
       })}
     </span>
+  );
+}
+
+/** The parts of a table its style can set apart. A table without a style has none. */
+export function TableParts({ session, tables }: { session: EditorSession; tables: readonly TableEl[] }): JSX.Element | null {
+  const style = tables[0]?.tableStyle;
+  const each = (change: Partial<Pick<TableStyle, "bandedRows" | "firstColumn" | "lastRow">>) => tables.forEach((table) => session.aids.setTableStyle(session.slide.id, table.id, change));
+  if (!style) return null;
+  return (
+    <>
+      <Toggle label="Banded rows" on={Boolean(style.bandedRows)} onChange={(on) => each({ bandedRows: on })} />
+      <Toggle label="First column" on={Boolean(style.firstColumn)} onChange={(on) => each({ firstColumn: on })} />
+      <Toggle label="Last row" on={Boolean(style.lastRow)} onChange={(on) => each({ lastRow: on })} />
+    </>
   );
 }
 
@@ -46,13 +61,7 @@ export function TableStyleGallery({ session, tables, picked }: { session: Editor
       <TextButton disabled={!style} onClick={() => each((id) => session.aids.setTableStyle(slide, id, { preset: "none" }))}>
         No style
       </TextButton>
-      {style ? (
-        <>
-          <Toggle label="Banded rows" on={Boolean(style.bandedRows)} onChange={(on) => each((id) => session.aids.setTableStyle(slide, id, { bandedRows: on }))} />
-          <Toggle label="First column" on={Boolean(style.firstColumn)} onChange={(on) => each((id) => session.aids.setTableStyle(slide, id, { firstColumn: on }))} />
-          <Toggle label="Last row" on={Boolean(style.lastRow)} onChange={(on) => each((id) => session.aids.setTableStyle(slide, id, { lastRow: on }))} />
-        </>
-      ) : null}
+      <TableParts session={session} tables={tables} />
       <div role="group" aria-label="Even out">
         <TextButton onClick={() => each((id) => session.aids.distributeTable(slide, id, "rows"))}>Even rows</TextButton>
         <TextButton onClick={() => each((id) => session.aids.distributeTable(slide, id, "columns"))}>Even columns</TextButton>

@@ -59,7 +59,7 @@ export function ErrorChip({ pagePath, backend, version, onFix }: Props) {
         {countWords(count)}
       </Button>
       {open && (
-        <div id={panel} data-fold-body="" className="kasten-smart-error-list" role="region" aria-label="Errors in this page">
+        <div id={panel} className="kasten-smart-error-list" role="region" aria-label="Errors in this page">
           <ul>
             {newestFirst(log.records).map((record, i) => (
               <li key={`${record.time}-${i}`}>

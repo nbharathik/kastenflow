@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { dayFrom } from "../../lib/dates";
-import { useShell } from "../../lib/store";
 import { AppShell } from "../../shell/AppShell";
 import { journalPath } from "../journal/day-path";
 import { usePeek } from "../peek/store";
@@ -30,7 +29,6 @@ beforeEach(() => {
   localStorage.clear();
   forgetWorked();
   usePrefs.setState({ homeSections: null, homeFilter: "all", homeProject: null, homeLayout: "list" });
-  useShell.setState({ namingProject: false });
   useWorkspace.setState({ ...derive(initialLayout()), notes: [], recent: [], navigated: false });
 });
 afterEach(cleanup);
@@ -200,15 +198,17 @@ describe("Home", () => {
     expect(await within(todos).findByRole("checkbox", { name: "Pack snacks - fruit + nuts" })).toBeTruthy();
   });
 
-  it("starts a new project in the sidebar's name field from “New”, beside the projects", async () => {
+  it("starts a page from “New”, and has no second word for a project, which is a page with pages inside it", async () => {
     usePrefs.setState({ homeSections: ["projects", "recent"] });
     await home({ ...TEMPLATES, "projects/p/_project.md": "---\ntitle: Existing\ntype: project\n---\n" });
     const pane = screen.getByRole("region", { name: "Pane" });
     const projects = await within(pane).findByRole("region", { name: "Projects" });
     expect(within(projects).getByRole("button", { name: /Existing/ })).toBeTruthy();
     fireEvent.click(within(pane).getByRole("button", { name: "New" }));
-    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: /New project|Project/ })));
-    expect(await screen.findByRole("textbox", { name: "Project name" })).toBeTruthy();
+    const make = await screen.findByRole("menuitem", { name: /^New page/ });
+    expect(screen.queryByRole("menuitem", { name: /project/i })).toBeNull();
+    await act(async () => fireEvent.click(make));
+    expect(useWorkspace.getState().place.view).toBe("page");
   });
 
   it("shows the favourites as a thin row, and nothing while there are none", async () => {

@@ -6,8 +6,17 @@
   height: var(--bar-tabs);
   flex-shrink: 0;
   align-items: center;
+  /* What stands at the window's top right, over the last pane's row (frame/end-room.ts). */
+  padding-right: var(--end-room, 0);
   border-bottom: 1px solid var(--color-line);
   background: var(--color-panel);
+}
+
+/* What is free in the row: some of it always, to hold the window by. */
+.kasten-tabs-free {
+  min-width: 32px;
+  flex: 1;
+  align-self: stretch;
 }
 
 /* Where the sidebar's own top row has it. */
@@ -51,7 +60,7 @@
   display: flex;
   height: 28px;
   /* In a narrow pane one tab still fits whole, with its close button. */
-  max-width: clamp(96px, 100cqi - 130px, 220px);
+  max-width: clamp(96px, 100cqi - 110px - var(--end-room, 0px), 220px);
   flex-shrink: 0;
   border-radius: var(--radius-md);
   color: var(--color-muted);
@@ -70,6 +79,7 @@
 .kasten-tab:hover {
   background: var(--color-hover);
   color: var(--color-ink);
+  transition: background-color 0s var(--motion-rest), color 0s var(--motion-rest);
 }
 
 .kasten-tab.is-active {
@@ -161,10 +171,23 @@
   color: var(--color-muted);
   opacity: 0;
   place-items: center;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    visibility var(--motion-fast);
 }
 
-.kasten-tab:is(:hover, .is-active) .kasten-tab-close {
+/* Once the pointer rests on the tab; a press before that is the tab's own. */
+.kasten-tab:hover .kasten-tab-close {
   opacity: 1;
+  transition-delay: var(--motion-rest);
+  visibility: visible;
+}
+
+.kasten-tab.is-active .kasten-tab-close {
+  opacity: 1;
+  transition-delay: 0s;
+  visibility: visible;
 }
 
 .kasten-tab-close:hover {
@@ -175,6 +198,7 @@
 @media (hover: none) {
   .kasten-tab-close {
     opacity: 1;
+    visibility: visible;
   }
 }
 
@@ -271,7 +295,7 @@
   }
 }
 
-/* What stands at the end of the tabs, in the pane's row while the tabs are left out. */
+/* The button for a new tab, in the pane's row while the tabs are left out. */
 .kasten-tabs-end {
   display: flex;
   flex-shrink: 0;
@@ -298,7 +322,7 @@
 .kasten-leave-focus {
   position: fixed;
   z-index: var(--z-popover);
-  top: 10px;
+  top: calc(var(--window-top) + 10px);
   right: 14px;
   height: var(--control);
   padding: 0 10px;

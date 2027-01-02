@@ -5,7 +5,7 @@
 import type { NoteMeta } from "../../../lib/vault/types";
 import { isDraft } from "../drafts";
 import { useWorkspace } from "../store";
-import { movable, noteAt } from "../tree";
+import { goesInside, movable, noteAt } from "../tree";
 
 /** The page open in the focused pane, if one is. */
 export function openNote(): NoteMeta | undefined {
@@ -13,9 +13,9 @@ export function openNote(): NoteMeta | undefined {
   return place.view === "page" && place.path ? noteAt(notes, place.path) : undefined;
 }
 
-const canMove = () => {
+const open = (fits: (note: NoteMeta) => boolean) => () => {
   const note = openNote();
-  return note !== undefined && movable(note);
+  return note !== undefined && fits(note);
 };
 
 const NEEDS = {
@@ -24,7 +24,9 @@ const NEEDS = {
   /** A page or a day of the journal, which have the panel beside them. */
   panel: { met: () => ["page", "journal"].includes(useWorkspace.getState().place.view), say: "Open a page first" },
   /** A page or a card, which can be moved and copied (a journal day and a project page cannot). */
-  movable: { met: canMove, say: "Open a page or a card first" },
+  movable: { met: open(movable), say: "Open a page or a card first" },
+  /** One that goes inside another page, and has its place beside others: a project too. */
+  placed: { met: open(goesInside), say: "Open a page or a card first" },
   /** Something in front that has a file: a page, a whiteboard, a deck. */
   place: { met: () => /\.\w+$/.test(useWorkspace.getState().place.path ?? ""), say: "Open a page, a whiteboard or a deck first" },
   project: { met: () => openNote()?.kind === "project", say: "Open a project's page first" },

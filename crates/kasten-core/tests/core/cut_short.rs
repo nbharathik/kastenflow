@@ -102,10 +102,13 @@ fn ended_child() {
             }
         }
     });
-    let op = if std::env::var("KASTEN_TEST_OP").unwrap() == "rename" {
-        rename()
-    } else {
-        batch()
+    let op = match std::env::var("KASTEN_TEST_OP").unwrap().as_str() {
+        "rename" => rename(),
+        "project" => {
+            let _ = k.page_to_project("library/hub.md", Instant::now());
+            return std::thread::sleep(Duration::from_secs(60));
+        }
+        _ => batch(),
     };
     let _ = k.agent_run(&session(), &op, Instant::now());
     std::thread::sleep(Duration::from_secs(60));
@@ -175,6 +178,49 @@ fn ending_the_server_in_a_batch_is_no_way_round_the_limit_and_leaves_nothing_hal
     }
     k.undo_session(&agent.id, Instant::now()).unwrap();
     assert_eq!(library(root), before);
+}
+
+/// A person's page becomes a project with its sub-pages, and the computer goes
+/// off in the middle: it is a page again, with all of them, as if never begun.
+#[test]
+fn a_page_that_was_becoming_a_project_is_a_page_again() {
+    let (t, k) = open();
+    let root = t.vault.root();
+    fs::write(
+        root.join("library/hub.md"),
+        "---\nid: 01HUB\ntitle: Hub\ntype: page\n---\nThe hub.\n",
+    )
+    .unwrap();
+    for n in 0..NOTES {
+        let text =
+            format!("---\ntitle: N{n:02}\ntype: page\nparent: 01HUB\n---\nOf [hub](hub.md).\n");
+        fs::write(root.join(note(n)), text).unwrap();
+    }
+    k.reindex().unwrap();
+    k.commit_external().unwrap();
+    let history = History::open(root).unwrap().unwrap();
+    drop(k);
+    let (before, head) = (library(root), history.head());
+    // After the page alone, after some of the others, and as links are written.
+    for (file, text) in [
+        ("projects/hub/_project.md", "The hub."),
+        ("projects/hub/pages/n11.md", "Of"),
+        ("projects/hub/pages/n05.md", "_project.md"),
+    ] {
+        ended_in_the_middle(root, "project", file, text);
+        assert_ne!(library(root), before, "it was ended while it moved");
+
+        let k = Kasten::open(root).unwrap();
+        assert_eq!(library(root), before, "ended after {file}");
+        assert!(!root.join("projects/hub").exists(), "no folder is left");
+        assert_eq!(k.resolve("Hub").unwrap(), "library/hub.md");
+        k.commit_external().unwrap();
+        assert_eq!(history.head(), head, "nothing of it is in History");
+    }
+    let k = Kasten::open(root).unwrap();
+    let made = k.page_to_project("library/hub.md", Instant::now()).unwrap();
+    assert_eq!(made.moves.len(), NOTES + 1);
+    assert_eq!(made.note.meta.path, "projects/hub/_project.md");
 }
 
 /// One change can write many files too, and the app is open meanwhile: it puts

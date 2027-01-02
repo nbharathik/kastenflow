@@ -8,10 +8,11 @@ import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { currentTab, initialLayout } from "../workspace/tabs";
 import { setTerminalBackend, type Heard, type TerminalBackend } from "./backend";
-import { attach, dispose, start, termOf } from "./registry";
-import { newPlace, idIn, placeFor, terminalState, useTerminals } from "./store";
+import { besidePage, canGoBeside, showTerminal } from "./actions";
+import { attach, dispose, endRun, start, termOf } from "./registry";
+import { newPlace, idIn, placeFor, TERMINAL_VIEW, terminalState, useTerminals } from "./store";
 
-const made = vi.hoisted(() => [] as { written: string; gone: boolean; options: Record<string, unknown> }[]);
+const made = vi.hoisted(() => [] as { written: string; gone: boolean; options: Record<string, unknown>; type(data: string): void; name(title: string): void }[]);
 vi.mock("./emulator", () => ({
   FitAddon: class {
     fit() {}
@@ -32,7 +33,14 @@ vi.mock("./emulator", () => ({
     }
     loadAddon() {}
     open() {}
-    onData() {}
+    type: (data: string) => void = () => {};
+    onData(heard: (data: string) => void) {
+      this.type = heard;
+    }
+    name: (title: string) => void = () => {};
+    onTitleChange(heard: (title: string) => void) {
+      this.name = heard;
+    }
     onResize() {}
     registerLinkProvider() {}
     attachCustomKeyEventHandler() {}
@@ -44,7 +52,7 @@ vi.mock("./emulator", () => ({
 let heard: Map<string, Heard>;
 let closed: string[];
 let busy: boolean;
-const shown = { find() {}, askPaste() {}, menu() {}, gone() {} };
+const shown = { find() {}, askPaste() {}, menu() {} };
 const ws = () => useWorkspace.getState();
 const settle = () => new Promise((done) => setTimeout(done, 5));
 
@@ -149,79 +157,193 @@ describe("a terminal", () => {
   });
 });
 
-describe("closing a tab with something at work", () => {
-  it("asks once, and leaves it open on a no", async () => {
+/** What each pane shows, left to right. */
+const inFront = () => ws().layout.panes.map((pane) => pane.tabs.find((t) => t.id === pane.active)!.place.view);
+const notice = () => ws().toasts.at(-1);
+
+describe("a terminal whose tab closes", () => {
+  it("goes on, and says where it is found again and how to end it", async () => {
     const { id, tab } = await running();
     close(tab);
     await settle();
-    const { asked } = useCloseQuestion.getState();
-    expect(asked?.title).toBe("Claude Code is still working. Close it?");
-    asked!.answer(false);
+    expect(useCloseQuestion.getState().asked).toBeNull();
+    expect(ws().layout.panes.some((p) => p.tabs.some((t) => t.id === tab))).toBe(false);
+    expect(terminalState(id)?.phase).toBe("running");
+    expect(closed).toEqual([]);
+    expect(notice()?.text).toBe("Claude Code keeps running. Open it again under Terminal.");
+    notice()!.action!.run();
+    expect(terminalState(id)).toBeUndefined();
+    expect(closed).toEqual(["b0"]);
+  });
+
+  it("is opened again from the main page", async () => {
+    const { id, tab } = await running();
+    close(tab);
     await settle();
-    expect(currentTab(ws().layout).id).toBe(tab);
+    ws().openTab(newPlace());
+    const main = currentTab(ws().layout).id;
+    showTerminal(id, main);
+    expect(currentTab(ws().layout)).toMatchObject({ id: main, place: placeFor(id, "claude-code") });
     expect(terminalState(id)?.phase).toBe("running");
   });
 
-  it("closes and ends it on a yes", async () => {
-    const { id, tab } = await running();
-    close(tab);
-    await settle();
-    useCloseQuestion.getState().asked!.answer(true);
-    await settle();
-    expect(ws().layout.panes.some((p) => p.tabs.some((t) => t.id === tab))).toBe(false);
-    expect(terminalState(id)).toBeUndefined();
-    expect(closed).toEqual(["b0"]);
-    expect(useCloseQuestion.getState().asked).toBeNull();
-  });
-
-  it("asks one question for several tabs closed in one go", async () => {
+  it("is told of once when several close in one go", async () => {
     const one = await running();
     const two = await running();
     close(one.tab);
     close(two.tab);
     await settle();
-    expect(useCloseQuestion.getState().asked?.title).toBe("2 terminals are still working. Close them?");
-    useCloseQuestion.getState().asked!.answer(true);
-    await settle();
+    expect(ws().toasts).toHaveLength(1);
+    expect(notice()?.text).toBe("2 terminals keep running. Open them again under Terminal.");
+    notice()!.action!.run();
     expect(closed.toSorted()).toEqual(["b0", "b1"]);
   });
 
-  it("asks nothing for an idle shell", async () => {
-    busy = false;
-    const { id, tab } = await running("shell");
+  it("goes with its tab when it is a shell nobody used, and stays once a line was entered", async () => {
+    const first = await running("shell");
+    close(first.tab);
+    await settle();
+    expect(terminalState(first.id)).toBeUndefined();
+    expect(ws().toasts).toEqual([]);
+    const second = await running("shell");
+    made.at(-1)!.type("npm test\r");
+    close(second.tab);
+    await settle();
+    expect(terminalState(second.id)?.phase).toBe("running");
+    expect(notice()?.text).toBe("The shell keeps running. Open it again under Terminal.");
+  });
+
+  it("says nothing where it was only among the steps of a tab", async () => {
+    const { id, tab } = await running();
+    ws().go({ view: "journal" });
     close(tab);
     await settle();
-    expect(useCloseQuestion.getState().asked).toBeNull();
+    expect(terminalState(id)?.phase).toBe("running");
+    expect(ws().toasts).toEqual([]);
+  });
+
+  it("is no longer listed once it ends", async () => {
+    const { id, tab } = await running();
+    close(tab);
+    heard.get("b0")!.exit(0);
+    await settle();
     expect(terminalState(id)).toBeUndefined();
   });
 
-  it("asks nothing while another tab still has it", async () => {
-    const { id, tab } = await running();
-    ws().openRight(placeFor(id, "claude-code"));
-    close(tab);
-    await settle();
-    expect(useCloseQuestion.getState().asked).toBeNull();
-    expect(terminalState(id)?.phase).toBe("running");
-  });
-
-  it("asks before a pane closes", async () => {
-    await running();
+  it("closes with its pane at once", async () => {
+    const { id } = await running();
     ws().openRight({ view: "journal" });
     ws().closePane(ws().layout.panes[0]!.id);
     await settle();
-    expect(useCloseQuestion.getState().asked).not.toBeNull();
-    expect(ws().layout.panes).toHaveLength(2);
+    expect(ws().layout.panes).toHaveLength(1);
+    expect(terminalState(id)?.phase).toBe("running");
+  });
+});
+
+describe("ending a terminal", () => {
+  it("leaves what it printed in its tab", async () => {
+    const { id } = await running();
+    print(id, "the last words");
+    endRun(id);
+    expect(closed).toEqual(["b0"]);
+    heard.get("b0")!.exit(null);
+    expect(terminalState(id)?.phase).toBe("ended");
+    expect(made[0]!.gone).toBe(false);
   });
 
-  it("asks before the window goes, and only while something runs", async () => {
+  it("takes one without a tab away", async () => {
+    const { id, tab } = await running();
+    close(tab);
+    await settle();
+    endRun(id);
+    expect(closed).toEqual(["b0"]);
+    expect(terminalState(id)).toBeUndefined();
+  });
+});
+
+describe("before the app goes", () => {
+  it("asks only while something would be lost", async () => {
     expect(await somethingWorks()).toBe(false);
     expect(await mayLeave()).toBe(true);
-    const { id } = await running();
+    const shell = await running("shell");
+    expect(await somethingWorks()).toBe(false);
+    made.at(-1)!.type("npm test\r");
     expect(await somethingWorks()).toBe(true);
+    busy = false;
+    expect(await somethingWorks()).toBe(false);
+    busy = true;
+    dispose(shell.id);
+    const { id, tab } = await running();
+    close(tab);
     const leaving = mayLeave();
     await settle();
+    expect(useCloseQuestion.getState().asked?.title).toBe("Claude Code is still running. Close KastenFlow?");
     useCloseQuestion.getState().asked!.answer(false);
     expect(await leaving).toBe(false);
     expect(terminalState(id)?.phase).toBe("running");
+  });
+});
+
+describe("what a program says it is at", () => {
+  it("is kept without its spinner, and changes nothing while only that turns", async () => {
+    const { id } = await running();
+    made[0]!.name("⠂ Tidy the notes");
+    const state = terminalState(id);
+    expect(state?.title).toBe("Tidy the notes");
+    made[0]!.name("⠐ Tidy the notes");
+    expect(terminalState(id)).toBe(state);
+  });
+});
+
+describe("terminals side by side", () => {
+  it("brings the last page back here as a terminal goes to the right", async () => {
+    ws().go({ view: "journal" });
+    ws().go({ view: TERMINAL_VIEW });
+    const place = newPlace("claude-code");
+    const id = idIn(place)!;
+    ws().settlePlace(currentTab(ws().layout).id, place);
+    await start(id, "claude-code");
+    expect(canGoBeside(id)).toBe(true);
+    besidePage(id);
+    expect(inFront()).toEqual(["journal", TERMINAL_VIEW]);
+    expect(terminalState(id)?.phase).toBe("running");
+    expect(idIn(currentTab(ws().layout).place)).toBe(id);
+  });
+
+  it("opens one from the main page beside the page that was there before", async () => {
+    const { id, tab } = await running();
+    close(tab);
+    await settle();
+    ws().go({ view: "journal" });
+    ws().go(newPlace());
+    showTerminal(id, currentTab(ws().layout).id, "right");
+    expect(inFront()).toEqual(["journal", TERMINAL_VIEW]);
+    expect(idIn(currentTab(ws().layout).place)).toBe(id);
+  });
+
+  it("brings one that waits behind in another pane to this one, and the main page goes", async () => {
+    const { id, tab } = await running();
+    ws().openTab({ view: "home" });
+    ws().openRight(newPlace());
+    const main = currentTab(ws().layout).id;
+    showTerminal(id, main);
+    const [left, right] = ws().layout.panes;
+    expect(right!.tabs.map((t) => t.id)).toEqual([tab]);
+    expect(left!.tabs.some((t) => t.id === tab)).toBe(false);
+  });
+
+  it("goes to one that is in sight, and leaves both where they are", async () => {
+    const { id } = await running();
+    ws().openRight(newPlace());
+    showTerminal(id, currentTab(ws().layout).id);
+    expect(ws().layout.panes).toHaveLength(2);
+    expect(ws().layout.focus).toBe(ws().layout.panes[0]!.id);
+  });
+
+  it("has nothing to bring back where the terminal is all there is", async () => {
+    const place = newPlace("claude-code");
+    useWorkspace.setState({ layout: initialLayout(place) });
+    await start(idIn(place)!, "claude-code");
+    expect(canGoBeside(idIn(place)!)).toBe(false);
   });
 });

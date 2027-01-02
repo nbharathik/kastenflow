@@ -7,7 +7,7 @@ import "./days.css";
 import "./external/external.css";
 import "./external/hours.css";
 
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 
 import { useFlip, useNow } from "../../lib/flip";
 import { dayFrom } from "../../lib/dates";
@@ -205,10 +205,6 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   useLayoutEffect(() => {
     latest.current = { shown, shownRanges, days, schemas, tasks: allTasks, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere };
   });
-
-  // Which way the page turned last: the new one slides in from there.
-  const [turned, setTurned] = useState({ mode, start, way: 0, n: 0 });
-  if (turned.mode !== mode || turned.start !== start) setTurned({ mode, start, way: turned.mode !== mode ? 0 : start > turned.start ? 1 : -1, n: turned.n + 1 });
 
   // Going to another period or view; a field or popover left open belongs to the old one.
   const nav = useMemo(() => {
@@ -411,7 +407,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
       )}
       <div ref={main} className="kasten-cal-main">
         {inWeek && plan.there && <PlanList week={days[0]!} asked={plan.asked} onClose={plan.toggle} />}
-        <div className="kasten-cal-sheet" data-turn={turned.n === 0 ? undefined : turned.n % 2} style={{ "--way": turned.way } as CSSProperties} onFocus={onFocus}>
+        <div className="kasten-cal-sheet" onFocus={onFocus}>
           {mode === "month" ? <MonthGrid {...grid} month={start.slice(0, 7)} /> : mode === "week" ? hours ? <HourWeek {...grid} /> : <WeekGrid {...grid} /> : <AgendaList key={start} {...grid} />}
         </div>
       </div>

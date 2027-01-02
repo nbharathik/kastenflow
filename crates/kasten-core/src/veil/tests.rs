@@ -57,6 +57,61 @@ fn veil() -> Veil {
 }
 
 #[test]
+fn a_project_inside_a_hidden_page_is_hidden_with_all_its_folder() {
+    let project = |folder: &str, title: &str, parent: Option<&str>, hidden: Option<bool>| {
+        page(
+            &format!("projects/{folder}/_project.md"),
+            title,
+            parent,
+            hidden,
+        )
+    };
+    let pages = [
+        page("library/diary.md", "Diary", None, Some(true)),
+        // In the last one first: what it is in is found out after it.
+        project("far", "Far", Some("Notes"), None),
+        project("trip", "Trip", Some("Diary"), None),
+        page("projects/trip/pages/notes.md", "Notes", None, None),
+        project("shown", "Shown", Some("Diary"), Some(false)),
+        project("free", "Free", Some("Plan"), None),
+        page("library/plan.md", "Plan", None, None),
+        // Two that hold each other, by hand.
+        project("one", "One", Some("Two"), None),
+        project("two", "Two", Some("One"), None),
+    ];
+    let veil = Veil::new(&pages, &HashMap::new(), &[], Arc::default());
+    for path in [
+        "projects/trip/_project.md",
+        "projects/trip/pages/notes.md",
+        "projects/trip/decks/talk.deck",
+        "projects/far/_project.md",
+        "projects/far/boards/wall.canvas",
+    ] {
+        assert!(veil.hides(path), "{path}");
+    }
+    for path in [
+        "projects/shown/_project.md",
+        "projects/shown/pages/any.md",
+        "projects/free/_project.md",
+        "projects/one/_project.md",
+        "projects/two/pages/any.md",
+        "library/plan.md",
+    ] {
+        assert!(!veil.hides(path), "{path}");
+    }
+    // A folder that is hidden takes along what is inside its pages.
+    let places = HashMap::from([("library".to_owned(), true)]);
+    let pages = [
+        page("library/plan.md", "Plan", None, None),
+        project("trip", "Trip", Some("Plan"), None),
+        project("own", "Own", None, None),
+    ];
+    let veil = Veil::new(&pages, &places, &[], Arc::default());
+    assert!(veil.hides("projects/trip/pages/any.md"));
+    assert!(!veil.hides("projects/own/pages/any.md"));
+}
+
+#[test]
 fn a_page_hides_itself_unless_it_plainly_says_no() {
     let own = |line: &str| own_choice(&format!("---\ntitle: x\n{line}\n---\n"));
     assert_eq!(own("tags: []"), None);

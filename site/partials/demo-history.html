@@ -1,25 +1,23 @@
-<section class="app-panel" id="view-history" role="tabpanel" aria-labelledby="tab-history">
-            <header class="view-head">
-              <h2 class="view-title"><svg class="i" aria-hidden="true"><use href="#i-history" /></svg>Revisit earlier versions</h2>
-              <p>Browse saved versions of a page, compare changes and restore an earlier version. Restoring adds a new version to your local Git history.</p>
-            </header>
-
-            <div class="demo demo-history" data-demo="history">
-              <div class="dh-page">
-                <div class="dh-head">
-                  <span class="dh-title">✈️ Seaside trip</span>
-                  <span class="dh-when" data-history-when></span>
+<section class="panel" id="view-history" role="tabpanel" aria-labelledby="tab-history">
+              <p class="view-note">Every version of a page is kept. Move the slider to go back.</p>
+              <div class="window">
+                <div class="demo demo-history" data-demo="history">
+                  <div class="dh-page">
+                    <div class="dh-head">
+                      <span class="dh-title">✈️ Seaside trip</span>
+                      <span class="dh-when" data-history-when></span>
+                    </div>
+                    <div class="dh-body" data-history-body></div>
+                  </div>
+                  <div class="dh-side">
+                    <label class="dh-label" for="dh-range">Versions</label>
+                    <input id="dh-range" class="dh-range" type="range" min="0" max="4" step="1" value="4" data-history-range />
+                    <ol class="dh-list" data-history-list></ol>
+                    <button type="button" class="btn btn-primary btn-sm dh-restore" data-history-restore disabled>
+                      <svg class="i" aria-hidden="true"><use href="#i-restore" /></svg>Restore this version
+                    </button>
+                    <p class="dh-note" data-history-note aria-live="polite"></p>
+                  </div>
                 </div>
-                <div class="dh-body" data-history-body></div>
               </div>
-              <div class="dh-side">
-                <label class="dh-label" for="dh-range">Versions</label>
-                <input id="dh-range" class="dh-range" type="range" min="0" max="4" step="1" value="4" data-history-range />
-                <ol class="dh-list" data-history-list></ol>
-                <button type="button" class="btn btn-primary btn-sm dh-restore" data-history-restore disabled>
-                  <svg class="i" aria-hidden="true"><use href="#i-restore" /></svg>Restore this version
-                </button>
-                <p class="dh-note" data-history-note aria-live="polite"></p>
-              </div>
-            </div>
-          </section>
+            </section>

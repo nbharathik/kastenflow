@@ -11,22 +11,16 @@ import { inTauri } from "../../lib/api";
 import { listenHere } from "../../lib/listen-here";
 import { isDraft } from "./drafts";
 import { openKind } from "./open-kind";
+import { ownPath, PARAM } from "./own-page";
 import type { Place } from "./tabs";
 
-const PARAM = "window";
 const CHANNEL = "kasten-windows";
 
-/** The files that can have a window. */
-export const hasOwnWindow = (path: string | undefined): path is string => path !== undefined && !isDraft(path) && /\.(md|canvas|deck)$/.test(path);
-
 /** What this window shows when it is a page's own; null in the app's main window. */
-export function ownPlace(search: string = location.search): Place | null {
-  const path = new URLSearchParams(search).get(PARAM) ?? undefined;
-  return hasOwnWindow(path) ? { view: openKind(path), path } : null;
+export function ownPlace(search?: string): Place | null {
+  const path = ownPath(search);
+  return path ? { view: openKind(path), path } : null;
 }
-
-/** Whether this window is a page's own: read once, as it cannot change. */
-export const inOwnWindow = ownPlace() !== null;
 
 /** Opens the file at `path` in a window of its own, or brings the one it has forward. */
 export async function openInOwnWindow(path: string): Promise<void> {

@@ -8,5 +8,5 @@ properties:
   - {key: from, type: text}
 views:
   - {name: Everything, type: table, sort: [{key: by, dir: asc}]}
-  - {name: By status, type: kanban, group_by: status}
+  - {name: By status, type: kanban, group_by: status, columns: [by, from]}
   - {name: Calendar, type: calendar, date: by}

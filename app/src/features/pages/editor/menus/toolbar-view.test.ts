@@ -7,7 +7,7 @@ import { findText, useTestEditor } from "../../../../test/editor";
 import { placeToolbar, type Placing } from "./toolbar-place";
 
 const editor = useTestEditor();
-const bar = () => document.querySelector<HTMLElement>(".kasten-toolbar");
+const bar = () => document.querySelector<HTMLElement>(".kasten-text-bar");
 // What was asked for: without a layout there is no room to measure.
 const shown = () => bar()?.dataset.show === "true";
 const button = (key: string) => bar()!.querySelector<HTMLButtonElement>(`[data-toolbar-item="${key}"]`)!;

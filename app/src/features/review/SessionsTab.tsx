@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { useFoldGlide } from "../../lib/fold-glide";
+import { useFold } from "../../lib/fold";
 import { useNews } from "../../lib/use-kept";
 import type { Checkpoint, CommitInfo, SessionInfo, VaultClient } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
@@ -67,7 +67,7 @@ interface RowProps {
 function SessionRow({ session, commits, checkpoints, onChanged, focus }: RowProps) {
   const [open, setOpen] = useState(focus !== null);
   const row = useRef<HTMLLIElement>(null);
-  useFoldGlide(row, open);
+  useFold(row, open);
   // Once for each time it is asked for: shown again with its tab, a session that was folded since stays folded.
   const askedAgain = useNews();
   useEffect(() => {
@@ -99,7 +99,7 @@ function SessionRow({ session, commits, checkpoints, onChanged, focus }: RowProp
 
   return (
     <li ref={row} className={`rounded-lg border bg-canvas shadow-(--kr-shadow) ${focus ? "border-(--kasten-agent)" : "border-line"}`}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3.5 py-2.5 text-left transition-colors hover:bg-panel/60">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="ui-wakes flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3.5 py-2.5 text-left">
         <ClientBadge client={session.client} />
         <span className="text-13">{sessionSpan(session.started, session.last)}</span>
         <span className="text-13 text-muted">{count(session.commits, "change")}</span>
@@ -109,7 +109,7 @@ function SessionRow({ session, commits, checkpoints, onChanged, focus }: RowProp
       </button>
 
       {open && (
-        <div data-fold-body="" className="border-t border-line px-3.5 pb-3.5 pt-2">
+        <div className="border-t border-line px-3.5 pb-3.5 pt-2">
           <SessionStory session={session.id} client={session.client} onChanged={onChanged} log={commits} commits={session.commits} />
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {trustedUntil && (

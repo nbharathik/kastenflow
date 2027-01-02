@@ -48,7 +48,7 @@ export function ChangeSetView({ thread, onSettled }: { thread: Thread; onSettled
 
   if (!view) {
     return (
-      <div data-fold-body="" className="kasten-changes-view" aria-busy={problem === null}>
+      <div className="kasten-changes-view" aria-busy={problem === null}>
         {problem ? (
           <Callout tone="bad" icon="alert" role="alert">
             {problem}

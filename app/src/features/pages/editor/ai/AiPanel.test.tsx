@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useReadyActions } from "../../../chat/ready-action";
 import { useShell } from "../../../../lib/store";
 import { findText, useTestEditor } from "../../../../test/editor";
 import { drafts } from "../../../chat/message-drafts";
@@ -23,7 +24,7 @@ import { choiceCommand } from "../menus/slash";
 import { closeAi, onAiOpen, openAi, type AiOpen } from "./ai";
 import { AiPanel } from "./AiPanel";
 
-vi.mock("../../../workspace/own-window", async (original) => ({ ...(await original<typeof import("../../../workspace/own-window")>()), inOwnWindow: true }));
+vi.mock("../../../workspace/own-page", async (original) => ({ ...(await original<typeof import("../../../workspace/own-page")>()), inOwnWindow: true }));
 
 const editor = useTestEditor();
 const BODY = "Pack the tent. Check the poles.\n\nThe tent goes last.\n";
@@ -275,12 +276,12 @@ describe("Explain", () => {
 
   it("carries on in a new chat with the passage and the answer ready to build on", async () => {
     chat.answer = "A short explanation.";
-    useShell.setState({ chatOpen: false });
+    useShell.setState({ miniOpen: false });
     select("Check the poles.");
     const panel = await opened("explain", "Explain");
     await act(async () => fireEvent.click(await within(panel).findByRole("button", { name: "Continue in chat" })));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     const id = useChat.getState().active!;
     const draft = drafts.get(id)!;
     expect(draft).toContain("About this passage in “Trip”:");
@@ -324,19 +325,21 @@ describe("AI actions in the panel", () => {
     expect(editor.save()).toBe("Pack the tent. Check the poles.\n\nA clearer sentence.\n\nThe tent goes last.\n");
   });
 
-  it("lays out the page in a chat that previews its changes, and puts nothing in the page from here", async () => {
-    useShell.setState({ chatOpen: false });
+  it("opens the chat with “Lay out this page” ready, which asks nothing yet, and puts nothing in the page from here", async () => {
+    useShell.setState({ miniOpen: false });
     editor.caret("The tent goes last.", true);
     const panel = await opened("ask", "Ask AI");
     const row = await within(panel).findByRole("group", { name: "AI actions" });
     await act(async () => fireEvent.click(within(row).getByRole("button", { name: "Lay out this page" })));
-    // The panel is gone and the chat is open, asked what the action says.
+    // The panel is gone and the chat is open, with what the action says waiting for the person.
     expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(chat.requests).toHaveLength(1));
-    expect(chat.requests[0]!.text).toContain("read_page_blocks");
-    expect(chat.requests[0]!.text).toContain("edit_page");
-    expect(useShell.getState().chatOpen).toBe(true);
-    // Nothing was asked of the writing model, and nothing was put in the page.
+    await waitFor(() => expect(useShell.getState().miniOpen).toBe(true));
+    const ready = useReadyActions.getState()[useChat.getState().active!]!;
+    expect(ready.title).toBe("Lay out this page");
+    expect(ready.words).toContain("read_page_blocks");
+    expect(ready.words).toContain("edit_page");
+    // Nothing was asked, of the chat or of the writing model, and nothing was put in the page.
+    expect(chat.requests).toEqual([]);
     expect(chat.writes).toEqual([]);
     expect(chat.runs).toEqual([]);
     expect(editor.save()).toBe(BODY);

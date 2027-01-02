@@ -5,7 +5,7 @@
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { isOpens, type Opens } from "./opens";
-import { treeOf } from "./tree-index";
+import { holderIn, treeOf } from "./tree-index";
 
 /** A choice, and the page or project it was made on. */
 export interface OpensChoice {
@@ -19,22 +19,17 @@ export const ownOpens = (note: Pick<NoteMeta, "opens"> | undefined): Opens | nul
 /** The project a file lies in, by its folder. */
 const projectOf = (path: string): string | null => /^projects\/([^/]+)\//.exec(path)?.[1] ?? null;
 
-/** The nearest choice for what is at `path`: its own, that of the page it is in at any depth, that of its project. `above` leaves out its own. */
+/** The nearest choice for what is at `path`: its own, that of the page or project it is in at any depth. `above` leaves out its own. */
 export function opensChoice(notes: readonly NoteMeta[], path: string, above = false): OpensChoice | null {
-  const { byPath, byId, projectNote } = treeOf(notes);
-  const start = byPath.get(path);
+  const index = treeOf(notes);
+  const start = index.byPath.get(path);
   // A project's page opens in full: what it says is for the pages in it.
   if (start?.kind === "project") return null;
-  const seen = new Set<NoteMeta>();
-  // Pages that name each other as their parent are gone through once.
-  for (let note = start; note && !seen.has(note); note = note.parent ? byId.get(note.parent) : undefined) {
-    seen.add(note);
+  for (let note = start ?? index.projectNote.get(projectOf(path) ?? ""); note; note = holderIn(index, note)) {
     const opens = above && note === start ? null : ownOpens(note);
     if (opens) return { opens, from: note };
   }
-  const project = projectNote.get(start?.project ?? projectOf(path) ?? "");
-  const opens = ownOpens(project);
-  return project && opens ? { opens, from: project } : null;
+  return null;
 }
 
 /** Whether `path` is a project's own page. */

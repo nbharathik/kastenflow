@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { wayToOpen, type Situation } from "./go-how";
 import { howFrom, howFromName, howFromView } from "./store-layout";
-import { initialLayout, navigate, openTab, type Place } from "./tabs";
+import { HOME, initialLayout, navigate, openTab, type Place } from "./tabs";
 
 const page = (path: string): Place => ({ view: "page", path });
 const deck: Place = { view: "slides", path: "talks/a.deck" };
@@ -87,6 +87,17 @@ describe("what going somewhere does once settings apply", () => {
     expect(wayToOpen("peek-center", deck, situation())).toEqual({ how: "tab" });
     // Settings' full page is the same page, in this tab.
     expect(wayToOpen("peek", deck, situation({ peekMode: "full" }))).toEqual({ how: "here" });
+  });
+
+  it("treats the page that is Home as the view it stands for, where pages open in tabs of their own", () => {
+    const home = page("home.md");
+    const layout = openTab(navigate(initialLayout(), home), page("a.md"));
+    // Going Home goes back to its tab, and a page opened from it gets one of its own.
+    expect(wayToOpen("here", HOME, situation({ current: page("a.md"), layout, newTabs: true, home }))).toEqual({ how: "tab" });
+    expect(wayToOpen("here", page("b.md"), situation({ current: home, layout, newTabs: true, home }))).toEqual({ how: "tab" });
+    // A view opens where Home was, as it does from the usual Home.
+    expect(wayToOpen("here", { view: "tasks" }, situation({ current: home, layout, newTabs: true, home }))).toEqual({ how: "here" });
+    expect(wayToOpen("here", { view: "tasks" }, situation({ current: home, layout, newTabs: true }))).toEqual({ how: "tab" });
   });
 
   it("opens a whiteboard in a peek", () => {

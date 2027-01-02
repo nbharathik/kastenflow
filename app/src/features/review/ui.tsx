@@ -5,23 +5,36 @@
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 
 import { Icon, type IconName } from "../../ui/Icon";
+import { openAgentSettings } from "../agents/panel/state";
 import { clientHue } from "./words";
 
 export const BUTTON = "ui-btn";
 export const PRIMARY = "ui-btn is-primary";
 export const QUIET = "ui-btn is-quiet";
 
+const BADGE = "kr-client inline-flex max-w-[16rem] shrink-0 items-center gap-1 rounded px-1.5 text-12 font-medium leading-5";
+const inItsColour = (client: string) => ({ "--kr-hue": clientHue(client) }) as CSSProperties;
+
 /** An agent client, such as `claude-code`, as a badge in its own colour. */
 export function ClientBadge({ client }: { client: string }) {
   return (
-    <span
-      className="kr-client inline-flex max-w-[16rem] shrink-0 items-center gap-1 rounded px-1.5 text-12 font-medium leading-5"
-      style={{ "--kr-hue": clientHue(client) } as CSSProperties}
-      title={`Agent: ${client}`}
-    >
+    <span className={BADGE} style={inItsColour(client)} title={`Agent: ${client}`}>
       <Icon name="agent" className="size-3" />
       <span className="truncate">{client}</span>
     </span>
+  );
+}
+
+/** The same badge where there is something to decide about its work: a press opens what this agent may do, at the side. */
+export function AgentBadge({ client }: { client: string }) {
+  // Files that were changed beside the app have no agent to set anything for.
+  if (client === "outside") return <ClientBadge client={client} />;
+  return (
+    <button type="button" className={BADGE} style={inItsColour(client)} title={`What ${client} may do`} aria-label={`${client}: agent settings`} onClick={() => openAgentSettings(client)}>
+      <Icon name="agent" className="size-3" />
+      <span className="truncate">{client}</span>
+      <Icon name="sliders" className="size-3" />
+    </button>
   );
 }
 
@@ -85,7 +98,6 @@ export function ConfirmBar({ title, detail, confirm, onConfirm, onCancel }: Conf
   );
 }
 
-/** A few choices in one control, such as the diff layout or the tabs' sibling filters. */
 /** A calm empty state: an icon, a line and a hint. */
 export function Empty({ icon, title, children }: { icon: IconName; title: string; children?: ReactNode }) {
   return (

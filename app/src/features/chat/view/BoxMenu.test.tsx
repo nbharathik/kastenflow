@@ -29,7 +29,12 @@ async function show(seed: Record<string, string> = SEED) {
   act(() => box.focus());
   return { id, box };
 }
-const type = (box: HTMLElement, value: string) => act(async () => void fireEvent.change(box, { target: { value } }));
+/** The box says where the cursor is a moment after its words: before the next key here, as for a person. */
+const type = (box: HTMLElement, value: string) =>
+  act(async () => {
+    fireEvent.change(box, { target: { value } });
+    await new Promise((said) => setTimeout(said));
+  });
 const key = (box: HTMLElement, name: string) => act(async () => void fireEvent.keyDown(box, { key: name }));
 const labels = () => screen.getAllByRole("option").map((o) => o.getAttribute("aria-label"));
 const current = (box: HTMLElement) => document.getElementById(box.getAttribute("aria-activedescendant")!)?.getAttribute("aria-label");
@@ -54,13 +59,41 @@ describe("/ in the message box", () => {
     expect(current(box)).toBe(inChat[0]);
   });
 
-  it("puts what an action does in the box, chosen by typing and Enter", async () => {
+  it("keeps an action over the box, chosen by typing and Enter, and sends it with the person's words", async () => {
+    const outline = BUILT_IN_ACTIONS.find((a) => a.slug === "outline")!;
     const { box } = await show();
     await type(box, "/outli");
     await key(box, "Enter");
     expect(screen.queryByRole("listbox")).toBeNull();
-    expect(box.value).toBe(BUILT_IN_ACTIONS.find((a) => a.slug === "outline")!.instruction + " ");
+    expect(box.value).toBe("");
+    expect(box.placeholder).toBe("Add your own words, or press Enter to start");
     expect(chat.requests).toHaveLength(0);
+    await type(box, "Five points at most");
+    await key(box, "Enter");
+    expect(chat.requests.map((r) => r.text)).toEqual([`Five points at most\n\n${outline.instruction}`]);
+    expect(screen.queryByRole("button", { name: `Remove ${outline.title}` })).toBeNull();
+  });
+
+  it("sends an action as it is, shows what it says, and lets it be changed or taken out", async () => {
+    const outline = BUILT_IN_ACTIONS.find((a) => a.slug === "outline")!;
+    const pick = async (box: HTMLTextAreaElement) => {
+      await type(box, "/outli");
+      await key(box, "Enter");
+    };
+    const { box } = await show();
+    await pick(box);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: `Remove ${outline.title}` })));
+    await key(box, "Enter");
+    expect(chat.requests).toHaveLength(0);
+    await pick(box);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: `What “${outline.title}” tells the AI` })));
+    expect(screen.getByText(outline.instruction)).toBeTruthy();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Change these words" })));
+    expect(box.value.trim()).toBe(outline.instruction);
+    await type(box, "");
+    await pick(box);
+    await key(box, "Enter");
+    expect(chat.requests.map((r) => r.text)).toEqual([outline.instruction]);
   });
 
   it("walks with the arrows, round the ends, and picks with Tab or the mouse", async () => {
@@ -94,6 +127,24 @@ describe("/ in the message box", () => {
     await type(box, "");
     await type(box, "/ou");
     expect(screen.getByRole("listbox")).toBeTruthy();
+  });
+
+  it("does not come back when the cursor is looked at in the very press that put it away", async () => {
+    const { box } = await show();
+    // The box has just got the cursor, so the next key is a look at it too.
+    const pressed = async (name: string) => {
+      fireEvent.focusIn(box);
+      await key(box, name);
+    };
+    await type(box, "/");
+    await pressed("Escape");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    await type(box, "");
+    await type(box, "/outli");
+    await pressed("Enter");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    await key(box, "Enter");
+    expect(chat.requests).toHaveLength(1);
   });
 
   it("lets a line that matches nothing be sent", async () => {

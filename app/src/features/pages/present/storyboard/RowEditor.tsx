@@ -183,7 +183,7 @@ export const RowEditor = memo(function RowEditor({ row, index, count, slide, sli
               </span>
             </div>
             {notesOpen && (
-              <div data-fold-body="" data-field="notes" className="sb-said">
+              <div data-field="notes" className="sb-said">
                 <WordsEditor blocks={notes} first="words" label={`Notes of slide ${index + 1}`} placeholder="What you say on this slide" onChange={(blocks, typed) => actions.edit(key, { notes: blocks.join("\n\n") }, typed === null ? null : `notes ${typed}`)} />
               </div>
             )}

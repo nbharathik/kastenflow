@@ -77,6 +77,15 @@ fn inline_math(text: &str) -> Option<(&str, usize)> {
     Some((tex.trim(), len))
 }
 
+/// Whether the words after the bar of an embed are its size: `300`, `300x200`.
+fn is_size(words: &str) -> bool {
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    let words = words.trim();
+    words
+        .split_once('x')
+        .map_or_else(|| digits(words), |(w, h)| digits(w) && digits(h))
+}
+
 /// Text as a reader sees it: no link brackets, emphasis marks or HTML tags;
 /// code spans and math as written.
 pub(crate) fn inline_text(t: &str) -> String {
@@ -109,10 +118,12 @@ pub(crate) fn inline_text(t: &str) -> String {
             && let Some(end) = window(after, 300).find("]]")
         {
             let inner = &after[..end];
-            let shown = inner.split_once('|').map_or_else(
-                || inner.split('#').next().unwrap_or(inner),
-                |(_, alias)| alias,
-            );
+            let (target, alias) = inner
+                .split_once('|')
+                .map_or((inner, None), |(target, alias)| (target, Some(alias)));
+            // What stands after the bar of an embed may be its width.
+            let alias = alias.filter(|alias| !(rest.starts_with('!') && is_size(alias)));
+            let shown = alias.unwrap_or_else(|| target.split('#').next().unwrap_or(target));
             out.push_str(shown.trim());
             rest = &after[end + 2..];
             continue;

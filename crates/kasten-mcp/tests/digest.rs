@@ -85,13 +85,21 @@ fn since_is_a_day_a_time_or_a_span_and_anything_else_is_asked_again() {
         json!({ "note": "Welcome to KastenFlow", "markdown": "A line." }),
     )
     .unwrap();
-    for since in ["24h", "today", "2020-01-01", "2020-01-01T00:00:00Z", "3d"] {
+    // An empty one says nothing, as if it were left out.
+    for since in [
+        "24h",
+        "today",
+        "2020-01-01",
+        "2020-01-01T00:00:00Z",
+        "3d",
+        "",
+    ] {
         let digest = call(&k, &s, "activity_digest", json!({ "since": since })).unwrap();
         assert_eq!(sessions(&digest).len(), 1, "{since}: {digest}");
     }
     let future = call(&k, &s, "activity_digest", json!({ "since": "2999-01-01" })).unwrap();
     assert!(sessions(&future).is_empty());
-    for bad in ["yesterday", "", "12", "2026-13-40", "-5h"] {
+    for bad in ["yesterday", "12", "2026-13-40", "-5h"] {
         let err = call(&k, &s, "activity_digest", json!({ "since": bad })).unwrap_err();
         assert!(err.contains("since"), "{bad}: {err}");
     }

@@ -284,7 +284,7 @@ describe("Full screen", () => {
     act(() => ui.setFullScreen(true));
     const off = button("Exit full screen");
     expect(off.getAttribute("aria-pressed")).toBe("true");
-    expect(off.getAttribute("data-tip")).toBe("Exit full screen (Ctrl+Alt+F)");
+    expect(off.getAttribute("title")).toBe("Exit full screen (Ctrl+Alt+F)");
     expect(off.textContent).toBe("Exit full screen");
     click(off);
     expect(ui.state.fullScreen).toBe(false);

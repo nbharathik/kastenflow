@@ -4,6 +4,7 @@ import type { DeckEngine, Element } from "@kasten-slides/wasm";
 import { type RenderResult, act, render } from "@testing-library/react";
 
 import { newDeck } from "../../test/engine.ts";
+import type { MakeAsked } from "../make/kinds.ts";
 import { MemoryHost } from "../memory-host.ts";
 import { EditorSession } from "../session/session.ts";
 import { type DialogName, EditorUi } from "../ui-state.ts";
@@ -27,13 +28,15 @@ interface Options {
   /** Which of them are selected (by place in `elements`); all by default. */
   select?: number[];
   dialog?: DialogName | null;
+  /** Open the window something new is made in, for this. */
+  make?: MakeAsked;
   /** Work on the deck before the dialog is drawn. */
   prepare?: (engine: DeckEngine) => void;
   /** Add a blank slide and show it (the default); false leaves the deck as `prepare` made it, on its first slide. */
   blank?: boolean;
 }
 
-export async function mountDialogs({ theme = "Light", elements = [], select, dialog = null, prepare, blank = true }: Options = {}): Promise<Kit> {
+export async function mountDialogs({ theme = "Light", elements = [], select, dialog = null, make, prepare, blank = true }: Options = {}): Promise<Kit> {
   // The dialogs are loaded on first use; a test that opens one expects it drawn at once.
   await preloadDialogs();
   const engine = await newDeck("Dialogs", theme);
@@ -47,7 +50,8 @@ export async function mountDialogs({ theme = "Light", elements = [], select, dia
     if (blank) session.slides.add({ layout: "blank" });
     if (elements.length > 0) ids = session.elements.insert(elements);
     if (select) session.select(select.map((i) => ids[i] as string));
-    ui.openDialog(dialog);
+    if (make) ui.openMake(make);
+    else ui.openDialog(dialog);
   });
   const view = render(<Dialogs session={session} ui={ui} />);
   return { engine, session, ui, host, errors, view, ids };

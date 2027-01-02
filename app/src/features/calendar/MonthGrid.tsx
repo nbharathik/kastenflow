@@ -6,6 +6,7 @@
 
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
 
+import { atOnce } from "../../lib/at-once";
 import type { DayMention, NoteMeta, TaskRow } from "../../lib/vault/types";
 import { useCalendarActions, type AddKind, type Adding, type CalendarActions } from "./actions";
 import { BarLayer } from "./Bar";
@@ -94,7 +95,7 @@ function useLines(grid: RefObject<HTMLDivElement | null>, weeks: number, scoped:
       setHeight(box.clientHeight - above - head);
     };
     measure();
-    const watch = new ResizeObserver(measure);
+    const watch = new ResizeObserver(atOnce(measure));
     watch.observe(box);
     return () => watch.disconnect();
   }, [grid, scoped]);
@@ -110,7 +111,7 @@ export function MonthGrid({ days, month, ...rest }: GridProps & { month: string 
   const grid = useRef<HTMLDivElement>(null);
   const lines = useLines(grid, days.length, rest.scopeTag !== null);
   return (
-    <div ref={grid} role="grid" aria-label="Month" data-glide="share" className="kasten-cal-month" style={{ "--weeks": days.length } as CSSProperties}>
+    <div ref={grid} role="grid" aria-label="Month" className="kasten-cal-month" style={{ "--weeks": days.length } as CSSProperties}>
       <div role="row" className="kasten-cal-weekdays">
         {names.map((name, i) => (
           <span key={i} role="columnheader" aria-label={long[i]}>

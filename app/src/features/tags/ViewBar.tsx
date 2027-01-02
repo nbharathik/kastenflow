@@ -165,24 +165,26 @@ export function ViewBar({ view, schema, shown, total, rows, onChange, find, subI
             className="kasten-bar-tool"
             icon="sliders"
             label="Properties"
-            title="Properties: what the view shows of its pages"
+            title="Properties"
             aria-haspopup="dialog"
             aria-expanded={open === "properties"}
             onClick={() => setOpen(open === "properties" ? null : "properties")}
           />
         )}
-        <Menu label="More" buttonClass="ui-icon-btn kasten-bar-tool" items={moreItems({ view, schema, fields, total, sub: subItems, onChange, onAddExisting, onForms, onRenameTag, own })}>
+        <Menu label="More" buttonClass="ui-icon-btn kasten-bar-tool" items={moreItems({ view, schema, fields, total, sub: subItems, inPage, onChange, onAddExisting, onForms, onRenameTag, own })}>
           <Icon name="more" className="size-[17px]" />
         </Menu>
         {onNew && (
-          <Button tone="primary" icon="plus" className="kasten-bar-new kasten-bar-tool" aria-label="New page" title="New page" onClick={onNew}>
-            New
-          </Button>
-        )}
-        {onNew && onNewForm && (
-          <Menu label="More ways to add a page" buttonClass="ui-icon-btn kasten-bar-tool" items={[{ label: "New page", icon: <Icon name="plus" className="size-4" />, onSelect: onNew }, { label: "New with a form…", icon: <Icon name="list-plus" className="size-4" />, onSelect: onNewForm }]}>
-            <Icon name="chevron-down" className="size-4" />
-          </Menu>
+          <span className="kasten-bar-new">
+            <Button tone="primary" icon="plus" className="kasten-bar-tool" aria-label="New page" onClick={onNew}>
+              New
+            </Button>
+            {onNewForm && (
+              <Menu label="More ways to add a page" buttonClass="ui-btn is-primary kasten-bar-tool" items={[{ label: "New page", icon: <Icon name="plus" className="size-4" />, onSelect: onNew }, { label: "New with a form…", icon: <Icon name="list-plus" className="size-4" />, onSelect: onNewForm }]}>
+                <Icon name="chevron-down" className="size-4" />
+              </Menu>
+            )}
+          </span>
         )}
       </div>
       {chips && <Chips view={view} fields={fields} problems={problems} group={group} sorted={sorted} more={more} plus={plus} count={count} onChange={onChange} onClear={clear} />}

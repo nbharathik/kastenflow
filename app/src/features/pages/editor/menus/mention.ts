@@ -17,7 +17,7 @@ import { linksOf, retarget } from "../links";
 import { named } from "../blocks/block-names";
 import { blockSections, type BlockPick } from "./block-choices";
 import { databaseLabel, databaseSections } from "./database-menu";
-import { markSpot, takeSpot } from "./embed-spot";
+import { markSpot, placeEmbed, takeSpot } from "./embed-spot";
 import { withLinkSpace } from "./link-space";
 import { whenLeft, withoutMark } from "./own-mark";
 import { boardSections, headingSections, MAX_OTHER, sections, type Trigger } from "./mention-sections";
@@ -322,31 +322,6 @@ function placeLink(view: EditorView, pos: number, value: string, embed: boolean,
   if (caret) tr.setSelection(TextSelection.create(tr.doc, pos + 1)).insertText(" ");
   view.dispatch(caret ? tr.scrollIntoView() : tr);
   if (caret) view.focus();
-}
-
-/** Puts `![[board]]` (or a page's `![[Title]]`) at `pos`: in its paragraph when that is empty, else as
- * a paragraph after it, with an empty one to go on writing in after, where
- * the caret goes unless `caret` is false. */
-export function placeEmbed(view: EditorView, pos: number, board: string, caret = true, tr = view.state.tr): void {
-  const { state } = view;
-  const link = state.schema.nodes.wiki_link?.create({ value: board, embed: true });
-  const paragraph = state.schema.nodes.paragraph;
-  if (!link || !paragraph) return;
-  const $pos = tr.doc.resolve(pos);
-  let end: number;
-  if ($pos.parent.type === paragraph && $pos.parent.content.size === 0) {
-    tr.insert(pos, link);
-    end = $pos.after() + 1;
-  } else {
-    const after = $pos.depth > 0 ? $pos.after() : pos;
-    tr.insert(after, paragraph.create(null, link));
-    end = after + link.nodeSize + 2;
-  }
-  if (end >= tr.doc.content.size || tr.doc.resolve(end).nodeAfter?.type !== paragraph) tr.insert(Math.min(end, tr.doc.content.size), paragraph.create());
-  if (!caret) return view.dispatch(tr);
-  tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(end + 1, tr.doc.content.size))));
-  view.dispatch(tr.scrollIntoView());
-  view.focus();
 }
 
 /** Types `[[` at `pos` and opens the link menu, for the slash menu's

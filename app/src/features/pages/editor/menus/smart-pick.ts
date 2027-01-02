@@ -11,8 +11,7 @@ import { linksOf, type LinkProvider, type SmartEmbed, type SmartPageLink, type S
 import { closesWith } from "../ui/close-with-editor";
 import type { Rect } from "../ui/dom";
 import { Popover, type MenuItem, type MenuSection } from "../ui/popover";
-import { markSpot, takeSpot } from "./embed-spot";
-import { placeEmbed } from "./mention";
+import { markSpot, placeEmbed, takeSpot } from "./embed-spot";
 
 /** Rows of a kind the menu shows; "See all…" has the rest. */
 const MOST = 12;

@@ -332,8 +332,8 @@ impl Kasten {
     }
 
     /// Whether an in-app chat holds its writes as a change set for the person
-    /// to apply: always on review, unless "Apply directly" is on in balanced,
-    /// never in autonomous.
+    /// to apply: always on review, unless the chat itself is on Auto in
+    /// balanced, never in autonomous.
     pub fn chat_writes_staged(
         &self,
         project: Option<&str>,

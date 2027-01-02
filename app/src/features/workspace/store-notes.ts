@@ -15,6 +15,7 @@ import { titleOfPath } from "../diagrams/names";
 import { useDiagrams } from "../diagrams/store";
 import { usePeek } from "../peek/store";
 import { draftSpec, dropDraft, isDraft, madeOf, newDraft, nowAt } from "./drafts";
+import { homePage, withUsualHome } from "./home-page";
 import { titleOf } from "./names";
 import { putBack, spotOf, takeBackPlaced, takeBackRename } from "./placing";
 import { isTrashedAsset } from "./restore-from";
@@ -29,7 +30,7 @@ import type { Layout } from "./tabs";
 import { goingWith, noteAt, projectFolder } from "./tree";
 import { inTrash, still, untouched, type Say } from "./undo";
 import { trashChanged } from "./views/trash-changed";
-import { followOpenRow } from "../../shell/sidebar/tree-state";
+import { followRow } from "../../shell/sidebar/tree-state";
 
 /** What a deck is called, or one of the person's own templates, which is a deck too. */
 const nameOfDeck = (path: string) => deckTitle([...useDecks.getState().list, ...useDecks.getState().templates], path);
@@ -123,6 +124,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const folder = projectFolder(path);
       const id = noteAt(get().notes, path)?.id;
       const title = board ? boardTitle(useBoards.getState().list, path) : deck ? nameOfDeck(path) : diagram ? titleOfPath(path) : (noteAt(get().notes, path)?.title ?? path);
+      const own = homePage(get().notes)?.path;
       // Its sub-pages go with it, as in the core.
       const going = board || deck || diagram ? [path] : goingWith(get().notes, path);
       // Typing waiting to be written goes into the note before it goes, and into every file of a project.
@@ -140,7 +142,8 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         recent: s.recent.filter((p) => !gone.has(p)),
       }));
       const before = get().layout;
-      apply(tabs.forgetPaths(before, lost));
+      // Where the page that was Home stood, there is the usual Home again.
+      apply(tabs.forgetPaths(own && gone.has(own) ? withUsualHome(before, own) : before, lost));
       const after = get().layout;
       for (const p of get().stack.filter(lost)) get().closeInStack(p);
       const peek = usePeek.getState();
@@ -327,7 +330,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       for (const [path, to] of moved) {
         dropStats(path);
         usePrefs.getState().moveFavourite(path, to);
-        followOpenRow(path, to);
+        followRow(path, to);
       }
       const recent = get().recent.map((p) => moved.get(p) ?? p);
       saveRecent(recent);

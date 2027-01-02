@@ -40,7 +40,7 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
   return (
     <div className="kasten-chat-empty">
       <h2>Ask for a change to the deck</h2>
-      <p>The assistant sees the slide you are on and the elements you select. What it changes waits above the message box for you to review and apply, and “Undo this chat’s changes” takes applied changes back. With “Apply directly” on, changes are made at once and marked with a star until you accept them or change them yourself.</p>
+      <p>It sees the slide you are on and what you select. Next to “+” you choose whether its changes wait for you or are saved at once.</p>
       <div className="kasten-chat-suggestions" role="group" aria-label="Start with">
         {ASKS.map((text) => (
           <button key={text} type="button" onClick={() => onPick(text)}>

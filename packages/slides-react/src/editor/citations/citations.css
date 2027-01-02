@@ -29,6 +29,7 @@
   max-height: min(36vh, 280px);
   margin-top: 4px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 .ks-rl-row {

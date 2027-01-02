@@ -1,12 +1,12 @@
-// How wide the chat dock is, and whether the window has room for it beside
+// How wide the main chat is, and whether the window has room for it beside
 // the panes. The width is the person's, kept in the browser's storage like
 // the side stack's; what is stored is checked, since anything may be there.
 
 export const DOCK_WIDTH = { initial: 420, min: 320, max: 720 } as const;
 /** The least room the panes keep beside a docked chat. */
 export const PANE_MIN = 480;
-/** In a narrower window the chat is the pop-up only: the page and a column beside it would both be too small. */
-export const POPUP_BELOW = 1040;
+/** In a narrower window the chat stands over the page: the page and a column beside it would both be too small. */
+export const OVER_BELOW = 1040;
 export const WIDTH_KEY = "kasten.chat.dockWidth";
 
 /** A width within the dock's limits, and within what the window leaves the

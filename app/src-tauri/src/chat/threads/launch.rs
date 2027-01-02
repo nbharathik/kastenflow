@@ -95,7 +95,7 @@ pub(super) struct Launch<M> {
 
 /// Whether the chat's writes wait as staged changes for the person to apply.
 /// The agent mode decides (`chat_writes_staged`): always on review, never on
-/// autonomous, and in between the thread's own "Apply directly". A turn may
+/// autonomous, and in between unless the thread itself is on Auto. A turn may
 /// write anywhere, so a project whose mode holds changes back holds the
 /// whole chat's.
 pub(crate) fn stages_writes(kasten: &Kasten, writes: WriteMode) -> bool {

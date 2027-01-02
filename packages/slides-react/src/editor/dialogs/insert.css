@@ -76,6 +76,7 @@
   max-height: min(56vh, 420px);
   margin-top: 6px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 .ks-pl-head {

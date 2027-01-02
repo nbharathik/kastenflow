@@ -50,7 +50,7 @@ pub enum Decision {
     Refuse(Error),
 }
 
-const REVIEW_ALL: &str = "Review everything is on, so every change waits for your review";
+const REVIEW_ALL: &str = "Ask first is on, so every change waits for your review";
 
 /// The three modes against the kinds of op (the table in the guardrails).
 pub fn decide(mode: AgentMode, class: OpClass) -> Decision {

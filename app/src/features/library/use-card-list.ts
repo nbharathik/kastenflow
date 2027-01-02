@@ -5,6 +5,7 @@
 
 import { useCallback, useLayoutEffect, useMemo, useState, type MouseEvent, type RefObject } from "react";
 
+import { atOnce } from "../../lib/at-once";
 import { useListKeys, type ListKeys, type OpenEvent } from "../../ui/useListKeys";
 import { usePageActions, type PageActions } from "../pick/use-page-actions";
 import { openBeside, useBeside } from "../tags/views/beside";
@@ -50,7 +51,7 @@ export function useCardList({ box, mode, groups, grouped, picked, shown, setSele
     if (!el) return;
     const measure = () => setColumns(columnsIn(el.clientWidth));
     measure();
-    const watch = new ResizeObserver(measure);
+    const watch = new ResizeObserver(atOnce(measure));
     watch.observe(el);
     return () => watch.disconnect();
   }, [box]);
