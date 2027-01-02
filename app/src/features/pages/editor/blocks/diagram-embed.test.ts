@@ -156,7 +156,7 @@ describe("diagram embeds", () => {
     links.mountDiagram = undefined;
     await open("See [[Old.drawio]].\n\n![[Network.drawio]]\n", links);
     const mention = root!.querySelector<HTMLElement>(".kasten-mention")!;
-    expect(mention.title).toBe("No file called Old.drawio");
+    expect(mention.getAttribute("aria-description")).toBe("No file called Old.drawio");
     press(mention);
     expect(links.create).not.toHaveBeenCalled();
     expect(root!.querySelector(".kasten-diagram-embed-body")!.textContent).toBe("Diagrams show here in the app.");

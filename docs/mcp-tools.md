@@ -85,9 +85,9 @@ through these tools and never by editing your files on its own. What to expect:
   new, and is told of a link that leads nowhere, a skipped heading level, an empty section or a
   very long paragraph. A block you changed since it read the page is refused, with
   what it holds now, and an edit never lands on another block with the same words.
-- **You decide how much it may do alone.** Review everything holds each change for you,
+- **You decide how much it may do alone.** Ask first holds each change for you,
   Balanced (the usual) lets ordinary changes through and holds bigger or riskier ones, and
-  Autonomous lets it work without asking. Locked pages and LaTeX documents are read-only
+  Auto lets it work without asking. Locked pages and LaTeX documents are read-only
   to it, and nothing is ever deleted for good. See [Agent modes](agents.md).
 - **What you hide from AI is not there for it.** No tool, resource or error names a hidden
   page, project or deck. See [What is hidden from AI](#what-is-hidden-from-ai).
@@ -136,7 +136,7 @@ A few tools ask the KastenFlow app to do something only it can: build a LaTeX do
   sandbox and time limit). What the app then keeps in your vault, a figure or the PDF, goes
   through the same checks and the same agent mode as any change an AI makes, inside the AI's
   session, so it can be undone with the rest.
-- **In Review mode, or in a chat that previews its changes,** a kept PDF waits with the other
+- **On Ask first, or in a chat that previews its changes,** a kept PDF waits with the other
   changes. A diagram is not drawn for a chat that has changes it has not applied yet, because
   the app would draw the version in the vault.
 
@@ -180,7 +180,7 @@ Every tool and resource goes through one check, so the same holds for all of the
 | --- | --- | --- |
 | `search` | no | Ranked full-text search with snippets; filters by tag, project, type and date, and `on:`, `created:`, `updated:` and `under:` in the query. Words on boards and in diagrams are found too, after the notes, each with the id of the `node` that says them; `type` `board` or `diagram` keeps to those. |
 | `read_note` | no | A note: what it is, its properties and its Markdown, by id, title or path; optionally the notes linking to it. A long page comes in parts, cut at the end of a line, and each says how to get the next; `heading` reads one section. |
-| `list_notes` | no | Notes without their text, newest first, filtered by project, tag or type; with `excerpts`, the first words of each. |
+| `list_notes` | no | Notes without their text, newest first, filtered by project, tag or type; with `excerpts`, the first words of each. The page that is Home has `home: true`. |
 | `find_duplicates` | no | Notes that say the same, or almost, in the vault, in a project or like one note, the most alike first. |
 | `query_tag` | no | Rows of a tag's database, filtered and sorted, with each row's parent and sub-page count; formula properties are worked out for today. |
 | `get_journal` | no | A day's journal note (today by default); reading never creates it. With `happened`, what happened instead: `day`, `week` (seven days), `review` with a `project` (since its last review, or a week) or a first day (YYYY-MM-DD), up to `date`, or today. It answers what was written, changed, ticked and moved on, pages begun and left, and which agents did what, for the whole vault or one `project`. `by` is `user`, `agent` or `both`; empty lists are left out, each holds 40 at most, and `more` says how many were cut. |

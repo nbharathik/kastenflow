@@ -1,11 +1,15 @@
 /* The table view: a grid with a sticky header and a sticky title column,
    rows of one height (so they can be windowed), cells edited in place, and
    the menus beside them. Every column reads its width from one variable on
-   the grid, so resizing redraws no row. Light and dark follow the theme. */
+   the grid, so resizing redraws no row. Light and dark follow the theme.
+
+   It is light: no frame and no fill, one thin line under each row and a faint
+   one between the columns. Nothing lights up as the mouse passes over it; a
+   row's own buttons come when the mouse rests on it. */
 
 /* With a table, the database fills the pane: the table scrolls inside it,
    its header in view, instead of the whole page scrolling. */
-.kasten-tagdb:has(> .kasten-tagdb-body > .kasten-table) {
+.kasten-tagdb:not(.is-in-page):has(> .kasten-tagdb-body > .kasten-table) {
   height: 100%;
 }
 
@@ -20,14 +24,14 @@
 }
 
 .kasten-table {
-  --row-h: 34px;
+  --row-h: 36px;
   --head-h: 34px;
-  /* Room kept before a title for the grip and the checkbox; the header, "+ New" and the groups line up with it. */
-  --lead: 38px;
+  --stay: var(--head-h);
+  /* Room kept before a title for the grip and the checkbox, as in a list; "+ New" and the groups line up with it. */
+  --lead: 40px;
   --cell-line: color-mix(in srgb, var(--color-line) 70%, transparent);
   --column-line: color-mix(in srgb, var(--color-line) 40%, transparent);
   --row-bg: var(--color-canvas);
-  --row-hover: color-mix(in srgb, var(--color-ink) 3.5%, var(--color-canvas));
   --edge-shade: color-mix(in srgb, var(--color-ink) 8%, transparent);
 
   display: flex;
@@ -43,9 +47,24 @@
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   outline: none;
   overscroll-behavior-x: contain;
   font-size: var(--text-14);
+}
+
+/* In a page it is as high as its rows, and the page is what moves it up and
+   down. Its sideways bar is AcrossBar's, which stays in sight: so nothing here
+   cuts off what sticks to the page's edges. */
+.kasten-table.is-in-page {
+  max-height: none;
+  overflow: visible;
+
+  & > .kasten-table-scroll {
+    overflow: auto hidden;
+    scrollbar-gutter: auto;
+    scrollbar-width: none;
+  }
 }
 
 .kasten-table-head,
@@ -84,10 +103,6 @@
     position: sticky;
     left: 0;
     z-index: 2;
-
-    & > .kasten-table-th-button {
-      padding-left: var(--lead);
-    }
   }
 
   &.is-lifted {
@@ -129,7 +144,6 @@ body.kasten-table-column-dragging * {
   width: 100%;
   min-width: 0;
   padding: 0 10px;
-  font-weight: 500;
   text-align: left;
   transition:
     background-color var(--motion-fast),
@@ -196,7 +210,12 @@ body.kasten-table-column-dragging * {
     transition: opacity var(--motion-fast);
   }
 
-  &:hover::after,
+  /* Once the mouse rests there; it is passed over all the time. */
+  &:hover::after {
+    opacity: 1;
+    transition-delay: var(--motion-rest);
+  }
+
   &:focus-visible::after {
     opacity: 1;
   }
@@ -253,10 +272,6 @@ body.kasten-table-resizing * {
   height: var(--row-h);
   border-bottom: 1px solid var(--cell-line);
   background: var(--cell-bg);
-
-  &:hover {
-    --cell-bg: var(--row-hover);
-  }
 
   /* A row just added glows for a moment. */
   &.is-fresh,
@@ -323,7 +338,7 @@ body.kasten-table-resizing * {
   overflow: visible;
   background: var(--cell-bg);
   padding-left: var(--lead);
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -357,20 +372,4 @@ body.kasten-table-resizing * {
   width: 10px;
   background: linear-gradient(to right, var(--edge-shade), transparent);
   pointer-events: none;
-}
-
-/* Inside a page the table is as tall as its rows up to a height, and scrolls by itself past that. */
-.kasten-page-editor .kasten-db-embed-body:has(.kasten-table) {
-  height: auto;
-  overflow: visible;
-
-  & .kasten-tagdb,
-  & .kasten-tagdb-body {
-    height: auto;
-    min-height: 0;
-  }
-
-  & .kasten-table {
-    max-height: min(560px, 60vh);
-  }
 }

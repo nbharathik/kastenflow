@@ -13,7 +13,7 @@ import { inWindow, openUrl } from "../lib/api";
 import { isKastenLink } from "../lib/kasten-links";
 import { windowCovered } from "../features/browser/cover";
 import { useBrowserPrefs } from "../features/browser/prefs";
-import { inOwnWindow } from "../features/workspace/own-window";
+import { inOwnWindow } from "../features/workspace/own-page";
 import { howFrom, useWorkspace, type OpenHow } from "../features/workspace/store";
 
 const WEB = /^(https?:\/\/|mailto:)/i;

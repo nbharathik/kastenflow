@@ -4,6 +4,7 @@
 .kr-page-change {
   max-height: 24rem;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 10px 12px;
   font-size: var(--text-13);
 

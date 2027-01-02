@@ -85,14 +85,14 @@ export function usePageHeader(loaded: LoadedNote, session: PageSession, journal:
 
   // Enter in the title of a page whose editor is still loading: the text takes the keyboard once it is there,
   // if the title still has it.
-  const entering = useRef<Element | null>(null);
-  const onEnterBody = () => {
-    if (editor.current) editor.current.focusStart();
-    else entering.current = document.activeElement;
+  const entering = useRef<{ title: Element | null; write: boolean } | null>(null);
+  const onEnterBody = (write: boolean) => {
+    if (editor.current) editor.current.focusStart(write);
+    else entering.current = { title: document.activeElement, write };
   };
   useEffect(() => {
     if (!editor.current || !entering.current) return;
-    if (document.activeElement === entering.current) editor.current.focusStart();
+    if (document.activeElement === entering.current.title) editor.current.focusStart(entering.current.write);
     entering.current = null;
   }, [editor, editorReady]);
 

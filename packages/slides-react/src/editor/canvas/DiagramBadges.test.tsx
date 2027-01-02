@@ -62,8 +62,8 @@ describe("the badge on a picture of a diagram", () => {
     const draw = vi.fn(async () => NEW);
     const editor = await setup({ diagramRevision: async () => "r2", drawDiagram: draw });
     editor.session.elements.patch({ alt: "My own words", crop: { left: 0.1, top: 0.1, right: 0.1, bottom: 0.1 } }, [editor.id]);
+    await screen.findByRole("button", { name: "Refresh Flow and drop my crop and description" });
     await waitFor(() => expect(screen.queryByRole("button", { name: "Refresh Flow" })).toBeNull());
-    expect(screen.getByRole("button", { name: "Refresh Flow and drop my crop and description" })).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Refresh Flow and keep my crop and description" })));
     expect(editor.session.slide.elements.find((e) => e.id === editor.id)).toMatchObject({ src: "assets/flow-2.png", alt: "My own words", crop: { left: 0.1, top: 0.1, right: 0.1, bottom: 0.1 } });
   });

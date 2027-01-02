@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import { showBackup } from "../../features/backup/popover-state";
 import { useUpdates } from "../../features/updates/store";
+import { baseName } from "../../features/vaults/paths";
 import { askToSwitchVault } from "../../features/vaults/switch";
 import { useWorkspace } from "../../features/workspace/store";
 import { openSettingsAt } from "../../features/workspace/views/settings/jump";
@@ -31,7 +32,8 @@ function Vault() {
   const client = useWorkspace((s) => s.client);
   const backup = useBackupSaid();
   const preview = client?.kind === "preview";
-  const name = exampleOpen() ? "Example" : preview ? "Preview" : (client?.label ?? "KastenFlow");
+  // By its folder: of the whole path only the start would show, which says nothing. Settings has it all.
+  const name = exampleOpen() ? "Example" : preview ? "Preview" : client ? baseName(client.label) : "KastenFlow";
   const items: MenuEntry[] = [
     ...(backup ? [{ label: backup.label, title: backup.detail || backup.label, icon: icon(backup.tone === "ok" ? "circle-check" : backup.tone === "off" ? "upload" : "alert"), onSelect: showBackup }] : []),
     ...(backup && inTauri() ? ["divider" as const] : []),

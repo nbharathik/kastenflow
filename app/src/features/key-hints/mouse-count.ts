@@ -6,7 +6,7 @@
 
 import { exampleOpen } from "../../lib/example";
 import { editing, modalOpen } from "../../lib/keys";
-import { splitTip } from "../../ui/Tooltips";
+import { splitTip } from "../../ui/tip";
 import { formatBinding, isMac } from "../shortcuts/keymap";
 import { GO_KEYS, goLabel, viewName } from "../shortcuts/go-keys";
 import { useKeys, writtenKey } from "../shortcuts/store";
@@ -61,7 +61,8 @@ export function commandAt(target: EventTarget | null): string | null {
   if (!(target instanceof Element) || target.closest(NOT_HERE)) return null;
   const control = target.closest<HTMLElement>('button, a, [role="menuitem"], [role="menuitemcheckbox"]');
   if (!control) return null;
-  const title = control.getAttribute("title") ?? control.dataset.tipTitle ?? "";
+  // Under the pointer an empty title stands in for its own (ui/Tooltips.tsx).
+  const title = control.getAttribute("title") || (control.dataset.tipTitle ?? "");
   const shown = bare(splitTip(title).keys ?? [...control.querySelectorAll("[data-keys]")].map((part) => part.textContent).join(""));
   if (!shown) return null;
   const mac = isMac();

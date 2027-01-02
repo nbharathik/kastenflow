@@ -42,7 +42,7 @@ export function ToolButton({ label, keys, icon, text, on, menu, children, classN
       className={`ks-btn ks-icon-btn${on ? " is-on" : ""}${text !== undefined ? " has-text" : ""}${className ? ` ${className}` : ""}`}
       aria-label={label}
       aria-pressed={on === undefined ? undefined : on}
-      data-tip={keys ? `${label} (${keys})` : label}
+      title={keys ? `${label} (${keys})` : label}
       data-ks-keep-focus=""
       onMouseDown={(event) => event.preventDefault()}
       {...rest}

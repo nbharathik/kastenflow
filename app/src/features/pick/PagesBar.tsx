@@ -33,7 +33,8 @@ export interface PagesBarProps {
   properties?: readonly PropDef[];
   /** What a person calls one of them. */
   noun?: "page" | "card" | "row";
-  place?: "foot" | "over";
+  /** At the end of what scrolls, over its lower edge, or hung below a view that stands in a page. */
+  place?: "foot" | "over" | "under";
   /** Opens panels from the list's keys. Without it the bar keeps its own. */
   asked?: PageActions;
   /** Takes them out of the view they are shown in, not out of the vault. */

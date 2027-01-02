@@ -1,7 +1,7 @@
 // Palette commands for the page open in the focused pane, so every page
 // action the menus offer is a keystroke away too: trash, rename, lock for
-// agents, favourite, copy its link or its Markdown, show its file, pin its
-// tab, and a new project.
+// agents, favourite, copy its link or its Markdown, show its file, and pin its
+// tab.
 
 import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
@@ -13,6 +13,7 @@ import { readAloud } from "../../aloud/registry";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { hiddenItem } from "../../hidden-from-ai/switch";
+import { switchHome } from "../../home/own-home-menu";
 import { homeItem, templateItems } from "../../projects/home-menu";
 import { currentProject } from "../../projects/overview/open";
 import { organiseWithAi, projectInFront, tidyProject } from "../../organise/menu";
@@ -118,6 +119,18 @@ export const PAGE_COMMANDS: Command[] = [
     },
   },
   {
+    id: "home-page",
+    label: "Use this page as Home, or go back to the usual Home",
+    words: "start page own dashboard customize",
+    needs: "page",
+    when: () => openNote()?.kind === "page",
+    why: "Home can be any page, but not a project's page, a card or a day",
+    run: () => {
+      const note = openNote();
+      if (note) switchHome(note);
+    },
+  },
+  {
     id: "hide-from-ai",
     label: "Hide this page from AI, or show it",
     words: "private secret hidden show agent chat assistant privacy",
@@ -195,7 +208,6 @@ export const PAGE_COMMANDS: Command[] = [
       workspace().togglePin(pane.id, activeTab(pane).id);
     },
   },
-  { id: "new-project", label: "New project…", words: "create add project", run: () => useShell.getState().nameProject(true) },
   {
     id: "present-page",
     label: "Present this page",

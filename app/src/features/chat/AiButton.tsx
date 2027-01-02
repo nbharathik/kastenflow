@@ -1,31 +1,24 @@
-// The round AI button at the lower right: it opens the chat over the page and
-// folds it again. It says when an answer is being written and how many
-// finished or need you, and for a moment what the answer that just came
-// begins with. It steps aside where it would be in the way: in a deck and in
-// front of the Chat view, which have the chat in them, beside a chat at the
-// side or a page's own AI panel, over a web page, while something is presented and in focus mode;
-// and it moves up over a bar that stands in its corner.
+// The round AI button at the lower right of the pages: it opens the mini chat
+// and folds it again. It says when that chat works, has an answer or needs the
+// person, and for a moment what the answer that just came begins with. Where
+// it is not in sight is in round-button.ts; it moves up over a bar that stands
+// in its corner.
 
 import "../pages/editor/styles/tokens.css";
 import "./ai-button.css";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
 
 import { useShell } from "../../lib/store";
 import { useChatBackground } from "../../shell/chat-background";
 import { Icon } from "../../ui/Icon";
-import { useShowing } from "../browser/show";
 import { keyTitle } from "../shortcuts/store";
-import { useWorkspace } from "../workspace/store";
-import { foldChat } from "./focus";
-import { openChat, useFrame } from "./frame";
-import { activePlace } from "./open-pages";
-import { usePanelPrefs } from "./panel-prefs";
-import { usePanels } from "./panels/state";
 import { useButtonSpot } from "./button-spot";
+import { foldChat } from "./focus";
+import { openChat } from "./frame";
+import { useFront } from "./front";
+import { useRoundButton } from "./round-button";
 import { useUnread } from "./unread";
-import { useWebInView } from "../browser/web-in-view";
 
 /** How long the beginning of a new answer shows beside the button. */
 const GLANCE_MS = 8000;
@@ -35,15 +28,16 @@ interface Ready {
   words: string;
 }
 
-/** The chat that finished last while nobody looked, for a moment, with the first words of its answer. */
+/** The mini chat that finished while it was folded, for a moment, with the first words of its answer. */
 function useReady(open: boolean): [Ready | null, () => void] {
   const unseen = useUnread((s) => s.unseen);
   const known = useRef(unseen);
   const [ready, setReady] = useState<Ready | null>(null);
   useEffect(() => {
-    const id = Object.keys(unseen).find((one) => unseen[one] === "done" && known.current[one] !== "done");
+    const { id } = useUnread.getState().chats.popup;
+    const fresh = id !== null && unseen[id] === "done" && known.current[id] !== "done";
     known.current = unseen;
-    if (!id) return;
+    if (!fresh) return;
     let live = true;
     void Promise.all([import("./store"), import("./thread"), import("./markdown/plain")]).then(([{ useChat }, { answerText }, { plainText }]) => {
       const last = useChat.getState().threads[id]?.messages.at(-1);
@@ -64,70 +58,43 @@ function useReady(open: boolean): [Ready | null, () => void] {
   return [shown, () => setReady(null)];
 }
 
-export function AiButton({ open, warm }: { open: boolean; warm: () => void }) {
-  const on = usePanelPrefs((s) => s.button);
-  const web = useWebInView();
-  // Without this button, the one at the top right keeps the count.
-  return on && !web ? <Shown open={open} warm={warm} /> : null;
+/** `warm` fetches the chat's code ahead of the press. */
+export function AiButton({ warm }: { warm: () => void }) {
+  return useRoundButton() ? <Shown warm={warm} /> : null;
 }
 
-/** What the pages have for themselves, beside the side stack and the AI panels; null where a test has no window round it, undefined at first. */
-function usePagesRoom(): Element | null | undefined {
-  const [room, setRoom] = useState<Element | null>();
-  useLayoutEffect(() => {
-    setRoom(document.querySelector("[data-peek-room]"));
-  }, []);
-  return room;
-}
-
-function Shown({ open, warm }: { open: boolean; warm: () => void }) {
-  const room = usePagesRoom();
-  // A chat at the side, or over the whole foot of a very narrow window, has a button of its own to fold it, and this one would stand on its Send.
-  const fills = useFrame((s) => s.form === "side" || s.sheet);
-  const focusMode = useShell((s) => s.focusMode);
-  const presenting = useShowing((s) => s.count > 0);
-  const view = useWorkspace((s) => activePlace(s)?.view);
-  const deck = useWorkspace((s) => activePlace(s)?.view === "slides" && Boolean(activePlace(s)?.path));
-  // A page's own AI panel has its box right there.
-  const panel = usePanels((s) => s.list.length > 0);
-  const { badge, describe } = useChatBackground();
+function Shown({ warm }: { warm: () => void }) {
+  const open = useShell((s) => s.miniOpen);
+  const { badge, describe } = useChatBackground("popup");
+  // The chat's key opens the one used last.
+  const keys = useFront((s) => s.front === "popup") ? "chat-dock" : null;
   const [ready, seen] = useReady(open);
-  const away = focusMode || presenting || view === "chat" || (open ? fills : deck || panel);
-  const up = useButtonSpot(!away);
-  if (away || room === undefined) return null;
-  const corner = (
+  const up = useButtonSpot(true);
+  const ask = () => {
+    seen();
+    openChat({ form: "popup" });
+  };
+  const label = open ? "Fold the chat" : "Ask AI";
+  const title = open || !describe ? label : `${label}. ${describe}`;
+  return (
     <div className="kasten-ai-corner" style={up ? { transform: `translateY(${-up}px)` } : undefined}>
       {ready && (
-        <button
-          type="button"
-          className="kasten-ai-ready"
-          onClick={() => {
-            seen();
-            void import("./store").then(({ useChat }) => {
-              useChat.getState().open(ready.id);
-              openChat();
-            });
-          }}
-        >
+        <button type="button" className="kasten-ai-ready" onClick={ask}>
           <span>{ready.words}</span>
         </button>
       )}
       <button
         type="button"
         className="kasten-ai-button"
-        aria-label={open ? "Fold the chat" : "Ask AI"}
+        aria-label={label}
         aria-expanded={open}
         aria-description={open ? undefined : describe}
-        title={keyTitle(open ? "Fold the chat" : describe ? `Ask AI. ${describe}` : "Ask AI", "chat-dock")}
+        title={keys ? keyTitle(title, keys) : title}
         onPointerEnter={warm}
         onFocus={warm}
         // The caret and what is selected stay in the page until the chat has the cursor.
         onPointerDown={(event) => event.preventDefault()}
-        onClick={() => {
-          seen();
-          if (open) foldChat();
-          else openChat();
-        }}
+        onClick={() => (open ? foldChat("popup") : ask())}
       >
         <Icon name={open ? "chevron-down" : "sparkle"} className="size-4" />
         {badge && !open && (
@@ -138,5 +105,4 @@ function Shown({ open, warm }: { open: boolean; warm: () => void }) {
       </button>
     </div>
   );
-  return room ? createPortal(corner, room) : corner;
 }

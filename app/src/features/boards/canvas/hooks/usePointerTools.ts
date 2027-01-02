@@ -40,8 +40,8 @@ export function pointsBetween(from: Point, to: Point, step: number): Point[] {
   return Array.from({ length: count }, (_, i) => ({ x: from.x + ((to.x - from.x) * (i + 1)) / count, y: from.y + ((to.y - from.y) * (i + 1)) / count }));
 }
 
-/** The bars and menus over the board, which a tool never draws through. */
-export const CHROME = ".kasten-chrome, .kasten-toolbar, .kasten-board-menu, .kasten-pop, .react-flow__minimap, [role='dialog']";
+/** The bars and menus over the board, and the one over picked words in an open card, which a tool never draws through. */
+export const CHROME = ".kasten-chrome, .kasten-toolbar, .kasten-text-bar, .kasten-board-menu, .kasten-pop, .react-flow__minimap, [role='dialog']";
 
 export function usePointerTools(board: BoardController, wrapper: RefObject<HTMLDivElement | null>) {
   const flow = useReactFlow();

@@ -9,7 +9,7 @@ import { Disclosure } from "../../ui/Disclosure";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { Icon } from "../../ui/Icon";
 import { focusIsLost } from "../../ui/place";
-import { baseName, FolderPicker } from "./FolderPicker";
+import { FolderPicker } from "./FolderPicker";
 import { askToKeepSafe } from "../backup/told-up-front";
 import { openOnFirstRun } from "./first-page";
 import { FirstScreen, type Way } from "./FirstScreen";
@@ -19,7 +19,7 @@ import { NotOpened } from "./NotOpened";
 import { Button, Card, Field } from "./parts";
 import { RestoreCard } from "./RestoreCard";
 import { SyncedNote, useSynced } from "./SyncedNote";
-import { folderName, inside, parentOf } from "./paths";
+import { baseName, folderName, inside, parentOf } from "./paths";
 
 type Picking = "location" | "folder" | null;
 

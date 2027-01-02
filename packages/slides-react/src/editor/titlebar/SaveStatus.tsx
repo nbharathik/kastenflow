@@ -54,7 +54,7 @@ export function SaveStatus({ session }: { session: EditorSession }): JSX.Element
   }
 
   return (
-    <span className={`ks-save ks-save-mark is-${saving.status}`} data-tip={saving.status === "saved" ? "Saved" : "Saving…"}>
+    <span className={`ks-save ks-save-mark is-${saving.status}`} title={saving.status === "saved" ? "Saved" : "Saving…"}>
       <Icon name={saving.status === "saved" ? "check" : "refresh-cw"} size={13} />
       <span className="ks-save-said">{saving.status === "saved" ? "Saved" : "Saving…"}</span>
     </span>

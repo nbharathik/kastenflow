@@ -167,7 +167,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 function ItemTable({ items, sort, onSort }: { items: readonly Item[]; sort: { key: SortKey; dir: "asc" | "desc" }; onSort(key: SortKey): void }) {
   const open = useWorkspace((s) => s.openPath);
   return (
-    <table className="kasten-overview-table">
+    <table className="ui-table kasten-overview-table">
       <thead>
         <tr>
           {COLUMNS.map((c) => (

@@ -101,6 +101,7 @@ export function Modal({ label, labelledBy, describedBy, role = "dialog", onClose
         close.current();
       }}
     >
+      <div aria-hidden="true" className="ui-overlay-grip" data-tauri-drag-region="" />
       <div
         ref={panel}
         role={role}

@@ -203,6 +203,16 @@ describe("the runner", () => {
     };
   }
 
+  /** Until the runner takes work: on a busy machine that is not at once. */
+  const ready = (heard: Record<string, unknown>[]) => expect.poll(() => heard.some((m) => m["type"] === "ready")).toBe(true);
+  /** What it answered, with time for a second answer, which must not come. */
+  async function answers(heard: Record<string, unknown>[]) {
+    const all = () => heard.filter((m) => m["type"] === "result" || m["type"] === "error");
+    await expect.poll(() => all().length).toBeGreaterThan(0);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return all();
+  }
+
   it("is served with the seal and the kit, and every script has the word of this one answer", () => {
     const page = source("runner.html");
     expect(page).toContain('src="seal.js"');
@@ -219,8 +229,7 @@ describe("the runner", () => {
     new Function("window", source("kit.js"))(frameWindow);
     const { heard, restore } = runner();
     try {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(heard.some((m) => m["type"] === "ready")).toBe(true);
+      await ready(heard);
       // Only the window that holds the frame may tell it what to run: a message from nowhere is not obeyed.
       window.dispatchEvent(new MessageEvent("message", { data: { type: "run", id: "ignored", code: "return '<svg/>';" } }));
       window.dispatchEvent(
@@ -229,8 +238,7 @@ describe("the runner", () => {
           source: window,
         }),
       );
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      const results = heard.filter((m) => m["type"] === "result" || m["type"] === "error");
+      const results = await answers(heard);
       expect(results).toHaveLength(1);
       expect(results[0]).toMatchObject({ type: "result", id: "r1", logs: ["rows 3"], warnings: [] });
       expect(String(results[0]!["svg"])).toContain("<svg");
@@ -272,10 +280,9 @@ describe("the runner", () => {
     Reflect.deleteProperty(frameWindow, "createDeckKit");
     const { heard, restore } = runner();
     try {
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await ready(heard);
       window.dispatchEvent(new MessageEvent("message", { data: { type: "run", id: "s1", code: "return deck.done();", inputs: {}, theme: {}, mode: "steps" }, source: window }));
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      const results = heard.filter((m) => m["type"] === "result" || m["type"] === "error");
+      const results = await answers(heard);
       expect(results).toHaveLength(1);
       expect(results[0]).toMatchObject({ type: "error", id: "s1" });
       expect(String(results[0]!["message"])).toContain("deck builder");
@@ -294,7 +301,7 @@ describe("the runner", () => {
     expect(typeof window.navigator.sendBeacon).toBe("function");
     const { heard, restore } = runner();
     try {
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await ready(heard);
       const code = [
         "const names = " + JSON.stringify([...WAYS_OUT]) + ";",
         "console.log(names.map((n) => n + ':' + typeof globalThis[n]).join(' '), 'beacon:' + typeof navigator.sendBeacon);",
@@ -302,8 +309,7 @@ describe("the runner", () => {
         "return kit.svg(10, 10, kit.rect(0, 0, 5, 5));",
       ].join("\n");
       window.dispatchEvent(new MessageEvent("message", { data: { type: "run", id: "r2", code, inputs: {}, theme: {} }, source: window }));
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      const result = heard.find((m) => m["type"] === "result" || m["type"] === "error");
+      const [result] = await answers(heard);
       expect(result).toMatchObject({ type: "result", id: "r2" });
       const logs = (result as { logs: string[] }).logs;
       expect(logs[0]).toBe(WAYS_OUT.map((n) => `${n}:undefined`).join(" ") + " beacon:undefined");

@@ -56,6 +56,7 @@
 }
 .ks-an-step:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-an-step[aria-pressed="true"] {
   background: var(--ks-selected);

@@ -16,7 +16,7 @@ export function foldButton(className: string, flip: (beside: boolean) => void): 
   const button = el("button", className, { type: "button", contentEditable: "false" });
   // The caret stays where it is.
   button.addEventListener("mousedown", (event) => event.preventDefault());
-  button.title = "Alt-click folds or unfolds all beside it";
+  // Alt-click folds or unfolds all beside it.
   button.addEventListener("click", (event) => flip(event.altKey));
   return button;
 }

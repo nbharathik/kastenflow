@@ -1,5 +1,5 @@
 // What a row's cells can ask of the table beyond editing: pick the row, put it
-// in order by hand, open it beside the table. One stable object for the whole
+// in order by hand, open its menu. One stable object for the whole
 // table (its methods read the latest state), so picking a row redraws only
 // that row; it changes only when ordering by hand is switched on or off.
 
@@ -19,14 +19,12 @@ export interface RowTools {
   startDrag(event: DragEvent<HTMLElement>, note: NoteMeta): void;
   /** The dragged rows were dropped before or after `over`. */
   dropRows(dragged: readonly string[], over: string, after: boolean): void;
-  /** Opens the row beside the table. */
-  openSide(path: string): void;
   /** The row's menu, at a point on the screen. */
   menu(note: NoteMeta, x: number, y: number): void;
 }
 
 const NOTHING = () => {};
 
-export const NO_TOOLS: RowTools = { pick: NOTHING, ordering: false, startDrag: NOTHING, dropRows: NOTHING, openSide: NOTHING, menu: NOTHING };
+export const NO_TOOLS: RowTools = { pick: NOTHING, ordering: false, startDrag: NOTHING, dropRows: NOTHING, menu: NOTHING };
 
 export const RowToolsContext = createContext<RowTools>(NO_TOOLS);

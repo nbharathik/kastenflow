@@ -90,6 +90,11 @@ describe("chooseFor", () => {
 });
 
 describe("comesBack", () => {
+  it("never takes Home", () => {
+    const notes = [page("home", { props: { home: true } }), page("a")];
+    expect(notes.filter((n) => comesBack(notes, n)).map((n) => n.title)).toEqual(["a"]);
+  });
+
   it("never takes templates, chats, projects, blank pages, finished tasks or an archived project's pages", () => {
     const archived = page("_project", { path: "projects/old/_project.md", kind: "project", project: "old", props: { archived: true } });
     const live = page("_project", { path: "projects/new/_project.md", kind: "project", project: "new" });
@@ -100,6 +105,13 @@ describe("comesBack", () => {
     const book = page("book", { tags: ["book"], props: { status: "Finished" } });
     const notes = [archived, live, inside, beside, done, open, book, page("t", { path: "templates/t.md", kind: "template" }), page("chat", { kind: "chat" }), page("blank", { words: 0, excerpt: "" })];
     expect(notes.filter((n) => comesBack(notes, n))).toEqual([beside, open, book]);
+  });
+});
+
+describe("a project's page", () => {
+  it("comes back once its home is off: then it is a page to read", () => {
+    const own = page("_project", { path: "projects/trip/_project.md", kind: "project", project: "trip", props: { home: false } });
+    expect(comesBack([own], own)).toBe(true);
   });
 });
 

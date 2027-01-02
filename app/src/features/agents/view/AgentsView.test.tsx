@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentNow, AgentsNow, VaultClient } from "../../../lib/vault/types";
 import { useWorkspace } from "../../workspace/store";
 import { useAgentsNow } from "../now";
+import { useAgentPanel } from "../panel/state";
 import { showAgent } from "../show";
 import AgentsView from "./AgentsView";
 import { someAgent } from "./test-agent";
@@ -20,7 +21,7 @@ const calls = {
   testAgentServer: vi.fn(async () => ({ ok: true, tools: 40, message: "" })),
 };
 const policy = { mode: "balanced", until: null, projects: {}, active: "balanced", autonomousProjects: [] };
-const client = { ...calls, agentsNow: async () => found, proposals: async () => [], agentPolicy: async () => policy } as unknown as VaultClient;
+const client = { ...calls, agentsNow: async () => found, proposals: async () => [], agentPolicy: async () => policy, automations: async () => [], onAutomationsChanged: () => () => {} } as unknown as VaultClient;
 
 beforeEach(() => {
   Object.values(calls).forEach((call) => call.mockClear());
@@ -56,24 +57,23 @@ describe("the Agents view", () => {
     fireEvent.keyDown(list, { key: "Enter" });
     const detail = await screen.findByRole("region", { name: "Claude Code" });
     expect(await within(detail).findByText("The story of S1")).toBeTruthy();
-    expect(within(detail).getByText(/go by the name an agent gives itself/)).toBeTruthy();
-    await act(async () => fireEvent.click(within(detail).getByRole("button", { name: "Turn off" })));
+    expect(within(detail).getByText(/goes by the name an agent gives itself/)).toBeTruthy();
+    const may = within(detail).getByRole("combobox", { name: "What Claude Code may do" }) as HTMLSelectElement;
+    expect(may.value).toBe("all");
+    await act(async () => fireEvent.change(may, { target: { value: "off" } }));
     expect(calls.setAgentAccess).toHaveBeenLastCalledWith("claude-code", "off");
-    await act(async () => fireEvent.click(within(detail).getByRole("button", { name: "Turn on" })));
+    expect(may.value).toBe("off");
+    await act(async () => fireEvent.change(may, { target: { value: "all" } }));
     expect(calls.setAgentAccess).toHaveBeenLastCalledWith("claude-code", "on");
   });
 
-  it("stops trusting, and holds one agent to review", async () => {
+  it("stops trusting, and lets one agent always ask first", async () => {
     await open();
     act(() => showAgent("S1"));
     const detail = await screen.findByRole("region", { name: "Claude Code" });
     await act(async () => fireEvent.click(within(detail).getByRole("button", { name: "Stop trusting" })));
     expect(calls.untrustSession).toHaveBeenCalledWith("S1");
-    const review = within(detail).getByRole("radio", { name: "Review everything" });
-    await act(async () => {
-      fireEvent.pointerDown(review, { button: 0 });
-      fireEvent.click(review);
-    });
+    await act(async () => fireEvent.change(within(detail).getByRole("combobox", { name: "What Claude Code may do" }), { target: { value: "ask" } }));
     expect(calls.setAgentOwnMode).toHaveBeenCalledWith("claude-code", "review");
   });
 
@@ -91,5 +91,16 @@ describe("the Agents view", () => {
     const dialog = await screen.findByRole("dialog", { name: "Connect an agent" });
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Test" })));
     expect(within(dialog).getByText("It works. An agent finds 40 tools here.")).toBeTruthy();
+  });
+
+  it("names the rule for all agents in its bar, which opens their settings at the side", async () => {
+    await open();
+    const rule = await screen.findByRole("button", { name: "Agents: Balanced" });
+    expect(rule.getAttribute("aria-pressed")).toBe("false");
+    act(() => fireEvent.click(rule));
+    expect(useAgentPanel.getState().open).toBe(true);
+    expect(rule.getAttribute("aria-pressed")).toBe("true");
+    act(() => fireEvent.click(rule));
+    expect(useAgentPanel.getState().open).toBe(false);
   });
 });

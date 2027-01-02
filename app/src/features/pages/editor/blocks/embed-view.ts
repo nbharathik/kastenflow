@@ -17,6 +17,7 @@ import { freshHost } from "./embed-host";
 import "./block-embed.css";
 import { embedTool } from "./embed-tools";
 import { isAnimationLink, LivingPicture } from "./animation-live";
+import { drawPicture, isPictureTarget } from "./picture-embed";
 import { SmartEmbed } from "./smart-embed";
 import { embeddedBox } from "../web-pictures";
 import { describe, PICTURES, siteOf, webAddress } from "../web-pictures/address";
@@ -33,6 +34,18 @@ function pictureSaid(img: HTMLImageElement, src: string): HTMLElement {
   const name = describe(img.alt, caption);
   const said = img.alt.trim() || caption.trim() ? `Picture: ${name}` : name;
   return el("span", "kasten-web-picture-said", { textContent: `${said} (${siteOf(webAddress(src)!)})` });
+}
+
+/** A picture on a line of its own as the page it is from shows it: in the middle, with its size and its caption. */
+function standing(img: HTMLImageElement): void {
+  if (img.getAttribute("data-type") !== "image-block") return;
+  const block = el("div", "kasten-embed-picture");
+  img.replaceWith(block);
+  block.append(img);
+  const caption = img.getAttribute("caption");
+  if (caption) block.append(el("p", "", { textContent: caption }));
+  const size = Number(img.getAttribute("ratio")) || 1;
+  if (size !== 1) img.addEventListener("load", () => (img.style.width = `calc(min(${img.naturalWidth}px, 100%) * ${size})`));
 }
 
 /** Puts the living animation in the place of its picture on a line of its own; null when the window cannot show it. */
@@ -87,12 +100,20 @@ export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string, view
     else {
       const picture = living(ctx, page, img);
       if (picture) alive.push(picture);
-      else img.setAttribute("src", page.url(src));
+      else {
+        standing(img);
+        img.setAttribute("src", page.url(src));
+      }
     }
   }
-  // Links inside read as page names, not as `[[brackets]]`.
+  // Links inside read as page names, not as `[[brackets]]`, and a picture's name as the picture.
   for (const link of dom.querySelectorAll<HTMLElement>("[data-wiki-link]")) {
     const target = parseWikiTarget(link.dataset.wikiLink ?? "");
+    if (link.dataset.embed === "true" && isPictureTarget(target.title) && link.parentElement?.childNodes.length === 1) {
+      link.className = "kasten-embed kasten-picture-embed";
+      drawPicture(link, link.dataset.wikiLink!, (src) => page.url(src));
+      continue;
+    }
     link.textContent = linkWords(target.title, target.alias);
     link.className = "kasten-embed-link";
   }
@@ -160,6 +181,11 @@ export class EmbedCard {
     this.ticket++;
     this.smart?.unmount();
     this.letGo();
+  }
+
+  /** A smart page shown in place stops with its page. */
+  destroy(): void {
+    this.reset();
   }
 
   /** Whether an event belongs to something live in this embed (a smart page's view, an animation, a widget), so the page around it leaves it alone. */

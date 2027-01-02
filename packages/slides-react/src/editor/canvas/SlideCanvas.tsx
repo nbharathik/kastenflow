@@ -43,7 +43,6 @@ import { useGlide } from "./glide.ts";
 import { hitAt, itemsOf } from "./geometry.ts";
 import { useGripCursor } from "./grip-cursor.ts";
 import { selectionLine } from "./announce.ts";
-import { LayoutOffer, focusOffer } from "./empty-offer/LayoutOffer.tsx";
 import { SlideVoice } from "./SlideVoice.tsx";
 import { BIG_NUDGE, NUDGE } from "./nudge.ts";
 import { boundsOfAll, withOverrides } from "./overrides.ts";
@@ -60,6 +59,7 @@ import { spendReady } from "./ready.ts";
 import { typeIntoSelection } from "./type-in.ts";
 import { playTransition } from "./transition-preview.ts";
 import { useLive } from "./useLive.ts";
+import { useRested } from "./useRested.ts";
 import { SeeAs } from "../see-as/SeeAs.tsx";
 import { useNews } from "../../use-kept.ts";
 import { RestOffer } from "../from-page/RestOffer.tsx";
@@ -75,9 +75,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const stage = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const scaled = useRef<HTMLDivElement>(null);
-  // The parts that take room from the slide: as one opens or closes, the slide is laid out once for the new room and glides to its place.
-  const beside = [view.panel !== null && !view.room.panelOver, view.dock !== null, view.filmstripOpen && !view.room.foldFilmstrip, view.galleryOpen, view.notesOpen && !view.room.foldNotes, view.fullScreen].join();
-  const size = useElementSize(stage, beside);
+  const size = useElementSize(stage);
   const { w: slideW, h: slideH } = state.deck.size;
   const fit = slideFit(size, state.deck.size);
   const zoom = view.zoom === "fit" ? fit : view.zoom;
@@ -98,9 +96,10 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   // Words that link say where they go, and Ctrl with a click follows them.
   useLinks(session, page);
   const pinch = usePinch(ui, () => controller.cancel());
-  const glide = useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size, beside });
+  useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size });
   useGlide({ session, state, scaled, page, zoom });
   const [hover, setHover] = useState<string | null>(null);
+  const rested = useRested(hover) !== null;
   // What Tab says about the object it reached, for a screen reader (the live region at the foot of the stage).
   const [said, setSaid] = useState("");
   const helpId = useId();
@@ -195,12 +194,10 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     (x, y) => controller.move(infoAt(x, y, held.current)),
   );
   // The grey round the slide: a press there clears the selection, and a drag from it draws a selection rectangle.
-  const stagePointer = useStagePointer({ session, controller, stage, pan, glide, edge, held, toInfo });
+  const stagePointer = useStagePointer({ session, controller, stage, pan, edge, held, toInfo });
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!isOnIt(event)) return;
-    // A press while the slide is still gliding to its new size is a press on where it will be: let it arrive first.
-    glide.settle();
     // The middle button, or Space held, pans: the stage does it.
     if (pan.wants(event)) return;
     // A press on the bar over the selection is the bar's: its buttons and menus, not a gesture on the slide.
@@ -312,7 +309,6 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     } else if (event.key === "Tab") {
       event.preventDefault();
       const objects = session.scope.filter((e) => !e.locked);
-      if (objects.length === 0 && focusOffer(stage.current)) return;
       const next = cycle(objects.map((e) => e.id), state.selection[0] ?? null, event.shiftKey);
       if (next) {
         session.select([next]);
@@ -407,7 +403,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
               <TextLayer key={state.editing} session={session} ui={ui} id={state.editing} />
             ) : null}
           </div>
-          {inPlace.playing ? null : <Overlay zoom={zoom} selected={selected} group={group} hovered={hovered} entered={entered} gesture={gesture} active={state.tool === "select"} />}
+          {inPlace.playing ? null : <Overlay zoom={zoom} selected={selected} group={group} hovered={rested ? hovered : null} entered={entered} gesture={gesture} active={state.tool === "select"} />}
           <CellOutline session={session} zoom={zoom} />
           <CropLayer session={session} zoom={zoom} />
           {gesture === null && state.tool === "select" ? <TableEdges session={session} zoom={zoom} /> : null}
@@ -418,7 +414,6 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
           {state.tool === "select" && state.editing === null && gesture === null ? <EmbedControls session={session} zoom={zoom} page={page} /> : null}
           {state.tool === "select" && state.editing === null && gesture === null ? <CanvasTools session={session} ui={ui} zoom={zoom} /> : null}
           <RestOffer session={session} />
-          {slide.elements.length === 0 && state.tool === "select" && gesture === null && !ui.designing ? <LayoutOffer key={slide.id} session={session} width={slideW * zoom} /> : null}
           <DiagramBadges session={session} zoom={zoom} hidden={gesture !== null} />
           <ReplaceBars session={session} zoom={zoom} hidden={gesture !== null || inPlace.playing} />
           <CommentMarkers session={session} ui={ui} zoom={zoom} hidden={gesture !== null} />

@@ -39,6 +39,9 @@ interface MenuProps {
   onDone?(): void;
 }
 
+/** The pointer rests this long on a row before its sub-menu opens, or the open one closes: it may be on its way across others. */
+const REST_MS = 120;
+
 const isItem = (item: MenuItem): item is Extract<MenuItem, { id: string }> => item.kind === undefined || item.kind === "item";
 
 /** A list of commands, with sub-menus, check marks and the keys shown. Arrow keys move, Enter runs. */
@@ -46,6 +49,8 @@ export function Menu({ items, anchor, onClose, side, keepFocus, label, onFirst, 
   const list = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<{ id: string; anchor: Anchor; byKey?: boolean } | null>(null);
   const finish = onDone ?? onClose;
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(rest.current), []);
 
   useEffect(() => {
     if (keepFocus) return;
@@ -101,8 +106,14 @@ export function Menu({ items, anchor, onClose, side, keepFocus, label, onFirst, 
                 data-sub={sub ? "1" : undefined}
                 className={`ks-menu-item${item.danger ? " is-danger" : ""}${open?.id === item.id ? " is-open" : ""}${item.description ? " has-desc" : ""}`}
                 disabled={item.disabled}
-                onMouseEnter={(event) => setOpen(sub && !item.disabled ? { id: item.id, anchor: anchorOf(event.currentTarget) } : null)}
+                onMouseEnter={(event) => {
+                  const row = event.currentTarget;
+                  clearTimeout(rest.current);
+                  rest.current = setTimeout(() => setOpen(sub && !item.disabled ? { id: item.id, anchor: anchorOf(row) } : null), REST_MS);
+                }}
+                onMouseLeave={() => clearTimeout(rest.current)}
                 onClick={(event) => {
+                  clearTimeout(rest.current);
                   if (sub) setOpen({ id: item.id, anchor: anchorOf(event.currentTarget), byKey: event.detail === 0 });
                   else {
                     finish();

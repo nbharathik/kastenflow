@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
+import { atOnce } from "../../../lib/at-once";
 import { inFocusedPane } from "../../../lib/keys";
 import { say } from "../../../lib/say";
 import type { Highlight, PdfRect } from "../../../lib/vault/types";
@@ -126,7 +127,7 @@ export default function PdfReader({ path }: { path: string }) {
       else if (!was && roomy.current) setListOpen(true);
     };
     sized();
-    const watch = new ResizeObserver(sized);
+    const watch = new ResizeObserver(atOnce(sized));
     watch.observe(el);
     return () => watch.disconnect();
   }, []);

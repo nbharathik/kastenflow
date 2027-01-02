@@ -3,6 +3,7 @@ import "./smart.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { inTauri } from "../../lib/api";
+import { useFrameFocus } from "../../lib/frame-focus";
 import { Button } from "../../ui/Button";
 import { useWorkspace } from "../workspace/store";
 import { tauriSmartBackend, type SmartBackend } from "./backend";
@@ -42,13 +43,15 @@ type Place = "waiting-to-be-seen" | "live" | "waiting";
  * "Click to run"), and it waits for a person's "Allow to run" when an agent
  * made it. The Markdown holds only the link, never HTML or scripts.
  *
- * At rest it is the page's own content and nothing around it. While it loads
+ * At rest it is the page's own content and nothing around it; a click into it
+ * brings its tools. While it loads
  * it keeps the height it had when it was last seen.
  */
 export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend }: SmartBlockProps) {
   const asked = backend ?? tauriSmartBackend;
   const desktop = backend !== undefined || inTauri();
   const box = useRef<HTMLDivElement>(null);
+  const inside = useFrameFocus(box);
   const [seen, setSeen] = useState(false);
   const [place, setPlace] = useState<Place>("waiting-to-be-seen");
   const [full, setFull] = useState(false);
@@ -175,7 +178,7 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
   };
 
   return (
-    <div ref={box} className="kasten-smart-block" data-place={place}>
+    <div ref={box} className="kasten-smart-block" tabIndex={-1} data-place={place} data-inside={inside || undefined}>
       {desktop && <BlockTools title={title} settings={settings} running={place === "live"} onReload={() => setReload((n) => n + 1)} onOpen={open} onImprove={improve} onFix={fix} />}
       {body()}
     </div>

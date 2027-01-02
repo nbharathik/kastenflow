@@ -52,29 +52,14 @@
   display: flex;
   min-height: 0;
 }
-/* The strip and the drawer, each in its place beside the slide; on its way out it lies over the slide, which has its room already. */
+/* The strip and the drawer, each in its place beside the slide. */
 .ks-beside {
   flex: none;
   display: flex;
   min-height: 0;
 }
-.ks-beside.is-going {
-  position: absolute;
-  z-index: 6;
-  top: 0;
-  bottom: 0;
-}
-/* What comes over the edge of the editor is cut off there, and goes over the slide. */
-.ks-body[data-passing] {
-  overflow: clip;
-}
-.ks-body[data-passing] > .ks-beside:not(.is-going) {
-  position: relative;
-  z-index: 1;
-}
 .ks-center {
   position: relative;
-  /* What comes up from under its foot (the notes) is not seen before. */
   overflow: hidden;
   flex: 1;
   min-width: 0;
@@ -95,6 +80,7 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   border-right: 1px solid var(--ks-line);
   background: var(--ks-panel);
 }
@@ -121,7 +107,7 @@
 }
 .ks-filmstrip-grip:hover::after {
   background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
-  transition-delay: 120ms;
+  transition-delay: var(--ks-rest);
 }
 .ks-filmstrip-grip:focus-visible::after,
 .ks-filmstrip-grip:active::after {

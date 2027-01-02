@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { baseName, crumbs } from "./FolderPicker";
-import { folderName, inside, parentOf } from "./paths";
+import { crumbs } from "./FolderPicker";
+import { baseName, folderName, inside, parentOf } from "./paths";
 
 describe("vault chooser paths", () => {
   it("makes a folder name from a vault's name", () => {

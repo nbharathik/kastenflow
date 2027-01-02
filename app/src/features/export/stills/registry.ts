@@ -44,6 +44,7 @@ const file = (kind: string) => (thing: Thing) => thing.target?.to === "file" && 
 /** Every kind of live thing, by name. An embedded page is not here: its own blocks are put in its place (`collect/expand.ts`). */
 export const STILLS = {
   database: { is: (thing) => thing.target?.to === "tag", load: () => import("./database") },
+  view: { is: (thing) => thing.target?.to === "view", load: () => import("./view") },
   deck: { is: file("deck"), load: () => import("./deck") },
   board: { is: file("board"), load: () => import("./board") },
   diagram: { is: file("diagram"), load: () => import("./diagram") },

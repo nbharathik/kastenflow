@@ -19,9 +19,11 @@ import { startNewDeck } from "../../slides/store";
 import { writeTalk } from "../../talk/state";
 import { onBrowserTab, openWebTab } from "../../browser/commands";
 import { chatShortcut, focusComposer } from "../../chat/focus";
+import { chatIsOpen, useFront } from "../../chat/front";
 import { newAutomation } from "../../automations/requests";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
+import { designHome, editHome } from "../../home/own-home-menu";
 import { openLibrary, searchLibrary } from "../../library/request";
 import { lettersAfterThis } from "../../letters/start";
 import { replaceInMany } from "../../search/replace/replace-state";
@@ -33,18 +35,18 @@ import { insertCitation } from "../../pages/editor/cite/registry";
 import { openHistory } from "../../panel/panel-store";
 import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
-import { hasOwnWindow, openInOwnWindow } from "../own-window";
+import { hasOwnWindow } from "../own-page";
+import { openInOwnWindow } from "../own-window";
 import { showKeptWords } from "../page/kept-words";
 import { saveNow } from "../page/save-notice";
 import { projectOfView } from "../project-place";
 import { leftUnsaved } from "../page/unsaved";
-import { moveStep } from "../reorder";
 import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
+import { homePage } from "../home-page";
 import { useWorkspace } from "../store";
 import { goToLastTyped } from "../go-typed";
 import { showNotices } from "../notices";
 import { nextSteps, redoStep, undoStep } from "../undo";
-import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject, exportOpenPage, printOpenPage } from "../../projects/export/request";
 import { askNewStudio } from "../../studio/requests";
@@ -61,10 +63,10 @@ import { SMART_AUTHOR_COMMANDS } from "../../smart/author/commands";
 import { databaseCommands } from "../../tags/commands";
 import { renameTagInFront } from "../../tags/rename/request";
 import { newTag } from "../../tags/requests";
-import type { Need } from "./needs";
+import { openNote, type Need } from "./needs";
 import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
-import { closeTab, outOfFocusMode, pinPage, reopenTab, switchSidebar, switchSidebarCards, switchWidth, togglePanel, toggleStack } from "./window-actions";
+import { closeTab, outOfFocusMode, pinPage, reopenTab, stepPage, switchSidebar, switchSidebarCards, switchWidth, togglePanel, toggleStack } from "./window-actions";
 import { useRunningChats } from "../../../shell/running-chats";
 import { openHome } from "../../../shell/tab-actions";
 import { captureCard } from "../capture-card";
@@ -74,6 +76,8 @@ export interface Command {
   label: string;
   /** Extra words the palette matches. */
   words?: string;
+  /** Another name people look for it by, and what its row says then. */
+  also?: { name: string; says: string };
   /** What must be open for it to do anything: without that the palette leaves it out, and its key says so. */
   needs?: Need;
   /** Whether it applies here; without it, always. */
@@ -87,7 +91,7 @@ const workspace = () => useWorkspace.getState();
 const shell = () => useShell.getState();
 
 export const COMMANDS: Command[] = [
-  { id: "new-page", label: "New page", words: "create add", run: () => newPageHere() },
+  { id: "new-page", label: "New page", words: "create add folder plan", also: { name: "New project", says: "A page with pages inside it is a project" }, run: () => newPageHere() },
   { id: "form", label: "New with a form…", words: "add entry tag database properties fill in log expenses contacts survey", run: () => void import("../../forms/open").then((m) => m.chooseForm()) },
   { id: "back", label: "Back", words: "go to previous page before return history", when: canStepBack, why: "Nothing to go back to in this tab", run: stepBack },
   { id: "forward", label: "Forward", words: "go to next page again history", when: canStepForward, why: "Nothing to go forward to in this tab", run: stepForward },
@@ -100,6 +104,8 @@ export const COMMANDS: Command[] = [
   { id: "next-day", label: "Journal: next day", words: "tomorrow forward later day after", run: () => stepDay(1) },
   { id: "journal-page", label: "Open today's journal page", words: "daily day today diary", run: () => void workspace().openJournal() },
   { id: "home", label: "Go to Home", words: "start", run: () => workspace().go({ view: "home" }) },
+  { id: "home-edit", label: "Edit Home as a page", words: "customize own start page dashboard design blocks widgets", when: () => homePage(workspace().notes) === null, why: "Home is a page of yours already: change it where it stands", run: editHome },
+  { id: "home-design", label: "Ask AI to design Home", words: "customize own start page dashboard assistant custom layout", run: designHome },
   { id: "inbox", label: "Go to Inbox", run: () => workspace().go({ view: "inbox" }) },
   { id: "captures", label: "Go to Captures", words: "capture clip web pages links saved browser extension table database", run: () => workspace().go(capturesPlace) },
   { id: "library", label: "Go to All notes", words: "card library cards pages table every note", run: () => workspace().go({ view: "library" }) },
@@ -179,10 +185,10 @@ export const COMMANDS: Command[] = [
   { id: "markdown", label: "Show the Markdown file", words: "source raw", needs: "page", run: () => shell().toggleSource() },
   { id: "fold-sections", label: "Fold all sections", words: "collapse close divider hide ---", needs: "page", run: () => foldSectionsOfPage(true) },
   { id: "unfold-sections", label: "Unfold all sections", words: "expand open divider show ---", needs: "page", run: () => foldSectionsOfPage(false) },
-  { id: "move", label: "Move this page to…", words: "project relocate file", needs: "movable", run: () => moveOpenPage() },
+  { id: "move", label: "Move this page to…", words: "project relocate file", needs: "placed", run: () => onOpenPage((path) => shell().setMoving(path)) },
   { id: "duplicate", label: "Duplicate this page", words: "copy clone", needs: "movable", run: () => onOpenPage((path) => void workspace().duplicate(path)) },
-  { id: "move-up", label: "Move this page up", words: "order sub-page earlier higher reorder sidebar", needs: "movable", run: () => onOpenPage((path) => void moveStep(path, -1)) },
-  { id: "move-down", label: "Move this page down", words: "order sub-page later lower reorder sidebar", needs: "movable", run: () => onOpenPage((path) => void moveStep(path, 1)) },
+  { id: "move-up", label: "Move this page up", words: "order sub-page earlier higher reorder sidebar", needs: "placed", run: () => onOpenPage((path) => stepPage(path, -1)) },
+  { id: "move-down", label: "Move this page down", words: "order sub-page later lower reorder sidebar", needs: "placed", run: () => onOpenPage((path) => stepPage(path, 1)) },
   { id: "full-width", label: "Full width pages", words: "wide", run: () => switchWidth("full") },
   { id: "wide-pages", label: "Wide pages", words: "width column mid", run: () => switchWidth("wide") },
   { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => printOpenPage() },
@@ -203,7 +209,7 @@ export const COMMANDS: Command[] = [
       else workspace().toast("Only a page, a whiteboard or a deck can have a window of its own");
     },
   },
-  { id: "pin-page", label: "Pin or unpin this page in the sidebar", words: "top project favourite keep", needs: "movable", run: () => onOpenPage(pinPage) },
+  { id: "pin-page", label: "Pin or unpin this page in the sidebar", words: "top project favourite keep", needs: "page", run: () => onOpenPage(pinPage) },
   { id: "sidebar-cards", label: "Show or hide quick notes under projects in the sidebar", words: "cards captures inbox notes list short", run: switchSidebarCards },
   { id: "stack", label: "Show or hide the side stack", words: "quick glance heptabase cards side panel beside", run: toggleStack },
   { id: "stack-page", label: "Open this page in the side stack", words: "quick glance beside heptabase", needs: "movable", run: () => onOpenPage((path) => workspace().openInStack(path)) },
@@ -235,11 +241,11 @@ function undoCommands(): Command[] {
 /** The app's own commands, then those of the plugins that are on. */
 export const allCommands = (): Command[] => [...COMMANDS, ...undoCommands(), ...databaseCommands(), ...pluginManageCommands(), ...pluginCommands()];
 
-/** A new chat, in the dock when that is open, else in the Chat view. */
+/** A new chat, in the window's chat used last when one is open, else in the Chat view. */
 async function newChat(): Promise<void> {
   const chat = await import("../../chat/view/new-chat");
   chat.newChat();
-  if (shell().chatOpen) focusComposer();
+  if (chatIsOpen(useFront.getState().front)) focusComposer();
   else workspace().go({ view: "chat" });
 }
 
@@ -261,11 +267,10 @@ function foldSectionsOfPage(folded: boolean): void {
   if (foldAllSections(folded) === 0) workspace().toast("This page has no sections yet: a line of --- starts one.");
 }
 
-/** Runs `action` on the open page when it is a page or card. */
+/** Runs `action` on the page in front. What it has to be says the command's `needs`. */
 function onOpenPage(action: (path: string) => void): void {
-  const { place, notes } = workspace();
-  const note = place.view === "page" && place.path ? noteAt(notes, place.path) : undefined;
-  if (note && movable(note)) action(note.path);
+  const note = openNote();
+  if (note) action(note.path);
 }
 
 /** The journal a day before or after the one shown, or today's neighbour. */
@@ -274,10 +279,6 @@ function stepDay(by: number): void {
   const today = isoDay(new Date());
   const shown = place.view === "journal" ? place.path : undefined;
   pickDay(addDays(dayOfPath(shown, today), by), undefined, journalOf(shown));
-}
-
-function moveOpenPage(): void {
-  onOpenPage((path) => shell().setMoving(path));
 }
 
 export function toggleTheme(): void {

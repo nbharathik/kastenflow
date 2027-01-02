@@ -2,7 +2,7 @@
 // what stands around it: the find bar, the menu, a question before a paste,
 // and the line that says it ended.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { PointMenu } from "../../shell/PointMenu";
 import type { MenuEntry } from "../../shell/menu-types";
@@ -18,37 +18,26 @@ import { isLive, type TerminalState } from "./store";
 interface Props {
   terminal: TerminalState;
   onAgain(): void;
+  /** It is on show in another pane already, and it is there only once. */
+  onElsewhere(): void;
 }
 
-export function Screen({ terminal, onAgain }: Props) {
+export function Screen({ terminal, onAgain, onElsewhere }: Props) {
   const { id, phase } = terminal;
   const box = useRef<HTMLDivElement>(null);
-  /** It is on show in another tab. */
-  const [away, setAway] = useState(false);
+  const elsewhere = useRef(onElsewhere);
+  elsewhere.current = onElsewhere;
   /** Goes up with each press of the find key, so that the field is ready again. */
   const [finding, setFinding] = useState(0);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const waiting = useDelayed(phase === "starting");
 
-  const take = useCallback(
-    () =>
-      attach(id, box.current!, {
-        find: () => setFinding((n) => n + 1),
-        askPaste: setAsking,
-        menu: setMenu,
-        gone: () => setAway(true),
-      }),
-    [id],
-  );
-
   // Hidden with its tab, the element goes out of the page and is put back when the tab is shown.
   useLayoutEffect(() => {
-    if (away && shownElsewhere(id, box.current)) return;
-    if (shownElsewhere(id, box.current)) return setAway(true);
-    setAway(false);
-    return take();
-  }, [id, away, take]);
+    if (shownElsewhere(id, box.current)) return elsewhere.current();
+    return attach(id, box.current!, { find: () => setFinding((n) => n + 1), askPaste: setAsking, menu: setMenu });
+  }, [id]);
 
   // One fit for each frame, however often the box changes.
   useEffect(() => {
@@ -74,30 +63,14 @@ export function Screen({ terminal, onAgain }: Props) {
 
   return (
     <div className="kasten-term">
-      {finding > 0 && !away && <FindBar id={id} asked={finding} onClose={closeFind} />}
-      <div ref={box} className="kasten-term-box" hidden={away} />
-      {away && (
-        <div className="kasten-term-line">
-          <span>This terminal is open in another tab</span>
-          <Button
-            size="sm"
-            onClick={() => {
-              // The other tab lets go of it as this one takes it.
-              take();
-              setAway(false);
-              focusTerminal(id);
-            }}
-          >
-            Show it here
-          </Button>
-        </div>
-      )}
+      {finding > 0 && <FindBar id={id} asked={finding} onClose={closeFind} />}
+      <div ref={box} className="kasten-term-box" />
       {waiting && phase === "starting" && (
         <p role="status" className="kasten-term-wait">
           Starting…
         </p>
       )}
-      {!isLive(terminal) && !away && (
+      {!isLive(terminal) && (
         <div className="kasten-term-line">
           <span>Ended</span>
           <Button size="sm" onClick={onAgain}>

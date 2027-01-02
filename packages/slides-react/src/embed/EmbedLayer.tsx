@@ -107,7 +107,8 @@ function PagePart({ item, deck, host, imageUrl }: { item: ReturnType<typeof live
   if (element.type !== "embed") return null;
   return (
     <EmbedBox box={item.box} view={viewOf(element, PAGE_DESIGN)}>
-      <PageView markdown={markdown} theme={deck.theme} imageUrl={imageUrl} />
+      {/* Before anything of it is read, the card under it says which page it is. */}
+      {markdown ? <PageView markdown={markdown} theme={deck.theme} imageUrl={imageUrl} from={element.source?.page} /> : null}
       {missing ? <p className="ks-pv-missing">This page is not in the vault any more. This is how it read.</p> : null}
     </EmbedBox>
   );

@@ -79,7 +79,7 @@ export function chartPicture({ settings, drawing, whole, what, problem }: ChartD
                 {say(all)}
               </text>
             )}
-            <Slices drawing={drawing} active={null} hole={kind === "ring" ? 0.62 : 0} onActive={() => {}} />
+            <Slices drawing={drawing} active={null} hole={kind === "ring" ? 0.62 : 0} />
             {labels.map((label, i) => (
               <g key={i} transform={`translate(${PIE + 32} ${i * 24 + 6})`}>
                 <rect className={`kasten-w-s${i}`} width={10} height={10} y={3} rx={3} />

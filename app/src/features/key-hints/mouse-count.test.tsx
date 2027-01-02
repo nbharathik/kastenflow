@@ -59,6 +59,11 @@ describe("Something done with the mouse again and again", () => {
     expect(commandAt(button("Find"))).toBe("palette");
     expect(commandAt(screen.getByRole("menuitem"))).toBe("settings");
     expect(commandAt(button("No key"))).toBeNull();
+    // As it is while the pointer is on it: its title is kept beside an empty one.
+    const compose = button("New page");
+    compose.dataset.tipTitle = compose.title;
+    compose.title = "";
+    expect(commandAt(compose)).toBe("new-page");
   });
 
   it("has its key named the fifth time, once ever", async () => {

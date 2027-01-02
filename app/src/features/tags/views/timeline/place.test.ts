@@ -4,7 +4,8 @@ import type { NoteMeta } from "../../../../lib/vault/types";
 import { addDays } from "../../../../lib/dates";
 import type { Item, Lane } from "./items";
 import { neighbour } from "./keys";
-import { barsIn, drawnWhole, LANE_PAD, placeLanes, ROW_H, rowsOf } from "./place";
+import { DAY_WIDTH } from "./layout";
+import { barsIn, drawnWhole, LANE_PAD, MOST_NAME, placeLanes, ROW_H, rowsOf } from "./place";
 
 const from = "2026-01-01";
 const item = (n: number, start: string, end: string | null): Item => ({ id: `n${n}`, note: { path: `n${n}` } as NoteMeta, title: `Note ${n}`, dates: { start, end }, reversed: false, locked: false });
@@ -54,6 +55,36 @@ describe("the bars in view", () => {
         for (let i = 1; i < row.length; i++) expect(row[i]!.left).toBeGreaterThan(row[i - 1]!.right);
       }
     }
+  });
+
+  it("has a name in its bar where there is room, else beside it, where it takes its room from the next bar", () => {
+    const named = (title: string, start: string, end: string | null): Item => ({ ...item(1, start, end), id: title, title });
+    const [lane] = placeLanes([{ key: "", label: "", items: [named("Short", from, addDays(from, 29)), named("A day", from, from), named("Marker", from, null), named("Long ".repeat(60).trim(), from, addDays(from, 29)), named("Long in short ".repeat(60).trim(), from, addDays(from, 6))] }], from, "month");
+    const bars = new Map(lane!.bars.map((bar) => [bar.item.id.split(" ").slice(0, 3).join(" "), bar]));
+    const day = DAY_WIDTH.month;
+    expect(bars.get("Short")).toMatchObject({ inside: true, left: 0, right: 30 * day });
+    // What stands at a bar's side takes its room from the next bar of the row.
+    for (const beside of ["A day", "Marker"]) {
+      expect(bars.get(beside)).toMatchObject({ inside: false });
+      expect(bars.get(beside)!.right).toBeGreaterThan(day * 2);
+    }
+    // A long name is cut in a bar wide enough to hold its start, and beside one that is not.
+    expect(bars.get("Long Long Long")).toMatchObject({ inside: true, right: 30 * day });
+    expect(bars.get("Long in short")!.inside).toBe(false);
+    expect(bars.get("Long in short")!.right).toBeLessThanOrEqual(7 * day + MOST_NAME + 40);
+  });
+
+  it("keeps a lane to its first rows, with the bars that are to stay, and says how many are left out", () => {
+    const same = Array.from({ length: 9 }, (_, n) => item(n, from, addDays(from, 20)));
+    const lanes: Lane[] = [{ key: "a", label: "A", items: same }, { key: "b", label: "B", items: [item(20, from, null)] }];
+    const all = placeLanes(lanes, from, "month");
+    expect(all[0]!.bars).toHaveLength(9);
+    expect(all[0]!.count).toEqual({ total: 9, left: 0 });
+    const some = placeLanes(lanes, from, "month", { most: 3, kept: ["n7"] });
+    expect(some[0]!.bars.map((bar) => [bar.item.id, bar.row])).toEqual([["n0", 0], ["n1", 1], ["n2", 2], ["n7", 3]]);
+    expect(some.map((lane) => lane.count)).toEqual([{ total: 9, left: 5 }, { total: 1, left: 0 }]);
+    // The next lane moves up by as much.
+    expect(all[1]!.top - some[1]!.top).toBe(5 * ROW_H);
   });
 
   it("finds a neighbour that is not drawn", () => {

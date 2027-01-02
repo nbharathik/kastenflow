@@ -3,8 +3,8 @@
 
 import { useMemo, useRef } from "react";
 
-import { useFlip } from "../../../../lib/flip";
-import { useFoldGlide } from "../../../../lib/fold-glide";
+import { useFlip, useNow } from "../../../../lib/flip";
+import { useFold } from "../../../../lib/fold";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { Icon } from "../../../../ui/Icon";
 import { CAPTURES_TAG } from "../../../extension/captures";
@@ -56,13 +56,12 @@ export function Body(props: BodyProps) {
   const { notes, meta, items, grouped, openMenu, count, rowHeight, span, columns, at, box, ranged, fillTo, editing, fresh, ctx, idBase, picked, stateOf, pickGroup, canAdd, addTo } = props;
   const start = Math.min(span.start, count);
   const end = Math.min(span.end, count);
-  // A group or a row with sub-items folds: the rows under it slide, and what stands under the table.
   const body = useRef<HTMLDivElement>(null);
   const folds = useMemo(() => (items ? items.flatMap((item) => (typeof item === "number" ? [] : `${item.id}${item.collapsed ? "-" : "+"}`)) : (meta ?? []).flatMap((m) => (m.fold === "open" ? m.note.path : []))).join("\n"), [items, meta]);
-  // So does a row that gets another place, by hand or by the sort.
-  const places = useMemo(() => ({ folds, notes }), [folds, notes]);
-  useFlip(body, places);
-  useFoldGlide(body, true, { stage: folds, head: "box", flips: true });
+  // A row that gets another place, by hand or by the sort, slides there. Those under a fold are simply there.
+  const folded = useNow(folds) !== folds;
+  useFlip(body, notes, folded);
+  useFold(body, true, { stage: folds, head: "box" });
   const rows = [];
   for (let pos = start; pos < end; pos++) {
     const item = items ? items[pos]! : pos;

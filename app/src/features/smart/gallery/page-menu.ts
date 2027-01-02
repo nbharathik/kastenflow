@@ -31,8 +31,8 @@ export async function menuPages(from: string): Promise<SmartPageLink[]> {
   });
 }
 
-/** A chat that makes a smart page of what the page at `path` is about. */
+/** A chat that makes a smart page for the page at `path`, as soon as the person has said what it should show. */
 export function askForSmart(path: string): void {
   const note = noteAt(useWorkspace.getState().notes, path);
-  void runInChat("make-smart-page", note ? [{ kind: "note", label: note.title, ref: [path] }] : []);
+  void runInChat("make-smart-page", note ? [{ kind: "note", label: note.title, ref: [path] }] : [], "", { ask: "What should it show? For example, a countdown to my next talk" });
 }

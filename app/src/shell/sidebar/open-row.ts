@@ -3,15 +3,15 @@
 // its menu all do the same.
 
 import { howFromSidebar } from "../../features/workspace/open-how";
-import { projectKey } from "../../features/workspace/project-order";
+import { stepAtTop } from "../../features/workspace/project-actions";
+import { keyOfPath } from "../../features/workspace/project-order";
 import { moveStep } from "../../features/workspace/reorder";
 import { usePrefs } from "../../features/workspace/prefs";
 import { howFrom, useWorkspace } from "../../features/workspace/store";
 import type { OpenEvent } from "../../ui/useListKeys";
-import { useShell } from "../../lib/store";
 import { firstVisible } from "../visible-dom";
-import { listedProjects } from "./landing";
-import { addPage, openProjectView, stepProject } from "./row-menu";
+import { keysAtTop, listedAtTop } from "./landing";
+import { addPage, openProjectView } from "./row-menu";
 import type { SideRow, SideSection } from "./rows";
 import type { SectionId } from "./sections";
 import { rename, setArchivedOpen, setOpen, showMore } from "./tree-state";
@@ -65,17 +65,15 @@ export function startRename(row: SideRow): boolean {
   return true;
 }
 
-/** Alt+↑ and Alt+↓: a project among the projects, a sub-page among those beside it. */
+/** Alt+↑ and Alt+↓: a page or project among those at the top, or among those beside it in its page. */
 export function stepRow(row: SideRow, section: SideSection, step: -1 | 1): void {
   if (!row.note || row.kind !== "note") return;
-  const projects = listedProjects(section).map((r) => projectKey(r.note!));
-  if (row.note.kind === "project" && row.depth === 0) stepProject(projects, projectKey(row.note), step);
+  if (listedAtTop(section).includes(row)) stepAtTop(keysAtTop(section), keyOfPath(row.path!), step);
   else void moveStep(row.path!, step);
 }
 
 /** Makes what a section holds, for its "+". */
 export function addTo(section: SectionId, newStudio: () => void): void {
-  if (section === "Projects") useShell.getState().nameProject(true);
-  else if (section === "Studios") newStudio();
+  if (section === "Studios") newStudio();
   else useWorkspace.getState().newPage();
 }

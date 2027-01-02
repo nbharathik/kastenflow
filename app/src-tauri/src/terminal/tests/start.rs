@@ -1,8 +1,10 @@
+use std::path::Path;
+
 use kasten_core::Kasten;
 use kasten_core::guard::{GuardFile, GuardFileState};
 
 use super::scratch;
-use crate::terminal::commands::{check_is_on, may_start, protect_url, standing};
+use crate::terminal::commands::{check_is_on, may_start, protect_url, standing, work_folder};
 use crate::terminal::programs::Kind;
 
 fn file(state: GuardFileState) -> GuardFile {
@@ -34,6 +36,14 @@ fn the_branch_is_protected_at_github_only() {
     );
     assert_eq!(protect_url(Some("https://example.com/ada/notes.git")), None);
     assert_eq!(protect_url(None), None);
+}
+
+#[test]
+fn a_program_works_in_a_folder_as_a_person_writes_it() {
+    let of = |place: &str| work_folder(place.into());
+    assert_eq!(of(r"\\?\C:\My notes"), Path::new(r"C:\My notes"));
+    assert_eq!(of(r"\\?\UNC\nas\notes"), Path::new(r"\\nas\notes"));
+    assert_eq!(of("/home/ada/notes"), Path::new("/home/ada/notes"));
 }
 
 #[test]

@@ -13,6 +13,9 @@ export function folderName(name: string): string {
 
 const separator = (path: string) => (/^[A-Za-z]:\\/.test(path) || (path.includes("\\") && !path.includes("/")) ? "\\" : "/");
 
+/** The last name in a path. */
+export const baseName = (path: string): string => path.split(/[\\/]+/).filter(Boolean).pop() ?? path;
+
 /** `name` inside `folder`. */
 export function inside(folder: string, name: string): string {
   const sep = separator(folder);

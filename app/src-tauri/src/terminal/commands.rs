@@ -14,6 +14,7 @@ use super::programs::{self, Kind, Program};
 use super::pty::{Out, Spec};
 use super::{Terminal, agree, config_dir, data_dir, env, shelter, shim, tell};
 use crate::app_settings::AppSettings;
+use crate::chat::cli::mcp::plain;
 use crate::chat::cli::prefs::AllPrefs;
 use crate::chat::cli::resolve::Places;
 use crate::git_host::visibility::repo_of;
@@ -212,6 +213,16 @@ fn copy_folder(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(data_dir(app)?.join("agent-copies").join(name))
 }
 
+/// The folder a program works in. Windows spells a resolved one `\\?\C:\Notes`: PowerShell shows that before
+/// every line, and `cmd` and Git Bash do not work in it.
+pub(super) fn work_folder(place: PathBuf) -> PathBuf {
+    if place.to_str().is_some_and(|at| at.starts_with(r"\\?\")) {
+        PathBuf::from(plain(&place))
+    } else {
+        place
+    }
+}
+
 /// Starts to watch a session of `kind` where the vault keeps history.
 fn begin(
     app: &AppHandle,
@@ -290,7 +301,7 @@ pub fn terminal_open(
             &folders,
             worker.as_ref(),
         ),
-        cwd: place,
+        cwd: work_folder(place),
         shell: !kind.is_agent(),
     };
     let ended = {

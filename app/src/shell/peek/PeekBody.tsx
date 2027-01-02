@@ -1,4 +1,4 @@
-import { Suspense, useRef, type UIEvent } from "react";
+import { Suspense, useRef } from "react";
 
 import { LazyBoard } from "../../features/boards/canvas/LazyBoard";
 import { BlankDay } from "../../features/journal/BlankDay";
@@ -13,7 +13,7 @@ import { PdfReader } from "../lazy-views";
 import { useKeysGoAlong } from "./use-peek";
 
 /** What a peek shows: a page with all of its editor, a whiteboard or a PDF. */
-export function PeekBody({ path, onScroll }: { path: string; onScroll: (event: UIEvent<HTMLElement>) => void }) {
+export function PeekBody({ path }: { path: string }) {
   const client = useWorkspace((s) => s.client);
   const body = useRef<HTMLDivElement>(null);
   useKeysGoAlong(body, path);
@@ -30,7 +30,7 @@ export function PeekBody({ path, onScroll }: { path: string; onScroll: (event: U
   }
   const view = openKind(path);
   return (
-    <div ref={body} className="kasten-peek-body" data-scroll-root="" onScrollCapture={onScroll}>
+    <div ref={body} className="kasten-peek-body" data-scroll-root="">
       {view === "boards" ? (
         // Present and its menu go into the row above (PeekBar).
         <TabContext value={PEEK_TAB}>

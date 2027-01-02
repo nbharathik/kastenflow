@@ -1,6 +1,7 @@
-// Opening a page at a spot: a link to one of its headings, or a search
-// result, whose words the find bar then marks. The page takes the jump
-// once its editor is ready, whether it opens now or is open already.
+// Opening a page at a spot: a link to one of its headings, or some words (a
+// to-do, a search result), which light up for a moment. The find bar stays
+// shut: it is for who asks to find. The page takes the jump once its editor
+// is ready, whether it opens now or is open already.
 
 import { useEffect, useRef, type RefObject } from "react";
 import { create } from "zustand";
@@ -14,7 +15,7 @@ export interface Jump {
   heading?: string;
   /** Which of several headings with that text, from 1; the first by default. */
   nth?: number;
-  /** What was searched for: the first of these the page holds is marked. */
+  /** Words to go to: the first of these the page holds. */
   find?: string[];
   /** Where to put the caret, which takes the focus. */
   caret?: number;
@@ -22,8 +23,10 @@ export interface Jump {
   write?: boolean;
   /** The sentence that was found: the words are marked in it, not where they first stand. */
   near?: string;
-  /** Only lights the words: no find bar, and the focus stays where it is. */
+  /** The words stay lit, and the focus stays where it is: for a page read beside a list. */
   quiet?: boolean;
+  /** The person is in the find bar of another page: it goes on in this one. */
+  bar?: boolean;
   /** When it was asked for; a jump left waiting goes stale. */
   at: number;
 }
@@ -32,8 +35,8 @@ const STALE_MS = 10_000;
 
 export const usePageJump = create<{ jump: Jump | null }>(() => ({ jump: null }));
 
-/** Opens the page at `path` and goes to the heading, or marks the words. */
-export function openAt(path: string, spot: Pick<Jump, "heading" | "nth" | "find" | "near" | "quiet" | "write">, how?: OpenHow): void {
+/** Opens the page at `path` and goes to the heading, or to the words. */
+export function openAt(path: string, spot: Pick<Jump, "heading" | "nth" | "find" | "near" | "quiet" | "bar" | "write">, how?: OpenHow): void {
   usePageJump.setState({ jump: { path, ...spot, at: Date.now() } });
   useWorkspace.getState().openPath(path, how);
 }
@@ -102,7 +105,7 @@ export function usePageJumps(path: string, editor: RefObject<PageEditorHandle | 
       if (!handle.showBlock(jump.heading)) useWorkspace.getState().toast("The block this link goes to is no longer on this page");
     } else if (jump.heading) handle.showHeading(jump.heading, jump.nth);
     else if (jump.find?.length) handle.find(jump.find, jump);
-    else if (jump.write) handle.focusStart();
+    else if (jump.write) handle.focusStart(true);
     letGo.current?.();
     letGo.current = holdPlace(body?.current ?? null);
   }, [jump, ready, editor, body]);

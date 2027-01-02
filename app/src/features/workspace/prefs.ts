@@ -13,6 +13,7 @@ import { applyEasyRead, EASY_READ, readEasyRead, type EasyRead } from "./easy-re
 import { isProjectPlace, type ProjectPlace } from "../projects/panel/where";
 import { isOpens, type Opens } from "./opens";
 import { upToDate } from "./prefs-version";
+import { followed } from "./project-order";
 import { names, readSaved } from "./saved";
 import { ACCENTS, applyAccent, applyTheme, loadTheme, type Accent, type ThemePref } from "./theme";
 import { keep, listsIn, NO_LISTS, sharedLists, type VaultLists } from "./vault-window";
@@ -65,7 +66,7 @@ interface Stored extends VaultLists, EasyRead {
   pageLinksOpen: Opens;
   /** Where a plain click in the sidebar opens a page; null for as links do. */
   sidebarOpens: Opens | null;
-  /** A small button to open beside shows on pages and links under the pointer. */
+  /** A small button to open beside takes the place of the icon of a page or a link under the pointer. */
   openButton: boolean;
   /** Where "Project overview" opens it: the page's panel, a side peek, the project's page or full size. */
   projectOverview: ProjectPlace;
@@ -115,8 +116,6 @@ interface Stored extends VaultLists, EasyRead {
   exportChoices: Readonly<Record<string, unknown>> | null;
   /** Ctrl+K shows the start of the chosen page beside its list, where there is room. */
   palettePreview: boolean;
-  /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
-  comeBack: boolean;
   /** How fast a page is read aloud, 1 being the voice's own speed. */
   aloudRate: number;
 }
@@ -179,7 +178,7 @@ interface PrefsState extends Stored {
   setTheme(theme: ThemePref): void;
   set(patch: Partial<Stored>): void;
   toggleFavourite(path: string): void;
-  /** Keeps favourites and pinned pages pointing at a note that moved or went away. */
+  /** Keeps the favourites, the pins and the order pointing at a note that moved, or takes one that went away off them. */
   moveFavourite(from: string, to: string | null): void;
   /** Pins a page to the top of its project in the sidebar, or unpins it. */
   togglePinnedPage(path: string): void;
@@ -236,7 +235,6 @@ const DEFAULTS: Stored = {
   contentDensity: "comfortable",
   exportChoices: null,
   palettePreview: true,
-  comeBack: true,
   aloudRate: 1,
 };
 
@@ -306,7 +304,6 @@ function load(): Stored {
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
       exportChoices: saved.exportChoices && typeof saved.exportChoices === "object" ? saved.exportChoices : null,
       palettePreview: saved.palettePreview !== false,
-      comeBack: saved.comeBack !== false,
       aloudRate: aloudRate(saved.aloudRate),
     };
   } catch {
@@ -360,13 +357,8 @@ export const usePrefs = create<PrefsState>()((set, get) => {
       update({ favourites: favourites.includes(path) ? favourites.filter((p) => p !== path) : [...favourites, path] });
     },
     moveFavourite(from, to) {
-      const { favourites, pinnedPages } = get();
-      const follow = (list: string[]) => (to ? list.map((p) => (p === from ? to : p)) : list.filter((p) => p !== from));
-      // Pinned pages follow a page the way favourites do.
-      const patch: Partial<Stored> = {};
-      if (favourites.includes(from)) patch.favourites = follow(favourites);
-      if (pinnedPages.includes(from)) patch.pinnedPages = follow(pinnedPages);
-      if (patch.favourites || patch.pinnedPages) update(patch);
+      const patch = followed(get(), from, to);
+      if (Object.keys(patch).length > 0) update(patch);
     },
     togglePinnedPage(path) {
       const { pinnedPages } = get();

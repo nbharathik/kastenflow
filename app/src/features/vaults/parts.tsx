@@ -54,7 +54,7 @@ export function Button({ children, busy, disabled, primary }: { children: ReactN
       type="submit"
       disabled={disabled}
       aria-busy={busy}
-      className={`mt-2 h-9 rounded-lg text-13 font-medium transition disabled:opacity-60 ${primary ? "bg-accent text-on-accent shadow-card hover:brightness-110" : "ring-1 ring-line hover:bg-hover"}`}
+      className={`mt-2 h-9 rounded-lg text-13 font-medium transition disabled:opacity-60 ${primary ? "bg-accent text-on-accent shadow-card hover:bg-accent-hover" : "ring-1 ring-line hover:bg-hover"}`}
     >
       {children}
     </button>

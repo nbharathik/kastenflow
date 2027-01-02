@@ -82,7 +82,7 @@ export function PinDialog({ path, onClose }: { path: string; onClose(): void }) 
               const pinned = here.includes(path);
               return (
                 <li key={project.path}>
-                  <label className="flex items-center gap-2 rounded px-2 py-1.5 text-14 hover:bg-hover">
+                  <label className="ui-wakes flex items-center gap-2 rounded px-2 py-1.5 text-14">
                     <input
                       type="checkbox"
                       checked={pinned}

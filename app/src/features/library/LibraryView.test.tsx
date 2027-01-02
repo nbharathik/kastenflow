@@ -124,6 +124,15 @@ describe("All notes", () => {
     expect(JSON.parse(localStorage.getItem("kasten.library")!)).toMatchObject({ mode: "table", sort: { key: "title", dir: "asc" } });
   });
 
+  it("has no cell in the table over more columns than there are: it would take the room of the titles", async () => {
+    await openLibrary();
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    const columns = within(grid()).getAllByRole("columnheader").length;
+    const rows = [...grid().querySelectorAll("tr")];
+    expect(rows.length).toBeGreaterThan(3);
+    for (const row of rows) expect([...row.cells].reduce((sum, cell) => sum + cell.colSpan, 0)).toBe(columns);
+  });
+
   it("picks a card with X, as every list does", async () => {
     await openLibrary();
     fireEvent.keyDown(grid(), { key: "Home" });

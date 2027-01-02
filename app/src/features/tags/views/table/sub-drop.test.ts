@@ -74,6 +74,12 @@ describe("subDrop", () => {
     expect(subDrop(set, ["library/missing.md"], a, 0.5, "task")).toBeNull();
   });
 
+  it("takes a project as it takes a page: as the row that holds others, and as the one put inside", () => {
+    const trip = note("trip", null, { path: "projects/trip/_project.md", kind: "project", project: "trip" });
+    expect(subDrop([...all, trip], path(b), trip, 0.5, "task")).toEqual({ kind: "into" });
+    expect(subDrop([...all, trip], path(trip), a, 0.5, "task")).toEqual({ kind: "into" });
+  });
+
   it("cannot put a row inside a row that is not a page", () => {
     const card = note("c", null, { kind: "card" });
     expect(subDrop([...all, card], path(b), card, 0.5, "task")).toBeNull();

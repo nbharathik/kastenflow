@@ -197,6 +197,17 @@ pub fn set_props(prefix: &str, changes: &Map<String, Value>, eol: &str) -> Resul
     Ok(out.concat())
 }
 
+/// The prefix of what is made out of a page, a copy or a template. One page of
+/// a vault can be the app's Home (`home: true` in its properties), and what is
+/// made out of it is not; every other byte stays.
+pub(crate) fn not_home(prefix: &str, eol: &str) -> Result<String> {
+    if props_of(prefix).get("home") != Some(&Value::Bool(true)) {
+        return Ok(prefix.to_owned());
+    }
+    let gone = Map::from_iter([("home".to_owned(), Value::Null)]);
+    set_props(prefix, &gone, eol)
+}
+
 /// Writes `props:` afresh as a block from the merged values.
 fn rewrite(prefix: &str, changes: &Map<String, Value>, eol: &str) -> String {
     let mut props = props_of(prefix);
@@ -247,6 +258,23 @@ mod tests {
         );
         assert_eq!(yaml_value(&json!({"a, b": "c, d"})), "{\"a, b\": \"c, d\"}");
         assert_eq!(yaml_value(&json!("a, b")), "a, b");
+    }
+
+    #[test]
+    fn what_is_made_out_of_the_page_that_is_home_is_not_home() {
+        let only = "---\ntitle: Home\nprops:\n  home: true\nwidth: full\n---\n";
+        assert_eq!(
+            not_home(only, "\n").unwrap(),
+            "---\ntitle: Home\nwidth: full\n---\n"
+        );
+        let more = "---\nprops:\n  home: true\n  mood: calm\n---\n";
+        assert_eq!(
+            not_home(more, "\n").unwrap(),
+            "---\nprops:\n  mood: calm\n---\n"
+        );
+        // A project's page keeps how its own home looks under the same name.
+        let project = "---\nprops:\n  home: {shown: true}\n---\n";
+        assert_eq!(not_home(project, "\n").unwrap(), project);
     }
 
     #[test]

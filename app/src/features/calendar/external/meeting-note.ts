@@ -9,6 +9,7 @@ import { dayOf, isDay, shortDay } from "../../../lib/dates";
 import type { NoteFile, NoteMeta } from "../../../lib/vault/types";
 import type { Draft } from "../../workspace/store-types";
 import { titleOf } from "../../workspace/names";
+import { canHoldPages } from "../../workspace/page/new-page-home";
 import { useWorkspace } from "../../workspace/store";
 import type { ExternalEvent } from "./types";
 import { untouched } from "../../workspace/undo";
@@ -47,7 +48,7 @@ export function makeMeetingNote(event: ExternalEvent): Promise<NoteFile | null> 
 export function meetingNoteOf(notes: readonly NoteMeta[], event: ExternalEvent): NoteMeta | null {
   const day = event.start.slice(0, 10);
   const title = event.title.trim() || "Meeting";
-  return notes.find((note) => note.kind === "page" && !note.path.startsWith("templates/") && note.tags.includes("meeting") && dayOf(note.props.date) === day && titleOf(note) === title) ?? null;
+  return notes.find((note) => canHoldPages(note) && note.tags.includes("meeting") && dayOf(note.props.date) === day && titleOf(note) === title) ?? null;
 }
 
 /** Opens the event's note, made first when there is none. */

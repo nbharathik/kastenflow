@@ -1,5 +1,5 @@
-/* The header: the mark, the sections, the theme and the demo. It sits clear
-   over the banner's clouds and frosts once the page scrolls. */
+/* The header: the mark, the sections, the theme and the download. It stays at
+   the top, with a ground of its own once the page scrolls. */
 
 .site-header {
   position: sticky;

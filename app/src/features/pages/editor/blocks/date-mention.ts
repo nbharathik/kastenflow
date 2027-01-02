@@ -20,12 +20,11 @@ export function dayOfLink(value: string): string | null {
   return !heading && isDay(title) ? title : null;
 }
 
-/** Draws `day` into `dom`: its words, or `alias`, and the whole date for the pointer and for screen readers. */
+/** Draws `day` into `dom`: its words, or `alias`, and the whole date for screen readers. */
 export function drawDay(dom: HTMLElement, day: string, alias = ""): void {
   const words = linkWords(day, alias);
   const full = longDay(day);
   dom.className = "kasten-mention is-day";
-  dom.title = full;
   dom.setAttribute("role", "button");
   dom.setAttribute("aria-haspopup", "dialog");
   dom.setAttribute("aria-label", `${words}, ${full}`);

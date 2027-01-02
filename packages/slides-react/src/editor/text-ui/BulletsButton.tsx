@@ -59,7 +59,7 @@ export function BulletsButton({ view }: { view: TextView }): JSX.Element {
             role="radio"
             aria-checked={format.listStyle === style}
             aria-label={label}
-            data-tip={label}
+            title={label}
             className={`ks-tui-cell${format.listStyle === style ? " is-on" : ""}`}
             onClick={() => pick(style)}
           >

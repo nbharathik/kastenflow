@@ -5,8 +5,7 @@
 
 /** How long a thing the editor moves takes when the host gives no token, in milliseconds. */
 export const MOVE_MS = 160;
-/** The longer and the shorter times, for the same case. */
-export const SLOW_MS = 200;
+/** The shorter time, for the same case. */
 export const FAST_MS = 90;
 
 /** What a change may show: things that move, a short fade where the computer asks for less motion, or nothing (the setting is off). */
@@ -42,11 +41,6 @@ export function milliseconds(text: string): number | null {
  */
 export function moveMs(node: Element): number {
   return tokenMs(node, "--ks-base", MOVE_MS);
-}
-
-/** How long the larger things take (the whole slide's zoom): the host's `--ks-slow`, else `SLOW_MS`; nothing while the host's motion is off. */
-export function slowMs(node: Element): number {
-  return tokenMs(node, "--ks-slow", SLOW_MS);
 }
 
 /** How long a small answer takes (a handle, an outline): the host's `--ks-fast`, else `FAST_MS`; nothing while the host's motion is off. */
@@ -90,47 +84,12 @@ export function play(node: Element, keyframes: Keyframe[], options: KeyframeAnim
   }
 }
 
-/** The passages under way, by what comes or goes. */
-const passing = new WeakMap<Element, Animation>();
-
-/**
- * Lets `node` come in from `side` (a `translate`) or go out to it. By its whole width (`100% 0`) it slides over the edge of its room, which
- * cuts it off meanwhile (`data-passing`); from a little beside its place (`12px 0`) it fades as well. Asked again half-way, it turns round
- * from where it is seen. Gone, it stays unseen until it is taken off the page. Answers null when nothing moves.
- */
-export function pass(node: HTMLElement, coming: boolean, side: string): Animation | null {
-  const under = passing.get(node);
-  const away = { opacity: side.includes("%") && motionOn() ? 1 : 0, translate: side };
-  const here = { opacity: 1, translate: "0 0" };
-  let from: Keyframe = coming ? away : here;
-  if (under) {
-    const { opacity, translate } = getComputedStyle(node);
-    from = { opacity, translate: translate === "none" ? "0 0" : translate };
-    under.cancel();
-  }
-  const passage = play(node, [from, coming ? here : away], { duration: slowMs(node), easing: EASE, fill: coming ? "none" : "forwards" });
-  if (!passage) {
-    passing.delete(node);
-    return null;
-  }
-  passing.set(node, passage);
-  const room = node.parentElement;
-  room?.toggleAttribute("data-passing", true);
-  const over = () => {
-    if (passing.get(node) !== passage) return;
-    room?.removeAttribute("data-passing");
-    if (coming) passing.delete(node);
-  };
-  passage.finished.then(over, over);
-  return passage;
-}
-
 /**
  * Leaves a copy of `node` in `where` that fades out as `node` is taken off the page. For what its parent takes away (a menu, a
  * dialog): the next press or key is already the page's, and nothing waits for the fade. `seen` is the part of the copy that fades,
- * when it is not all of it; `to` is where it goes meanwhile.
+ * when it is not all of it.
  */
-export function leaveCopy(node: HTMLElement, where: Element | null, { seen, to, ms = moveMs(node) }: { seen?: string; to?: string; ms?: number } = {}): void {
+export function leaveCopy(node: HTMLElement, where: Element | null, { seen, ms = moveMs(node) }: { seen?: string; ms?: number } = {}): void {
   if (motionKind() === null || !where || !node.isConnected || typeof node.animate !== "function" || ms <= 0) return;
   const shown = (seen && node.querySelector<HTMLElement>(seen)) || node;
   const { opacity, scale } = getComputedStyle(shown);
@@ -153,7 +112,7 @@ export function leaveCopy(node: HTMLElement, where: Element | null, { seen, to, 
       for (const { at, top } of scrolled) parts[at]!.scrollTop = top;
     }
     const fading = (seen && copy.querySelector<HTMLElement>(seen)) || copy;
-    const fade = play(fading, [{ opacity, scale }, { opacity: 0, scale, ...(to ? { translate: to } : {}) }], { duration: ms, easing: EASE, fill: "forwards" });
+    const fade = play(fading, [{ opacity, scale }, { opacity: 0, scale }], { duration: ms, easing: EASE, fill: "forwards" });
     const gone = () => copy.remove();
     if (fade) fade.finished.then(gone, gone);
     else gone();

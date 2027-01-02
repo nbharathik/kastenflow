@@ -4,6 +4,7 @@
 import type { NoteMeta, TagView, TagViewKind } from "../../../lib/vault/types";
 import type { MenuEntry } from "../../../shell/menu-types";
 import { Icon, type IconName } from "../../../ui/Icon";
+import { asProject } from "../../workspace/as-project";
 import { openProjectTab } from "../overview/open";
 
 interface Kind {
@@ -31,7 +32,7 @@ const TABLES: readonly { label: string; name: string; icon: IconName; filter: Ta
 ];
 
 // What an entry does loads when it is chosen, not with the page it stands on.
-const add = (project: NoteMeta, name: string, view: Partial<TagView>) => void import("./change-views").then((m) => m.addView(project, name, view));
+const add = (project: NoteMeta, name: string, view: Partial<TagView>) => asProject(project, (at) => void import("./change-views").then((m) => m.addView(at, name, view)));
 
 export function addViewItems(project: NoteMeta): MenuEntry[] {
   return [
@@ -43,7 +44,7 @@ export function addViewItems(project: NoteMeta): MenuEntry[] {
     "divider",
     ...TABLES.map((table) => ({ label: table.label, icon: <Icon name={table.icon} className="size-4" />, onSelect: () => add(project, table.name, { type: "table", filter: table.filter }) })),
     "divider",
-    { label: "Captures", icon: <Icon name="inbox" className="size-4" />, onSelect: () => openProjectTab(project, "captures") },
-    { label: "Graph", icon: <Icon name="graph" className="size-4" />, onSelect: () => openProjectTab(project, "graph") },
+    { label: "Captures", icon: <Icon name="inbox" className="size-4" />, onSelect: () => asProject(project, (at) => openProjectTab(at, "captures")) },
+    { label: "Graph", icon: <Icon name="graph" className="size-4" />, onSelect: () => asProject(project, (at) => openProjectTab(at, "graph")) },
   ];
 }

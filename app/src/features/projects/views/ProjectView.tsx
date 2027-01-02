@@ -11,7 +11,6 @@ import "./views.css";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { isDoneIn } from "../../../lib/done";
 import { useToday } from "../../../lib/use-today";
 import type { NoteMeta, TagSchema, TagView } from "../../../lib/vault/types";
 import { Menu, type MenuEntry } from "../../../shell/Menu";
@@ -22,11 +21,12 @@ import { FormulaProblems, useFormulaRows } from "../../tags/formula/use-formula-
 import { CalendarView } from "../../calendar/CalendarView";
 import { addNote } from "../../tags/actions";
 import { NoteHomeContext } from "../../tags/home";
-import { applyView, findInView, groupDef } from "../../tags/model";
+import { applyView, findInView } from "../../tags/model";
 import { ViewBody } from "../../tags/TagDatabase";
 import { useTags } from "../../tags/store";
 import { MadeContext, RevealedLine, withRevealed } from "../../tags/use-membership";
 import { ViewBar } from "../../tags/ViewBar";
+import { KeptContext, useKept } from "../../tags/views/entries";
 import { fillOf } from "../../tags/views/table/prefill";
 import type { ColumnFoot } from "../../tags/views/types";
 import { schemaOf } from "../../panel/properties/schemas";
@@ -38,7 +38,7 @@ import { openProjectTab } from "../overview/open";
 import { makeProjectPage, propsFor } from "../overview/overview-actions";
 import { BoardLines, useProjectLines } from "../tasks/lines";
 import { addMissing } from "./add-property";
-import { coveredBy, missingFor, pagesSchema, showing, START, TASK_TAG, withDates } from "./shows";
+import { coveredBy, lineColumns, missingFor, pagesSchema, showing, START, TASK_TAG, withDates } from "./shows";
 
 export interface ProjectViewProps {
   /** The project's page. */
@@ -89,6 +89,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
     },
     [view, folder, schema],
   );
+  const kept = useKept(`${of} ${view.name}`, view, inPage);
   const home = useMemo(() => ({ project: folder, parent: null }), [folder]);
   const add = useMemo(
     () => (of === "tasks" ? (title: string, props?: Record<string, unknown>) => addNote(TASK_TAG, title, propsFor(view, props ?? fillOf(view, task)), { project: folder }).then((note) => note?.meta ?? null) : (title: string, props?: Record<string, unknown>) => makeProjectPage(folder, title, view, props)),
@@ -164,6 +165,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
             <RevealedLine notes={listed.slice(shown.length)} view={view} schema={schema} onHide={() => reveal([])} />
             <FormulaProblems value={rows.problems}>
               <MadeContext.Provider value={made}>
+              <KeptContext.Provider value={kept}>
               {view.type === "calendar" && of === "pages" ? (
                 <PagesCalendar key={view.name} folder={folder} view={view} schema={pages} notes={listed} add={add} />
               ) : (
@@ -176,6 +178,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
                 onChange={onChange}
                 project={folder}
                 bare={inPage}
+                inPage={inPage}
                 add={add}
                 reorder={reorder}
                 pool={pool}
@@ -183,6 +186,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
                 label={`${view.name} in ${titleOf(project)}`}
               />
               )}
+              </KeptContext.Provider>
               </MadeContext.Provider>
             </FormulaProblems>
             {view.type === "timeline" && of === "tasks" && <TimelineFoot project={project} view={view} schema={schema} />}
@@ -248,17 +252,12 @@ function TimelineFoot({ project, view, schema }: { project: NoteMeta; view: TagV
 function useColumnFoot(view: TagView, schema: TagSchema | null, folder: string | null): ReadonlyMap<string, ColumnFoot> | undefined {
   const { open, done } = useProjectLines(folder ?? "");
   const today = useToday();
-  const board = folder !== null && view.type === "kanban";
   return useMemo(() => {
-    const def = board ? groupDef(view, schema) : null;
-    if (!def || (open.length === 0 && done.length === 0)) return undefined;
-    // Only a status says what is finished: a board by priority has no place for a to-do line.
-    const last = def.options.find((o) => isDoneIn({ status: o }));
-    const first = def.options.find((o) => /^(to ?do|open|next|backlog)$/i.test(o.trim())) ?? def.options.find((o) => o !== last);
-    if (last === undefined || first === undefined) return undefined;
+    const columns = folder === null || (open.length === 0 && done.length === 0) ? null : lineColumns(view, schema);
+    if (!columns) return undefined;
     const foot = new Map<string, ColumnFoot>();
-    if (open.length > 0) foot.set(first, { count: open.length, node: <BoardLines lines={open} today={today} /> });
-    if (done.length > 0) foot.set(last, { count: done.length, node: <BoardLines lines={done.slice(0, DONE_SHOWN)} today={today} /> });
+    if (open.length > 0) foot.set(columns.open, { count: open.length, node: <BoardLines lines={open} today={today} /> });
+    if (done.length > 0) foot.set(columns.done, { count: done.length, node: <BoardLines lines={done.slice(0, DONE_SHOWN)} today={today} /> });
     return foot;
-  }, [board, view, schema, open, done, today]);
+  }, [folder, view, schema, open, done, today]);
 }

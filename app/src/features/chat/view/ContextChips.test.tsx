@@ -6,7 +6,7 @@ import { useTags } from "../../tags/store";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
-import { ChatDock } from "../ChatDock";
+import { MiniChat } from "../MiniChat";
 import { useChat } from "../store";
 import { resetChat, scriptedChat, type Scripted } from "../test-kit";
 
@@ -25,7 +25,7 @@ let vault: MemoryVault;
 async function showPanel() {
   await useWorkspace.getState().connect({ client: vault });
   useWorkspace.getState().openPath(noteAt(useWorkspace.getState().notes, "library/plan.md")!.path);
-  render(<ChatDock />);
+  render(<MiniChat />);
   return screen.findByRole("group", { name: "Context" });
 }
 

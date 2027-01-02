@@ -21,7 +21,7 @@ interface Props {
 
 /**
  * What can be done with a smart block, in a small row over its top right
- * corner: it shows while the pointer or the keyboard is in the block, above
+ * corner: it comes with a click into the block or as the keys go there, above
  * the page and not over it, so nothing the page has there is covered.
  */
 export function BlockTools({ title, settings, running, onReload, onOpen, onImprove, onFix }: Props) {

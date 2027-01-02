@@ -24,15 +24,13 @@ export interface TalkState {
   /** The rule while the page is a talk, else null. */
   rule: Rule | null;
   drawn: DecorationSet;
-  /** The block under the pointer, by where it starts. */
-  hover: number | null;
   /** The stretch of a long page that has marks. */
   near: Span | null;
   aside: Aside | null;
 }
 
-export type TalkMeta = { talk: SpokenRule } | { hover: number | null } | { near: Span } | { aside: Aside | null } | { keep: true };
+export type TalkMeta = { talk: SpokenRule } | { near: Span } | { aside: Aside | null } | { keep: true };
 
 export const talkKey = new PluginKey<TalkState>("KASTEN_TALK");
 
-export const EMPTY: TalkState = { rule: null, drawn: DecorationSet.empty, hover: null, near: null, aside: null };
+export const EMPTY: TalkState = { rule: null, drawn: DecorationSet.empty, near: null, aside: null };

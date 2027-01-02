@@ -9,7 +9,11 @@ interface Hints {
 /** From here on the web view says 13 or more: Windows 11. */
 const ELEVEN = 13;
 
-export async function windowsPty(hints = (navigator as Navigator & { userAgentData?: Hints }).userAgentData): Promise<{ backend: "conpty"; buildNumber: number } | null> {
+const hintsHere = (): Hints | undefined => (navigator as Navigator & { userAgentData?: Hints }).userAgentData;
+
+export const onWindows = (): boolean => hintsHere()?.platform === "Windows";
+
+export async function windowsPty(hints = hintsHere()): Promise<{ backend: "conpty"; buildNumber: number } | null> {
   if (hints?.platform !== "Windows") return null;
   // Not told, it counts as Windows 10, whose lines are left as they are when the window changes its width.
   const { platformVersion = "10" } = (await hints.getHighEntropyValues?.(["platformVersion"]).catch(() => null)) ?? {};

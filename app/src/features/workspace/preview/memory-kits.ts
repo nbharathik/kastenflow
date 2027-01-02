@@ -10,6 +10,7 @@ import type { AddedKit, KitInfo, NoteFile, SavedAiAction } from "../../../lib/va
 import { BUILT_IN_ACTIONS } from "../../chat/preview/actions";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { isOldJournalTemplate } from "./journal-template";
+import { notHome } from "./memory-nesting";
 import { MemorySources } from "./memory-sources";
 import { eolOf } from "./memory-notes";
 import { keyBlocks, newId, slugify } from "./vault-text";
@@ -93,7 +94,7 @@ export function templateFrom(text: string, name: string, taken: (path: string) =
     .filter(([key]) => KEPT_KEYS.includes(key))
     .map(([, block]) => (block.endsWith("\n") ? block : block + eol))
     .join("");
-  return { path, text: `---${eol}title: "{{title}}"${eol}type: page${eol}${kept}---${eol}${body}` };
+  return { path, text: notHome(`---${eol}title: "{{title}}"${eol}type: page${eol}${kept}---${eol}`, eol) + body };
 }
 
 export class MemoryKits extends MemorySources {

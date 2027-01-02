@@ -3,8 +3,8 @@
 // page, the key (Ctrl+Alt+L) and the palette. Works whatever "Selected text" is
 // set to, and opens the chat if it is closed.
 
-import { useShell } from "../../../lib/store";
 import { useWorkspace } from "../../workspace/store";
+import { openChat } from "../frame";
 import { useChat } from "../store";
 import { MAX_KEPT, selectionChip } from "./chip";
 import { registerBuiltinSources } from "./dom-sources";
@@ -23,7 +23,8 @@ export function addSelectionToChat(): boolean {
     toast("Select some text first, then add it to the chat");
     return false;
   }
-  useShell.getState().toggleChat(true);
+  // The cursor stays in the page, where the next snippet is picked.
+  openChat({ focus: false });
   const id = chat.active && chat.threads[chat.active] ? chat.active : chat.start({ open: true });
   if (useChat.getState().keepSelection(id, chip)) return true;
   toast(`The chat holds ${MAX_KEPT} snippets already. Remove one first`);

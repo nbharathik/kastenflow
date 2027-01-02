@@ -20,7 +20,7 @@ const BLANK_MINE = "Blank (mine)";
 
 function Action({ icon, label, onClick, disabled }: { icon: IconName; label: string; onClick(): void; disabled?: boolean }): JSX.Element {
   return (
-    <button type="button" className="ks-btn ks-icon-btn" aria-label={label} data-tip={label} disabled={disabled} onClick={onClick}>
+    <button type="button" className="ks-btn ks-icon-btn" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
       <Icon name={icon} />
     </button>
   );

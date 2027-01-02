@@ -1,20 +1,27 @@
-// "When I switch pages" (Settings → AI → Chat panel). Keep this chat: nothing
-// happens here. Use that page's chat: the dock shows the chat tied to the page
-// in front, and a page without one gets a new chat that is tied when its first
-// message is sent. Start a new chat: each page opened gets a fresh chat.
+// "When I switch pages" (Settings → AI → Chat). Keep this chat: nothing
+// happens here. Use that page's chat: the chat in front shows the one tied to
+// the page in front, and a page without one gets a new chat that is tied when
+// its first message is sent. Start a new chat: each page opened gets a fresh
+// chat. With both of the window's chats open, the other keeps what it has.
 
 import { useEffect, useRef } from "react";
 
 import { useWorkspace } from "../../workspace/store";
+import { chatIsOpen, otherChat } from "../front";
 import type { ActiveTarget } from "../open-pages";
 import { usePanelPrefs } from "../panel-prefs";
 import { useChat } from "../store";
 import { isEmptyThread } from "../thread";
 import { bindingOf } from "./target";
 
-/** Acts on the page in front changing, as the setting says. The first page seen is not a switch, except that a tied chat is found for it. */
-export function useSwitchMode(target: ActiveTarget | null): void {
+/** Acts on the page in front changing, as the setting says; the chat that is not in front only takes note of it. The first page seen is not
+ * a switch, except that a tied chat is found for it. */
+export function useSwitchMode(target: ActiveTarget | null, inFront: boolean): void {
   const mode = usePanelPrefs((s) => s.onSwitch);
+  const front = useRef(inFront);
+  useEffect(() => {
+    front.current = inFront;
+  }, [inFront]);
   const last = useRef<string | null | undefined>(undefined);
   const run = useRef(0);
   const kind = target?.kind;
@@ -24,7 +31,7 @@ export function useSwitchMode(target: ActiveTarget | null): void {
     const key = kind && path ? `${kind}:${path}` : null;
     const before = last.current;
     last.current = key;
-    if (mode === "keep" || !kind || !path || key === before) return;
+    if (mode === "keep" || !front.current || !kind || !path || key === before) return;
     const chat = useChat.getState();
     const current = chat.active ? chat.threads[chat.active] : undefined;
 
@@ -43,6 +50,8 @@ export function useSwitchMode(target: ActiveTarget | null): void {
       if (mine !== run.current) return;
       const store = useChat.getState();
       if (found) {
+        // The other chat is open with it: the page has its chat already.
+        if (store.behind === found.id && chatIsOpen(otherChat(store.front))) return;
         if (!store.threads[found.id] && !store.saved[found.id]) useChat.setState((s) => ({ saved: { ...s.saved, [found.id]: found } }));
         if (store.active !== found.id) store.open(found.id);
         return;

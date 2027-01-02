@@ -162,10 +162,6 @@
   color: var(--notion-text-2);
   font-size: var(--text-13);
   line-height: 1.45;
-
-  &[data-state="failed"] {
-    color: var(--color-danger);
-  }
 }
 
 .kasten-chat-tool-icon {
@@ -175,14 +171,6 @@
   width: 16px;
   color: var(--notion-text-3);
   font-size: var(--text-12);
-
-  [data-state="failed"] > & {
-    color: var(--color-danger);
-  }
-
-  [data-state="unfinished"] > & {
-    color: var(--notion-text-3);
-  }
 }
 
 .kasten-chat-tool-text {
@@ -193,6 +181,49 @@
 
 .kasten-chat-tool-note {
   color: var(--notion-text-3);
+}
+
+/* What did not work: a line like the others, cut at its end, that opens to the whole of it. */
+.kasten-chat-missed {
+  margin: var(--space-1) 0;
+  font-size: var(--text-13);
+  line-height: 1.45;
+}
+
+.kasten-chat-missed-line {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  /* The icon stands where the other rows have theirs; the soft ground hangs out of it. */
+  margin-left: -4px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--radius-lg);
+  color: var(--notion-text-2);
+
+  &:hover {
+    background: var(--notion-hover);
+  }
+}
+
+.kasten-chat-missed-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kasten-chat-missed-list {
+  margin: 2px 0 var(--space-2);
+  padding-left: 24px;
+  color: var(--notion-text-2);
+  font-size: var(--text-12);
+
+  & > li {
+    padding: 2px 0;
+    overflow-wrap: anywhere;
+  }
 }
 
 .kasten-chat .kasten-chat-tool-link {

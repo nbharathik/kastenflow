@@ -6,7 +6,7 @@
 import type { AskHere, Ask } from "../../../chat/asked/ask";
 import { catchTyping } from "../../../chat/focus";
 import type { ActionCatalog, AiAction } from "../../../chat/types";
-import { inOwnWindow } from "../../../workspace/own-window";
+import { inOwnWindow } from "../../../workspace/own-page";
 import { openAi } from "./ai";
 import { editorOfView } from "./live";
 import type { EditorView } from "@milkdown/kit/prose/view";

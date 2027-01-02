@@ -25,6 +25,7 @@
   margin: 0 -8px;
   padding-top: 4px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
 .ks-rs-note {
@@ -88,8 +89,9 @@
   border-radius: var(--ks-radius);
   background: var(--ks-well);
 }
-.ks-rs-card:hover .ks-rs-picture {
+.ks-rs-card:not(.is-picked):hover .ks-rs-picture {
   border-color: var(--ks-muted);
+  transition: border-color 0s var(--ks-rest);
 }
 .ks-rs-card.is-picked .ks-rs-picture {
   border-color: var(--ks-accent);

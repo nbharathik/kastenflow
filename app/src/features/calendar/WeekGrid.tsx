@@ -61,7 +61,7 @@ export function WeekGrid({ days, today, items, tasks, ghosts, ranges, journals, 
     else if (at.left < frame.left) el.scrollLeft -= frame.left - at.left;
   }, [current]);
   return (
-    <div ref={box} role="grid" aria-label="Week" data-glide="share" className="kasten-cal-weekgrid-in" data-keep-scroll="week">
+    <div ref={box} role="grid" aria-label="Week" className="kasten-cal-weekgrid-in" data-keep-scroll="week">
       <div role="row" className={`kasten-cal-weekgrid${hours ? " is-hours" : ""}`} style={{ "--band": `${band}px` } as CSSProperties}>
         {week.map((day, col) => (
           <WeekColumn

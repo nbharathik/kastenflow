@@ -2,7 +2,7 @@
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { titleOf } from "../../workspace/names";
-import { childrenOf, noteAt } from "../../workspace/tree";
+import { noteAt, rowsUnder } from "../../workspace/tree";
 import { readingOrder } from "../collect";
 import type { ExportChoices, ExportSet, PageFormat, Paper } from "../types";
 
@@ -60,7 +60,7 @@ function below(notes: readonly NoteMeta[], note: NoteMeta): Pages["list"] {
     if (seen.has(at.path)) return;
     seen.add(at.path);
     list.push({ path: at.path, depth });
-    for (const child of childrenOf(notes, at)) add(child, depth + 1);
+    for (const child of rowsUnder(notes, at)) add(child, depth + 1);
   };
   add(note, 0);
   return list;

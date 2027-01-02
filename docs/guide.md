@@ -20,7 +20,7 @@ A new vault has **Start here** on Home: write a page, link two, catch a quick no
 project, make a slide, ask the assistant. Each step ticks itself when you have done it,
 and **Show me** points at the place.
 
-![Home. On the left the sidebar with the views, projects and pages; in the middle a line to write in and what to go on with; on the right what needs an answer, the projects and an old note that came back](screenshots/home.webp)
+![Home. On the left the sidebar with the views and pages; in the middle a line to write in and what to go on with; on the right what needs an answer, the projects and an old note that came back](screenshots/home.webp)
 
 Four keys are enough to begin:
 
@@ -43,8 +43,6 @@ Press `Ctrl+Shift+N`, give the page a title and write. There is nothing to save.
 - Type `@friday` to link a day.
 - **Add property** under the title gives the page a status, a date or anything else.
 
-A page can hold other pages: **New sub-page** is at its foot.
-
 More: [Pages](pages.md), [Keys while you write](writing-keys.md), [Widgets](widgets.md).
 
 ## Catch a thought
@@ -64,9 +62,9 @@ More: [Your day](day.md) for the Inbox, the journal, tasks and the calendar, and
 
 ## Plan a project
 
-Press **+** beside **Projects** in the sidebar. A project is a page with a home of its own:
-its pages, whiteboards and to-dos in one place, with a board and a timeline of its tasks as
-tabs.
+Make a page and put pages inside it: type `/page` where you want one. A page with pages inside it
+is a project, with its whiteboards and to-dos in one place, and a board and a timeline of its tasks
+as tabs above your text.
 
 More: [Projects](projects.md).
 
@@ -151,6 +149,8 @@ More: [GitHub sync and backup](backup.md), [Your notes on your phone](on-your-ph
 
 ## Make it yours
 
+- **Home** can be a page of your own, with your tables, databases and pictures beside its parts, and
+  an AI can design it for you: see [Make Home your own](day.md#make-home-your-own).
 - **All views**, the button at the foot of the sidebar, opens every view. Its pin keeps one in
   the sidebar. **Settings → Sidebar and Home** puts them, and the sections, in your order.
 - **Drag the edge** of anything that stands at the side to make it wider or narrower: the sidebar,

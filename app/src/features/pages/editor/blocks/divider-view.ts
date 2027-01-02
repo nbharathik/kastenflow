@@ -1,5 +1,5 @@
-// A divider (`---`) as the page shows it: its line, and on hover two icons, one
-// that folds the section it opens and one that presents the page from it. The
+// A divider (`---`) as the page shows it: its line, and once it is picked two
+// icons, one that folds the section it opens and one that presents the page from it. The
 // line carries no words; the section's title is only in the icons' tooltips.
 // The Markdown is still a thematic break; the buttons are the view's. A divider
 // inside a toggle, a list or a quote cuts no section, so it is a line and
@@ -35,7 +35,7 @@ class DividerView implements NodeView {
     // Two different marks, icons only: a chevron that turns when the section folds, and a
     // small presentation screen, so neither reads as the other.
     this.fold = withGlyph(el("button", "kasten-divider-fold", { type: "button" }), "icon:chevron-down", 14);
-    this.present = withGlyph(el("button", "kasten-divider-present", { type: "button", title: "Present from here" }), "icon:present", 14);
+    this.present = withGlyph(el("button", "kasten-divider-present", { type: "button" }), "icon:present", 14);
     this.present.setAttribute("aria-label", "Present from here");
     tools.append(this.fold, this.present);
     this.dom.append(el("hr", "kasten-divider-line"), tools);
@@ -50,7 +50,6 @@ class DividerView implements NodeView {
       if (pos !== undefined) startPresenting(this.view, pos);
     });
     // The section's title (for the tooltips) is worked out only when someone looks for it.
-    this.dom.addEventListener("mouseenter", () => this.readSection());
     this.dom.addEventListener("focusin", () => this.readSection());
     this.show(folded);
   }
@@ -60,6 +59,18 @@ class DividerView implements NodeView {
     this.node = node;
     this.show(isFolded(decorations));
     return true;
+  }
+
+  /** Picked with a click or the arrow keys: its icons show, and it can be dragged as any picked block. */
+  selectNode(): void {
+    this.readSection();
+    this.dom.classList.add("ProseMirror-selectednode");
+    this.dom.draggable = true;
+  }
+
+  deselectNode(): void {
+    this.dom.classList.remove("ProseMirror-selectednode");
+    this.dom.removeAttribute("draggable");
   }
 
   stopEvent(event: Event): boolean {
@@ -82,10 +93,9 @@ class DividerView implements NodeView {
     this.dom.classList.toggle("is-folded", folded);
     this.fold.setAttribute("aria-expanded", String(!folded));
     this.fold.setAttribute("aria-label", folded ? "Unfold section" : "Fold section");
-    this.fold.title = folded ? "Unfold this section" : "Fold this section";
   }
 
-  /** Puts the section's title in the icons' tooltips; the line itself shows no words. */
+  /** Names the icons by the section's title, as the line itself shows no words. */
   private readSection(): void {
     const pos = this.getPos();
     const { doc } = this.view.state;
@@ -93,8 +103,8 @@ class DividerView implements NodeView {
     this.dom.classList.toggle("is-nested", !section);
     const name = section ? sectionTitle(doc, section) : "";
     const verb = this.folded ? "Unfold" : "Fold";
-    this.fold.title = name ? `${verb} “${name}”` : `${verb} this section`;
-    this.present.title = name ? `Present from “${name}”` : "Present from here";
+    this.fold.setAttribute("aria-label", name ? `${verb} “${name}”` : `${verb} section`);
+    this.present.setAttribute("aria-label", name ? `Present from “${name}”` : "Present from here");
   }
 }
 

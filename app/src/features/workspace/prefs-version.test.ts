@@ -51,7 +51,7 @@ describe("saved settings and new defaults", () => {
     expect(opens(prefs)).toEqual(["full", false]);
     // Only the version is saved: there was nothing to move.
     expect(saved()).toBeNull();
-    expect(localStorage.getItem(VERSION)).toBe("3");
+    expect(localStorage.getItem(VERSION)).toBe("4");
     prefs.getState().set({ peekMode: "center", rightReplaces: true });
     expect(opens(await start())).toEqual(["center", true]);
   });
@@ -94,6 +94,22 @@ describe("saved settings and new defaults", () => {
     localStorage.clear();
     localStorage.setItem(KEY, JSON.stringify({ ...FROM_125, navPinned: ["inbox", "tasks"] }));
     expect(await views()).toEqual(["inbox", "tasks"]);
+  });
+
+  it("has one section for pages and projects where the projects stood, folded or off only where both were", async () => {
+    const sections = async (saved: object) => {
+      localStorage.clear();
+      localStorage.setItem(KEY, JSON.stringify({ ...FROM_125, ...saved }));
+      const { sidebarSections, sidebarOff, foldedSections } = (await start()).getState();
+      return [sidebarSections, sidebarOff, foldedSections];
+    };
+    expect(await sections({})).toEqual([null, null, []]);
+    expect(await sections({ sidebarSections: ["Pages", "Favourites", "Projects", "Folders"], sidebarOff: ["Recent", "Projects"], foldedSections: ["Projects"] })).toEqual([["Favourites", "Pages", "Folders"], ["Recent"], []]);
+    expect(await sections({ sidebarOff: ["Projects", "Pages"], foldedSections: ["Pages", "Favourites", "Projects"] })).toEqual([null, ["Pages"], ["Favourites", "Pages"]]);
+    // What is folded after that stays.
+    localStorage.clear();
+    (await start()).getState().set({ foldedSections: ["Pages"] });
+    expect((await start()).getState().foldedSections).toEqual(["Pages"]);
   });
 
   it("starts from the defaults when the saved settings are broken, and leaves a newer version's number alone", async () => {

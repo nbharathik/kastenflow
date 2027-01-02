@@ -31,7 +31,6 @@ export const NAMES = {
     apply: "Apply",
     discard: "Discard",
     undo: "Undo this chat's changes",
-    applyDirectly: "Apply directly",
     addToChat: "Add to chat",
     addToChatKeys: "Ctrl+Alt+L",
   },

@@ -3,6 +3,7 @@
   max-height: min(64vh, 560px);
   padding: 8px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   border-radius: var(--ks-radius-md);
   background: var(--ks-well);
 }
@@ -52,6 +53,7 @@
   max-height: min(64vh, 560px);
   padding-right: 6px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 @media (max-width: 760px) {
   .ks-dp-split,

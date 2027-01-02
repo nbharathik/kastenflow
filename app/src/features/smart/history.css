@@ -19,6 +19,7 @@
   margin: 0;
   padding: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 
@@ -52,6 +53,7 @@
   gap: 8px;
   min-width: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .kasten-smart-version-head {
@@ -69,6 +71,7 @@
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-md);
   overflow: auto;
+  scrollbar-gutter: stable;
   max-height: 20rem;
 }
 

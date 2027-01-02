@@ -7,6 +7,7 @@ import type { IconName } from "../../ui/icons";
 import { daysInWords, isDay, linkWords, longDay } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { withoutPageEnding } from "../../lib/vault/note-name";
+import { saysHome } from "./home-page";
 
 const UNTITLED = /^untitled(-\d+)?$/;
 
@@ -24,9 +25,9 @@ const KIND_ICONS: Record<string, IconName> = { journal: "journal", project: "fol
 /** The line icon a note of this kind shows until it has its own. */
 export const kindIcon = (kind: string): string => lineIcon(KIND_ICONS[kind] ?? "page");
 
-/** The icon to show: the note's own emoji, else a line icon for its kind. */
-export function iconOf(note: Pick<NoteMeta, "icon" | "kind">): string {
-  return (note.icon && iconGlyph(note.icon)) || kindIcon(note.kind);
+/** The icon to show: the note's own emoji, else a line icon for its kind, a house for the page that is Home. */
+export function iconOf(note: Pick<NoteMeta, "icon" | "kind"> & Partial<Pick<NoteMeta, "props">>): string {
+  return (note.icon && iconGlyph(note.icon)) || (saysHome(note) ? lineIcon("home") : kindIcon(note.kind));
 }
 
 /** The start of a note as lists and cards show it. */

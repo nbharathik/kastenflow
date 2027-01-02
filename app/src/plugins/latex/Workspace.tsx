@@ -9,6 +9,7 @@ import { flushSync } from "react-dom";
 import { leaveEditor } from "../../features/workspace/page/leave-editor";
 import { registerWriter } from "../../features/workspace/page/open-page";
 import { useWorkspace } from "../../features/workspace/store";
+import { atOnce } from "../../lib/at-once";
 import { useKept } from "../../lib/use-kept";
 import { ResizeHandle } from "../../ui/ResizeHandle";
 import { registerActions } from "./actions";
@@ -104,7 +105,7 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
     const measure = () => el.clientWidth > 0 && setBodyWidth(el.clientWidth);
     measure();
     if (typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(measure);
+    const watch = new ResizeObserver(atOnce(measure));
     watch.observe(el);
     return () => watch.disconnect();
   }, []);

@@ -26,10 +26,8 @@ const useNarrowWindow = () => useSyncExternalStore(watchWidth, isNarrow);
 const useAsked = create<{ asked: boolean }>(() => ({ asked: false }));
 export function useSidebarAsked(): boolean {
   const asked = useAsked((s) => s.asked);
-  // A new project's name is typed in it.
-  const naming = useShell((s) => s.namingProject);
   const narrow = useNarrowWindow();
-  return (asked || naming) && narrow;
+  return asked && narrow;
 }
 export const putSidebarAway = (): void => useAsked.setState({ asked: false });
 

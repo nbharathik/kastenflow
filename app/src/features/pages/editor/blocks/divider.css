@@ -1,4 +1,4 @@
-/* A divider in the page (divider-view.ts): its line, and as the pointer rests on it two icon buttons
+/* A divider in the page (divider-view.ts): its line, and once it is picked with a click or the keys two icon buttons
    that fold the section it opens and present from it. The line carries no words. */
 
 .kasten-page-editor .kasten-divider {
@@ -26,18 +26,13 @@
     background: var(--notion-bg);
     color: var(--notion-text-2);
     opacity: 0;
+    pointer-events: none;
     transition: opacity var(--motion-fast) var(--ease-standard);
   }
 
-  &:hover .kasten-divider-tools {
+  &:is(.ProseMirror-selectednode, :focus-within, .is-folded) .kasten-divider-tools {
     opacity: 1;
-    transition-delay: var(--motion-rest);
-  }
-
-  &:focus-within .kasten-divider-tools,
-  &.is-folded .kasten-divider-tools {
-    opacity: 1;
-    transition-delay: 0ms;
+    pointer-events: auto;
   }
 
   &.is-nested .kasten-divider-tools {

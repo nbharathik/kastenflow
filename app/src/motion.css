@@ -2,12 +2,18 @@
    setting does to them. The lengths and the easing are tokens in
    styles.css (--motion-fast, --motion-base, --motion-slow, --ease-standard).
 
-   Entrances: what opens fades in and rises a little; toasts and side peeks
-   come in a little from the side. Menus take the fast step, dialogs the base
-   one and panels the slow one. What can be closed again half-way comes in
+   Only what lies over the page moves: menus, dialogs, toasts. They fade in
+   and rise a little, or come a little from the side; menus take the fast
+   step, dialogs the base one. What can be closed again half-way comes in
    with a transition from @starting-style, not with keyframes. Exits take no
    longer. Distances are variables, so reduced motion can set them to nothing
-   and leave the fade. */
+   and leave the fade.
+
+   What takes room in the window (the sidebar, a panel beside the page, a
+   fold, another pane, another view) is there or gone in one picture, and so
+   is everything that makes room for it: text that is moved or made narrower
+   step by step is drawn anew each time, which is seen as a blur and a shake
+   (test/steady.test.ts). */
 
 @keyframes kasten-fade {
   from {
@@ -38,7 +44,7 @@
   }
 }
 
-/* Exits: a fade; a side peek also slips back out. */
+/* Exits: a fade. A page that stood beside the view slides out to its edge, over the view that has its room back. */
 @keyframes kasten-leave {
   to {
     opacity: 0;
@@ -52,6 +58,13 @@
   }
 }
 
+@keyframes kasten-slide-out {
+  to {
+    opacity: var(--motion-out-fade);
+    translate: var(--motion-out) 0;
+  }
+}
+
 /* How far things move. Under reduced motion they stay put and only fade. */
 :root {
   --motion-nudge: 4px;
@@ -59,6 +72,8 @@
   --motion-side: 12px;
   --motion-rise: 8px;
   --motion-pop-from: 0.98;
+  --motion-out: 100%;
+  --motion-out-fade: 1;
 }
 
 /* What is pointed at or pressed looks so in the same frame; only the way back takes its time. While it is pressed, whatever has the wash of
@@ -68,6 +83,32 @@
 }
 :is(button, a, summary, [role="option"], [role="menuitem"]):not(:disabled):active {
   --color-hover: var(--color-selected);
+}
+
+/* A row or a card takes its ground, its line and its tools once the pointer rests on it (`--motion-rest` in its own rule). A press, the
+   keys and what is chosen or open never wait. */
+:is(
+  :active,
+  :focus-visible,
+  [data-picked],
+  [data-current],
+  [data-open],
+  [data-held],
+  [data-lit],
+  [data-checked="true"],
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [aria-pressed="true"],
+  [aria-expanded="true"],
+  [aria-current]:not([aria-current="false"]),
+  .is-active,
+  .is-current,
+  .is-on,
+  .is-open,
+  .is-picked,
+  .is-selected
+):hover {
+  transition-delay: 0s !important;
 }
 
 /* A copy left behind by a panel that has closed (lib/presence.ts) plays
@@ -86,15 +127,10 @@
   transition: none !important;
 }
 
-/* While things glide beside a panel that opens or closes (lib/room-glide.ts): the panel is cut off at the edge of its room. */
-:is(.kasten-page, [data-window-room], .kasten-search-body, .kg-body)[data-gliding] {
-  overflow: clip;
-}
-
 /* The setting is Off: the tokens take no time, and neither does anything
    else that moves, but for spinners and progress bars, which show that
-   work goes on. Until the setting is read, the computer's own choice
-   holds. */
+   work goes on. What waits for the pointer to rest still does. Until the
+   setting is read, the computer's own choice holds. */
 :root[data-motion="off"] {
   --motion-fast: 0ms;
   --motion-base: 0ms;
@@ -107,9 +143,7 @@
   animation-duration: 0.01ms !important;
   /* One pass, so a looping animation rests on its last frame instead of flickering. */
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  /* Shorter than nothing, so that what comes in from its @starting-style is there in the first frame. */
-  transition-delay: -1ms !important;
+  transition-duration: 0s !important;
   scroll-behavior: auto !important;
 }
 
@@ -126,6 +160,8 @@
   --motion-side: 0px;
   --motion-rise: 0px;
   --motion-pop-from: 1;
+  --motion-out: 0%;
+  --motion-out-fade: 0;
 }
 
 :root[data-motion="off"][data-motion-reduced] *:not(.ui-spinner, .kasten-chat-spinner, .kasten-browser-loading, .latex-progress, .latex-progress > span, progress),

@@ -31,7 +31,7 @@ const AGENTS: TerminalInfo["agents"] = [
 
 export function demoBackend(): TerminalBackend {
   const guard = guardDemo();
-  const running = new Map<string, Fake>();
+  const running = new Map<string, Fake & { over(): void }>();
   const listeners = new Set<() => void>();
   let made = 0;
   let lent = false;
@@ -59,14 +59,14 @@ export function demoBackend(): TerminalBackend {
     };
     lend();
     if (kind === "shell") {
-      running.set(id, fakeShell(around));
+      running.set(id, { ...fakeShell(around), over: () => heard.exit(null) });
       return { id, session: null };
     }
     const changed = () => {
       done++;
       for (const listener of listeners) listener();
     };
-    running.set(id, fakeAgent(around, changed));
+    running.set(id, { ...fakeAgent(around, changed), over: () => heard.exit(null) });
     return { id, session: safe ? DEMO_COPY : DEMO_SESSION };
   };
 
@@ -79,8 +79,10 @@ export function demoBackend(): TerminalBackend {
     ack: async () => {},
     busy: async (id) => running.get(id)?.busy() ?? false,
     close: async (id) => {
-      running.get(id)?.stop();
+      const program = running.get(id);
       running.delete(id);
+      program?.stop();
+      program?.over();
     },
     report: async (session) => {
       const report = await guard.report(session);

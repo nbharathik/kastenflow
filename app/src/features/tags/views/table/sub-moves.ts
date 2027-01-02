@@ -6,6 +6,7 @@
 import type { NoteFile, NoteMeta } from "../../../../lib/vault/types";
 import { nestable, nestNote } from "../../../workspace/placing";
 import { titleOf } from "../../../workspace/names";
+import { canHoldPages } from "../../../workspace/page/new-page-home";
 import { isWithin, treeOf } from "../../../workspace/tree";
 import { useWorkspace } from "../../../workspace/store";
 import { addNote } from "../../actions";
@@ -42,7 +43,7 @@ export async function indentRow(rows: readonly FlatRow[], index: number): Promis
     toast("There is no row above it at its level to go under.");
     return null;
   }
-  if (into.kind !== "page") {
+  if (!canHoldPages(into)) {
     toast(`“${titleOf(into)}” cannot hold sub-items; only pages can.`);
     return null;
   }

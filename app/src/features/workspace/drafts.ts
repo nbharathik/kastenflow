@@ -69,6 +69,14 @@ export function markMade(path: string, note: NoteFile): void {
  * draft goes on as the same view when the page is made. */
 export const placeKey = (path: string): string => madeFrom.get(path) ?? path;
 
+/** Has the drafts that were opened inside a page follow it where it went, so that their first word finds it. */
+export function followDrafts(moves: ReadonlyMap<string, string>): void {
+  for (const [path, spec] of specs) {
+    const to = spec.parent ? moves.get(spec.parent) : undefined;
+    if (to !== undefined) specs.set(path, { ...spec, parent: to });
+  }
+}
+
 /** Forgets a draft that was never written in. */
 export function dropDraft(path: string): void {
   specs.delete(path);

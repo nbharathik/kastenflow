@@ -13,7 +13,7 @@ import { Icon, type IconName } from "../../../../ui/Icon";
 import type { PageActions } from "../../../pick/use-page-actions";
 import { titleOf } from "../../../workspace/names";
 import { useWorkspace, type OpenHow } from "../../../workspace/store";
-import { movable } from "../../../workspace/tree";
+import { goesInside, movable } from "../../../workspace/tree";
 import { openBeside } from "../beside";
 import { PageRowMenu } from "../list/PageRowMenu";
 import { useLatest } from "./context";
@@ -37,7 +37,6 @@ interface Options {
 function entriesFor(note: NoteMeta, { rename, subItems, takeOut, asked, picked, pick }: Options): MenuEntry[] {
   const { openPath, duplicate } = useWorkspace.getState();
   const go = (how: OpenHow) => (how === "peek-side" ? openBeside(note.path) : openPath(note.path, how === "full" ? "here" : how));
-  const own = movable(note);
   const sub = subItems(note);
   return [
     ...openEntries(note.path, { go, keys: { open: "Shift+↵", beside: "Space" } }),
@@ -47,12 +46,8 @@ function entriesFor(note: NoteMeta, { rename, subItems, takeOut, asked, picked, 
       () => pick(note.path),
     ),
     { label: "Rename", icon: icon("edit"), hint: "F2", onSelect: () => rename(note) },
-    ...(own
-      ? [
-          { label: "Duplicate", icon: icon("copy"), onSelect: () => void duplicate(note.path) },
-          { label: "Move to…", icon: icon("move-to"), hint: "M", onSelect: () => asked.ask("move", [note.path]) },
-        ]
-      : []),
+    ...(movable(note) ? [{ label: "Duplicate", icon: icon("copy"), onSelect: () => void duplicate(note.path) }] : []),
+    ...(goesInside(note) ? [{ label: "Move to…", icon: icon("move-to"), hint: "M", onSelect: () => asked.ask("move", [note.path]) }] : []),
     ...linkItem(note.path),
     { label: "Everything else…", icon: icon("more"), hint: "Ctrl+K", onSelect: () => asked.ask("all", [note.path]) },
     ...(sub.length > 0 ? ["divider" as const, ...sub] : []),

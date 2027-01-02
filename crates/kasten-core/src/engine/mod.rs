@@ -92,6 +92,7 @@ mod hidden;
 mod highlight_cards;
 mod history_rescue;
 mod init;
+mod into_project;
 mod journals;
 mod keep_one;
 mod keep_pictures;
@@ -693,9 +694,14 @@ impl Kasten {
                 // A batch is undone as one step, and a failed one puts back
                 // only the files it wrote: changes made outside go in first,
                 // for a person's batch (and to-dos changed together) as for an
-                // agent's. So does a move of a deck: its undo gives back the
-                // bytes that were moved.
-                if actor.is_agent() || matches!(op, "batch" | "change_tasks" | "move_deck") {
+                // agent's. So does a move of a deck, or a page that becomes a
+                // project: its undo gives back the bytes that were moved.
+                if actor.is_agent()
+                    || matches!(
+                        op,
+                        "batch" | "change_tasks" | "move_deck" | into_project::OP
+                    )
+                {
                     self.commit_external_held(history)?;
                 } else {
                     self.outside_goes_first(history);

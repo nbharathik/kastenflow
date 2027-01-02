@@ -19,7 +19,7 @@ export function TalkLength({ session, ui, deck }: { session: EditorSession; ui: 
   if (!about || ui.actions.present === undefined) return null;
   const words = `About ${about.minutes} ${about.minutes === 1 ? "minute" : "minutes"}`;
   return (
-    <button type="button" className="ks-fs-length" data-tip={about.rehearsed ? "By the last rehearsal" : "By the words of your notes"} aria-label={`${words}, ${about.rehearsed ? "by the last rehearsal" : "by your notes"}. Open the rehearsals`} onClick={() => ui.openDialog("rehearsals")}>
+    <button type="button" className="ks-fs-length" title={about.rehearsed ? "By the last rehearsal" : "By the words of your notes"} aria-label={`${words}, ${about.rehearsed ? "by the last rehearsal" : "by your notes"}. Open the rehearsals`} onClick={() => ui.openDialog("rehearsals")}>
       <Icon name="clock" size={14} />
       {words}
     </button>

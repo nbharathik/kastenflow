@@ -61,6 +61,18 @@ function asSeen(el: HTMLElement, copy: HTMLElement): void {
   }
 }
 
+/** A copy has nothing of what was drawn in a canvas, and begins at its top: it gets both as they are, the second once it is on the page. */
+function asScrolled(el: HTMLElement, copy: HTMLElement): () => void {
+  const from = [el, ...el.querySelectorAll<HTMLElement>("*")];
+  const to = [copy, ...copy.querySelectorAll<HTMLElement>("*")];
+  const at: [HTMLElement, number, number][] = [];
+  from.forEach((one, i) => {
+    if (one.scrollTop || one.scrollLeft) at.push([to[i]!, one.scrollLeft, one.scrollTop]);
+    if (one instanceof HTMLCanvasElement && one.width > 0 && one.height > 0) (to[i] as HTMLCanvasElement).getContext("2d")?.drawImage(one, 0, 0);
+  });
+  return () => at.forEach(([one, left, top]) => one.scrollTo?.(left, top));
+}
+
 /** A copy of `el`, left on the page to fade out as `el` goes. `pin` fixes it
  * where `el` was, for panels that sit inside another box. */
 export function leaveGhost(el: HTMLElement, ms: number, pin: boolean): void {
@@ -70,6 +82,7 @@ export function leaveGhost(el: HTMLElement, ms: number, pin: boolean): void {
   const z = getComputedStyle(el).zIndex;
   const ghost = el.cloneNode(true) as HTMLElement;
   asSeen(el, ghost);
+  const placed = asScrolled(el, ghost);
   // The copy must not be found, focused, clicked or announced, nor taken for an open dialog: a key pressed as one fades is the page's.
   for (const node of [ghost, ...ghost.querySelectorAll<HTMLElement>("[id], [aria-modal]")]) {
     node.removeAttribute("id");
@@ -98,6 +111,7 @@ export function leaveGhost(el: HTMLElement, ms: number, pin: boolean): void {
   queueMicrotask(() => {
     if (el.isConnected) return;
     document.body.append(ghost);
+    placed();
     setTimeout(() => ghost.remove(), wait + 40);
   });
 }

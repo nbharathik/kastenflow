@@ -250,6 +250,13 @@ pub fn convert_note(
     state.run(|k| k.convert_placed(&HUMAN, &path, &kind, Instant::now()))
 }
 
+/// The page made a project of its own, with its sub-pages in it: every file
+/// it moved.
+#[tauri::command(async)]
+pub fn page_to_project(state: State<'_, OpenVault>, path: String) -> Result<Placed, String> {
+    state.run(|k| k.page_to_project(&path, Instant::now()))
+}
+
 /// The note moved, with its sub-pages: every file it moved.
 #[tauri::command(async)]
 pub fn move_note(

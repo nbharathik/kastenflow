@@ -186,13 +186,15 @@ describe("the panel", () => {
     expect(session.slide.layout).toBe("title-image");
   });
 
-  it("says what to do on a slide with nothing on it, and still offers the parts", async () => {
+  it("says what to do on a slide with nothing on it, and still offers the parts, each in the window it is made in", async () => {
     const session = await open();
     session.slides.add({ layout: "blank" });
-    render(<IdeasPanel session={session} ui={new EditorUi()} />);
+    const ui = new EditorUi();
+    render(<IdeasPanel session={session} ui={ui} />);
     expect(screen.getByText(/Nothing to rearrange yet/)).toBeTruthy();
     expect(screen.queryAllByRole("option")).toHaveLength(0);
     act(() => void fireEvent.click(screen.getByRole("button", { name: /^Agenda/ })));
-    expect(session.slide.elements).toHaveLength(1);
+    expect(ui.state).toMatchObject({ dialog: "make", make: { kind: "block", block: "agenda" } });
+    expect(session.slide.elements).toHaveLength(0);
   });
 });

@@ -6,8 +6,9 @@
 import { useCallback, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 
 import { nudge, SLOP, swallowClick } from "../../../../ui/pointer-drag";
-import { HEAD_HEIGHT, useLatest } from "./context";
+import { useLatest } from "./context";
 import type { CellAt } from "./grid";
+import { paneOf, rowsInSight } from "./pane";
 import type { Grid } from "./useGrid";
 
 /** What a press is left to: controls in a cell, an open editor, and rows that are dragged themselves. */
@@ -20,13 +21,11 @@ export function cellAt(el: Element | null): CellAt | null {
 }
 
 /** The cell under a point, which is first brought inside the rows in view. */
-function cellUnder(scroller: HTMLElement, x: number, y: number, target: EventTarget | null): CellAt | null {
-  const box = scroller.getBoundingClientRect();
-  if (box.width === 0 || !document.elementFromPoint) return cellAt(target instanceof Element ? target : null);
+function cellUnder(scroller: HTMLElement, pane: HTMLElement, x: number, y: number, target: EventTarget | null): CellAt | null {
+  const rows = rowsInSight(scroller, pane);
+  if (rows.right === rows.left || !document.elementFromPoint) return cellAt(target instanceof Element ? target : null);
   const within = (n: number, from: number, to: number) => Math.max(from, Math.min(to, n));
-  const left = within(x, box.left + 1, box.left + scroller.clientWidth - 2);
-  const top = within(y, box.top + HEAD_HEIGHT + 1, box.top + scroller.clientHeight - 2);
-  const hit = document.elementFromPoint(left, top);
+  const hit = document.elementFromPoint(within(x, rows.left + 1, rows.right - 2), within(y, rows.top + 1, rows.bottom - 2));
   return hit && scroller.contains(hit) ? cellAt(hit) : null;
 }
 
@@ -53,6 +52,7 @@ export function useCellDrag(scroller: RefObject<HTMLElement | null>, grid: Grid,
       if (!from || (filling && !box)) return;
       if (filling) event.preventDefault();
 
+      const pane = paneOf(el);
       const start = { x: event.clientX, y: event.clientY };
       let at = { ...start, target: event.target as EventTarget | null };
       let dragging = false;
@@ -60,7 +60,7 @@ export function useCellDrag(scroller: RefObject<HTMLElement | null>, grid: Grid,
       let frame = 0;
 
       const follow = () => {
-        const over = cellUnder(el, at.x, at.y, at.target);
+        const over = cellUnder(el, pane, at.x, at.y, at.target);
         if (!over) return;
         if (filling) {
           to = over.row > box!.bottom ? over.row : null;
@@ -68,9 +68,9 @@ export function useCellDrag(scroller: RefObject<HTMLElement | null>, grid: Grid,
         } else latest.current.grid.extendTo(over);
       };
       const scroll = () => {
-        const edges = el.getBoundingClientRect();
+        const edges = rowsInSight(el, pane);
         // Only past an edge: a drag along the first row is not a wish to scroll.
-        const down = at.y < edges.top + HEAD_HEIGHT || at.y > edges.bottom ? nudge(el, "y", at.y) : false;
+        const down = at.y < edges.top || at.y > edges.bottom ? nudge(pane, "y", at.y) : false;
         const across = !filling && (at.x < edges.left || at.x > edges.right) ? nudge(el, "x", at.x) : false;
         if (down || across) follow();
         frame = requestAnimationFrame(scroll);
@@ -86,7 +86,7 @@ export function useCellDrag(scroller: RefObject<HTMLElement | null>, grid: Grid,
         if (!dragging) {
           if (Math.hypot(at.x - start.x, at.y - start.y) < SLOP) return;
           // A press on a title that slips a little still opens the page.
-          const over = from.col === 0 && !filling ? cellUnder(el, at.x, at.y, at.target) : null;
+          const over = from.col === 0 && !filling ? cellUnder(el, pane, at.x, at.y, at.target) : null;
           if (over && over.row === from.row && over.col === from.col) return;
           begin();
         }

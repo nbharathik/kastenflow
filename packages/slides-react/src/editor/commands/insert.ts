@@ -99,7 +99,7 @@ export const insertCommands: Command[] = [
     id: "insert.table",
     label: "Table…",
     icon: "table",
-    run: ({ ui }) => ui.openDialog("table"),
+    run: ({ ui }) => ui.openMake({ kind: "table" }),
   },
   ...shapeCommands,
   ...lineCommands,

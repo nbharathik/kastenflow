@@ -26,6 +26,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { usePrefs } from "../features/workspace/prefs";
+import { wentTo as pathWentTo } from "../features/workspace/went";
 import { inFocusedPane, modalOpen, typingIn } from "../lib/keys";
 import { commandOf, EMPTY, findRow, follow, goTo, pick, pickTo, repeats, run, settle, shapeOf, subjects, type ListAction, type ListCommand, type ListGroup, type ListLayout, type ListShape, type ListState } from "./list-core";
 import { createPrefetcher, type Prefetcher } from "./usePrefetch";
@@ -61,7 +62,7 @@ export interface ListOptions {
   mayPick?(id: string): boolean;
   /** A picked row that is out of sight and not gone: in a tree, under a row that was folded. It stays picked. */
   staysPicked?(id: string): boolean;
-  /** The id a row that is gone has now, where rows are known by their page's path and that page was renamed or moved; null for one that is gone. */
+  /** The id a row that is gone has now, as its page was renamed or moved; null for one that is gone. Only where an id is not the page's path itself: those are followed without it. */
   wentTo?(id: string): string | null;
   /** Makes a new one; `near` is the row or header the keys are on. */
   onNew?(near: string | null): void;
@@ -100,6 +101,8 @@ const ANSWER_MS = 3000;
 /** A popup or a control with keys of its own, inside a list or its view. */
 const POPUP = '[role="menu"], [role="listbox"], [role="dialog"], [role="tree"], .kasten-popup';
 const CONTROL = 'button, a[href], summary, [role="button"], [role="tab"], [role="switch"], [role="slider"], [role="separator"]';
+/** A page or a project open beside a list, or over it. */
+const BESIDE = ".kasten-peek-side, .kasten-peek-center";
 
 /** Turns an id (often a path) into one an element can have. */
 const domSafe = (id: string) => id.replace(/[\s%]/g, (c) => encodeURIComponent(c));
@@ -144,8 +147,8 @@ export class ListKeys {
   /** The id of a row's element. */
   domId = (id: string) => `${this.uid}-${domSafe(id)}`;
 
-  /** Takes the state, tells the rows it touches, and says what changed. */
-  set(next: ListState): void {
+  /** Takes the state, tells the rows it touches, and says what changed. `peeks`: also what is beside. */
+  set(next: ListState, peeks = true): void {
     const was = this.state;
     const { mayPick } = this.options;
     if (mayPick && next.picked !== was.picked && ![...next.picked].every(mayPick)) next = { ...next, picked: new Set([...next.picked].filter(mayPick)) };
@@ -153,7 +156,7 @@ export class ListKeys {
     this.state = next;
     for (const listener of [...this.listeners]) listener();
     if (next.picked !== was.picked) this.options.onPicked?.([...next.picked]);
-    if (next.peek !== was.peek) this.sayPeek(next.peek);
+    if (peeks && next.peek !== was.peek) this.sayPeek(next.peek);
   }
 
   /** Takes what the view itself set, without telling it back. */
@@ -201,10 +204,14 @@ export class ListKeys {
     const was = this.shape;
     const { current } = this.state;
     this.shape = shape;
-    const { staysPicked, wentTo } = this.options;
-    const followed = wentTo ? follow(this.state, shape, wentTo) : this.state;
-    const next = settle(followed, shape, was, staysPicked);
-    if (next !== this.state) this.set(next);
+    const { staysPicked, wentTo = pathWentTo } = this.options;
+    // A page that is renamed while it is open beside, as by its first title, stays open.
+    const followed = follow(this.state, shape, wentTo);
+    let next = settle(followed, shape, was, staysPicked);
+    // What one does in the page beside may take its row out of the list, such as another status: that page stays too. Only the list's own keys go on to the next.
+    const left = next.peek !== followed.peek && !this.focused && document.querySelector(BESIDE) !== null;
+    if (left) next = { ...next, peek: null };
+    if (next !== this.state) this.set(next, !left);
     else for (const listener of [...this.listeners]) listener();
     // Its new name put the row elsewhere in the list.
     if (this.focused && followed.current !== current) this.reveal();
@@ -437,6 +444,9 @@ export class ListKeys {
     this.el?.toggleAttribute("data-by-keys", on);
   }
 }
+
+/** Sent by what opened a row beside without the list (the open button, shell/open-button), from the row: the keys go on from there. */
+export const ROW_OPENED = "kasten-row-opened";
 
 /** The keys of one list. Give the result to `RowList`; read what is picked with `useListState`. */
 export function useListKeys(options: ListOptions): ListKeys {

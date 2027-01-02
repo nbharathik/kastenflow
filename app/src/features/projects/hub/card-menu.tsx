@@ -15,6 +15,7 @@ import { stateMenus } from "../state/StateChips";
 import { healthOfProps, statusOfProps } from "../state/status";
 import { nextItems, reviewedItems, updateItem } from "../../review-screens/project/ProjectReviewMenu";
 import { refOfSummary } from "../../review-screens/project/refs";
+import { ADD_PAGE } from "../../workspace/page/add-page";
 import { askToTrash } from "../trash/request";
 import { wholeProjectItem } from "../whole-menu";
 import type { TaskItem, TaskKeys } from "../tasks/model";
@@ -61,7 +62,7 @@ export function cardMenu({ s, select, next, keys, pinned, earlier, later, list, 
     ...(select ? [select] : []),
     ...(next ? [{ label: "Tick the next step", title: `Tick “${next.title}”`, icon: icon("check"), hint: "T", onSelect: () => void tickStep(next, keys) }] : []),
     { label: "Add a to-do", icon: icon("plus"), hint: "A", onSelect: () => actions.edit(s.folder, "step") },
-    { label: "Add a page", icon: icon("page-plus"), hint: "N", onSelect: () => addPage(s.folder) },
+    { label: ADD_PAGE, icon: icon("page-plus"), hint: "N", onSelect: () => addPage(s.folder) },
     { label: "Deadline…", icon: icon("calendar"), hint: "D", onSelect: () => actions.edit(s.folder, "day") },
     "divider",
     ...stateMenus(current, (change) => void changeProjectState(page, change)),

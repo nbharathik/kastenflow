@@ -1,7 +1,8 @@
 // The row of tabs a project has everywhere: on its page (Overview), and over
 // its tasks, board, timeline, pages, journal and the views that were added. The row
 // stands at the same height and the same edge in all of them, so going from
-// one to the next only changes what is under it.
+// one to the next only changes what is under it. A page with pages in it that
+// is no project yet has the same row, and becomes one as another tab is opened.
 
 import "./views.css";
 
@@ -11,6 +12,7 @@ import type { NoteMeta } from "../../../lib/vault/types";
 import { Menu } from "../../../shell/Menu";
 import { Icon } from "../../../ui/Icon";
 import { Tabs, type TabItem } from "../../../ui/Tabs";
+import { asProject } from "../../workspace/as-project";
 import { titleOf } from "../../workspace/names";
 import { capturesOf } from "../overview/items";
 import { openProjectTab, tableTab } from "../overview/open";
@@ -19,13 +21,13 @@ import { useWorkspace } from "../../workspace/store";
 import { addViewItems } from "./add-view";
 import { TabsEnd } from "./TabsEnd";
 
-/** How many captures there are to show for the project in `folder`; counted again only when the notes changed. */
-function useCaptures(folder: string): number {
+/** How many captures there are to show for the project in `folder`, none without one; counted again only when the notes changed. */
+function useCaptures(folder: string | null): number {
   const count = useMemo(() => {
     let of: readonly NoteMeta[] | null = null;
     let found = 0;
     return (notes: readonly NoteMeta[]) => {
-      if (notes !== of) {
+      if (folder && notes !== of) {
         of = notes;
         const { filed, unfiled } = capturesOf(notes, folder);
         found = filed.length + unfiled.length;
@@ -43,7 +45,7 @@ const CHOSEN_MS = 3000;
 export function ProjectTabs({ project, current }: { project: NoteMeta; current: string }) {
   const root = useRef<HTMLDivElement>(null);
   const saved = project.props.overview;
-  const captures = useCaptures(project.project ?? "");
+  const captures = useCaptures(project.project);
   // The graph has a tab only while it is open.
   const graph = current === "graph";
   const tabs = useMemo<TabItem<string>[]>(
@@ -63,8 +65,10 @@ export function ProjectTabs({ project, current }: { project: NoteMeta; current: 
   const choose = useCallback(
     (tab: string) => {
       if (tab === current) return;
-      chosen = { project: project.path, tab, at: Date.now() };
-      openProjectTab(project, tab);
+      asProject(project, (at) => {
+        chosen = { project: at.path, tab, at: Date.now() };
+        openProjectTab(at, tab);
+      });
     },
     [current, project],
   );

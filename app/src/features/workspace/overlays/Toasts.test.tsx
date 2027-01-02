@@ -113,6 +113,20 @@ describe("where the notices go", () => {
     expect(noticeSpot(60, false)).toBeNull();
   });
 
+  it("is beside both chats when both are open, or above the one in the corner where there is no room for that", () => {
+    document.body.innerHTML = '<aside class="kasten-chat-dock" data-chat="popup"><div class="kasten-chat-composer"></div></aside><aside class="kasten-chat-dock" data-chat="side"><div class="kasten-chat-composer"></div></aside>';
+    const [mini, main] = document.querySelectorAll(".kasten-chat-dock");
+    const [small, large] = document.querySelectorAll(".kasten-chat-composer");
+    place(main!, 946, 40, 1366, 768);
+    place(large!, 958, 660, 1354, 756);
+    place(mini!, 554, 160, 934, 716);
+    place(small!, 566, 610, 922, 704);
+    expect(noticeSpot(60, false)).toEqual({ right: 1366 - 554 + 14 });
+    place(mini!, 300, 160, 680, 716);
+    place(small!, 312, 610, 668, 704);
+    expect(noticeSpot(60, false)).toEqual({ bottom: 768 - 660 + 8 });
+  });
+
   it("is above the bar for picked rows, which stays at the foot", () => {
     document.body.innerHTML = '<div class="ui-pickbar"></div>';
     const bar = document.querySelector(".ui-pickbar")!;

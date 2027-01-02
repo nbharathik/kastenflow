@@ -153,56 +153,16 @@ kbd {
   color: var(--muted);
 }
 
-/* A section's name: small grey capitals over its heading. */
+/* A section's name, or a heading over a list: small grey capitals. */
 .label {
-  display: inline-flex;
-  align-items: center;
-  color: var(--faint);
+  color: var(--muted);
   font: 500 12px/1.2 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-/* A heading over a list, as in the footer. */
-.label.plain {
-  color: var(--muted);
-}
-
-/* A compact tag, as for a format or a system. */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 3px 9px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--sunk);
-  color: var(--ink-2);
-  font: 500 11px/1.5 var(--mono);
-  letter-spacing: 0.07em;
-  text-decoration: none;
-  text-transform: uppercase;
-}
-
-.chip .i {
-  width: 13px;
-  height: 13px;
-  color: var(--muted);
-}
-
-a.chip:hover {
-  border-color: var(--line-strong);
-}
-
-.cell-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
 /* Buttons: .cta is the page's own; .btn is what the app's controls look like
-   inside the demos. */
+   inside the live views. */
 
 .cta {
   display: inline-flex;
@@ -263,23 +223,16 @@ a.chip:hover {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform 160ms var(--ease), box-shadow 160ms var(--ease), background-color 160ms var(--ease);
+  transition: opacity 160ms;
 }
 
 .btn:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
-}
-
-.btn:active {
-  transform: none;
+  opacity: 0.88;
 }
 
 .btn:disabled {
   opacity: 0.5;
   cursor: default;
-  transform: none;
-  box-shadow: none;
 }
 
 .btn-sm {
@@ -321,20 +274,20 @@ a.chip:hover {
 /* Sections: generous room, a label, then a heading set to the left. */
 
 .section {
-  position: relative;
-  padding: clamp(80px, 10vw, 128px) 0;
+  padding: clamp(64px, 8.5vw, 112px) 0;
 }
 
 .section-alt {
+  border-block: 1px solid var(--line);
   background: var(--bg-alt);
 }
 
 .section-head {
   display: grid;
   justify-items: start;
-  gap: 18px;
+  gap: 16px;
   max-width: 46rem;
-  margin: 0 0 clamp(40px, 5vw, 64px);
+  margin: 0 0 clamp(32px, 4vw, 52px);
 }
 
 .section-head.center {
@@ -344,7 +297,7 @@ a.chip:hover {
 }
 
 .section-head h2 {
-  font-size: clamp(34px, 4.6vw, 56px);
+  font-size: clamp(32px, 4.2vw, 50px);
 }
 
 .lead {
@@ -352,19 +305,6 @@ a.chip:hover {
   color: var(--muted);
   font-size: clamp(16.5px, 1.5vw, 19px);
   line-height: 1.5;
-}
-
-/* Things arrive as they scroll into view. main.js marks what is already in
-   view before it hides the rest, so nothing flashes. */
-
-.js [data-reveal] {
-  transition: opacity 700ms var(--ease), translate 700ms var(--ease);
-  transition-delay: calc(var(--d, 0) * 80ms);
-}
-
-.js [data-reveal]:not(.is-in) {
-  opacity: 0;
-  translate: 0 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -378,10 +318,5 @@ a.chip:hover {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
-  }
-
-  .js [data-reveal] {
-    opacity: 1;
-    translate: none;
   }
 }

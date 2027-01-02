@@ -20,6 +20,7 @@ export type { PrintOptions, PrintPage } from "./export/print.tsx";
 export { safeAddresses } from "./export/photos.ts";
 export { stillsFor } from "./render/stills-ahead.ts";
 export { paperOf } from "./render/paper.ts";
+export { drawnTogether } from "./export/raster.ts";
 export { nothingToShow } from "./present/plan.ts";
 export type { HtmlExport, HtmlOptions } from "./export/html.ts";
 

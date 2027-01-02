@@ -226,6 +226,8 @@ export interface VaultClient
   reorderChildren(parent: string, ids: string[]): Promise<NoteFile>;
   /** Makes a card a page or a page a card, filed where that kind lives. */
   convert(path: string, kind: "card" | "page"): Promise<Placed>;
+  /** Makes a page of the library a project of its own, with its sub-pages in it. Refused when it stays a page: then nothing has changed. */
+  pageToProject(path: string): Promise<Placed>;
   /** Copies a page beside itself as "<title> (copy)" with a new id. */
   duplicate(path: string): Promise<NoteFile>;
   /** Moves a note, board, deck or diagram to the trash, a project's page
@@ -239,7 +241,7 @@ export interface VaultClient
   search(query: string, limit?: number): Promise<Hit[]>;
   /** The things on boards and in diagrams whose words match, best first. */
   searchThings(query: string, limit?: number): Promise<ThingHit[]>;
-  /** Notes whose links go to the note at `path`. */
+  /** Notes whose links go to the note at `path`, or to a file that is no note, such as the database `tags/x.yaml`. */
   backlinks(path: string): Promise<Backlink[]>;
   listTrash(): Promise<Trashed[]>;
   /** The text of something in the trash, to look at before restoring it. */

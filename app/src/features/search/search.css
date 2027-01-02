@@ -56,6 +56,7 @@
     min-width: 0;
     flex: 1 1 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     padding: var(--space-1) calc(var(--gutter) - var(--space-4)) var(--space-12);
     transition: opacity var(--motion-base) var(--ease-standard);
   }
@@ -128,9 +129,6 @@
     border-left: 1px solid var(--color-line);
     background: var(--color-canvas);
   }
-  .kasten-search-reader[data-state="closing"] {
-    animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
-  }
   .kasten-search-reader-head {
     display: flex;
     height: var(--bar-pane);
@@ -154,6 +152,7 @@
     min-height: 0;
     flex: 1;
     overflow: auto;
+    scrollbar-gutter: stable;
   }
   .kasten-search-reader-body .kasten-page {
     --page-gutter: 40px;

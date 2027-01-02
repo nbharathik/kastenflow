@@ -21,7 +21,6 @@ export function SortControl({ sort, onSort }: { sort: Sort; onSort(sort: Sort): 
       <button
         type="button"
         aria-label={sort.dir === "asc" ? "Ascending; switch to descending" : "Descending; switch to ascending"}
-        title={sort.dir === "asc" ? "Ascending" : "Descending"}
         onClick={() => onSort({ ...sort, dir: sort.dir === "asc" ? "desc" : "asc" })}
         className="ui-icon-btn"
       >

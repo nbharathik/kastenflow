@@ -27,6 +27,7 @@
   padding: 2px;
   max-height: min(56vh, 460px);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .ks-lp-item {
   display: flex;
@@ -41,6 +42,7 @@
 }
 .ks-lp-item:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-lp-item.is-on {
   border-color: var(--ks-accent);
@@ -117,6 +119,7 @@
 }
 .ks-lp-start:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-lp-start.is-on {
   border-color: var(--ks-accent);
@@ -162,6 +165,7 @@
   margin: 0 0 12px;
   padding: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 .ks-ls-row {
@@ -175,6 +179,7 @@
 }
 .ks-ls-row:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-ls-row .ks-icon {
   color: var(--ks-muted);
@@ -209,6 +214,7 @@
   margin: 0;
   padding: 2px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 .ks-lm-row {
@@ -281,7 +287,8 @@
 /* The designer: the editor's own canvas and panels over the whole window, on the one slide a layout is. */
 .ks-ld {
   position: fixed;
-  inset: 0;
+  /* A host whose own row stands at the window's top keeps it in sight (`--ks-window-top`). */
+  inset: var(--ks-window-top, 0) 0 0;
   z-index: 60;
   display: flex;
   flex-direction: column;
@@ -373,6 +380,7 @@
   gap: 10px;
   max-height: min(56vh, 460px);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 2px;
 }
 .ks-tm-card {
@@ -386,6 +394,7 @@
 }
 .ks-tm-card:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-tm-card.is-on {
   border-color: var(--ks-accent);
@@ -418,6 +427,7 @@
 }
 .ks-tm-row:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-tm-row.is-on {
   background: var(--ks-soft);

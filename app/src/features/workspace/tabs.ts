@@ -37,12 +37,12 @@ export function setSearchQuery(layout: Layout, tabId: string, query: string): La
 }
 
 /** Says what a tab shows once that is known better, with no step in its way back: a start screen that became what was
- * started there. Steps that lead to it, in any tab, follow. */
-export function settlePlace(layout: Layout, tabId: string, place: Place): Layout {
+ * started there. Steps that lead to it, in any tab, follow; not so for a tab that is `alone` in going on. */
+export function settlePlace(layout: Layout, tabId: string, place: Place, alone = false): Layout {
   const was = paneWith(layout, tabId)?.tabs.find((t) => t.id === tabId)?.place;
   if (!was || samePlace(was, place)) return layout;
   // A journal left on the day it was opened on: elsewhere it goes on being on today.
-  const followed = was.path && place.path && was.view !== "journal" ? renamePath(layout, was.path, place.path) : layout;
+  const followed = !alone && was.path && place.path && was.view !== "journal" ? renamePath(layout, was.path, place.path) : layout;
   return withTabs(followed, (t) => (t.id === tabId ? { ...t, place } : t));
 }
 

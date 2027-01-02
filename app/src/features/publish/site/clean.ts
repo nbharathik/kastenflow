@@ -3,7 +3,7 @@
 // and so does whatever cannot be shown in place. What was changed is written
 // down for the preview.
 
-import { plainText, siteOf, type Block, type Inline, type Item, type Page, type Picture, type Target } from "@kastenflow/web-viewer/render";
+import { leadsTo, plainText, siteOf, type Block, type Inline, type Item, type Page, type Picture, type Target } from "@kastenflow/web-viewer/render";
 
 import { caption, described } from "./described";
 import { lastPart } from "./resolve";
@@ -115,6 +115,7 @@ export function clean(page: Page, ask: Asked): Cleaned {
   function embedded(target: Target, label: string): void {
     if (target.to === "file" && target.kind === "picture") dropped.add("Pictures that are not in the vault");
     else if (target.to === "file") dropped.add(`${FILES[target.kind] ?? "The file"} “${target.title}”`);
+    else if (target.to === "view") dropped.add(`The live view “${label}”`);
     else dropped.add(`“${label}”, shown in place: that page is not published`);
   }
 
@@ -241,7 +242,9 @@ export function clean(page: Page, ask: Asked): Cleaned {
         if (path && ask.shows(path)) return [{ type: "figure", picture: { from: "vault", path }, alt: altOf(node.target, node.label, path), caption: "", scale: 1 }];
         if (node.target.to === "note") return [ask.within(node.target.path) ? node : { type: "page", target: node.target, label: node.label }];
         if (!path) embedded(node.target, node.label);
-        return [];
+        // What is live in a project stays in the app, and the project's page goes out: a link leads there.
+        const to = leadsTo(node.target);
+        return to.to === "note" ? [{ type: "page", target: to, label: node.label }] : [];
       }
       case "figure": {
         const shown = picture(node.picture);
