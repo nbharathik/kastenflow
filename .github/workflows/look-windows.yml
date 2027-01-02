@@ -25,6 +25,7 @@ jobs:
       matrix:
         include:
           - { version: new, top: own }
+          - { version: update, top: own }
     env:
       LOOK_TOOLS: ${{ github.workspace }}\..\look-tools
     steps:
@@ -36,7 +37,7 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - name: Install the published version
-        if: matrix.version == 'published'
+        if: matrix.version == 'published' || matrix.version == 'update'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,10 +46,11 @@ jobs:
           Start-Process -Wait -FilePath (Get-ChildItem "$env:RUNNER_TEMP\setup\*.exe").FullName -ArgumentList "/S"
           $app = Get-ChildItem -Path $env:LOCALAPPDATA, "$env:ProgramFiles" -Filter kasten-app.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
           "APP=$($app.FullName)" >> $env:GITHUB_ENV
+          "PUBLISHED=$($app.FullName)" >> $env:GITHUB_ENV
           $app.FullName
       # Built by look-build.yml, from the commit that goes into main.
       - name: Fetch the new version
-        if: matrix.version == 'new'
+        if: matrix.version == 'new' || matrix.version == 'update'
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: look-app
@@ -56,7 +58,7 @@ jobs:
           run-id: 53286033884
           github-token: ${{ github.token }}
       - name: Say where it is
-        if: matrix.version == 'new'
+        if: matrix.version == 'new' || matrix.version == 'update'
         shell: pwsh
         run: |
           "APP=$env:RUNNER_TEMP\app\kasten-app.exe" >> $env:GITHUB_ENV
@@ -68,4 +70,4 @@ jobs:
           New-Item -Path $key -Force | Out-Null
           New-ItemProperty -Path $key -Name "kasten-app.exe" -Value "--remote-debugging-port=9333 --remote-allow-origins=*" -PropertyType String -Force | Out-Null
           npm install --no-audit --no-fund --prefix $env:LOOK_TOOLS playwright-core@1.63.0
-          node scripts/look/look.mjs $env:APP ${{ matrix.version }} ${{ matrix.top }}
+          node scripts/look/look.mjs $env:APP ${{ matrix.version }} ${{ matrix.top }} "$env:PUBLISHED"

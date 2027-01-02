@@ -1,17 +1,21 @@
 // Opens the app on Windows with a vault full of pictures and looks at it: what each picture measures once it is loaded, and how the
 // window answers a real mouse. Only for the branch of 1.2.7, before its release. look.mjs <the app> <its name> [own|system: who draws the window's top]
+// With the name "update" and the published app after it: first that one with its settings, tabs and notes, then the new one over it, as a person updates.
 //
 // It writes what it finds to the log, and the pictures of the screen too, as text: PIC <name> <part>/<parts> <base64>.
 
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 const { chromium } = createRequire(join(resolve(process.env.LOOK_TOOLS ?? "."), "x.js"))("playwright-core");
-const [app, name, top = "own"] = process.argv.slice(2);
+const [app, name, top = "own", published = ""] = process.argv.slice(2);
+/** Which app is started, and whether it is told its vault or finds it in its own settings. */
+const program = { file: app, told: true };
 const here = import.meta.dirname;
 const work = join(process.env.RUNNER_TEMP ?? homedir(), `look-${name}`);
 const vault = join(homedir(), "My Notes");
@@ -67,10 +71,10 @@ function printShots() {
 let run = null;
 let browser = null;
 function start() {
-  run = spawn(app, [], {
+  run = spawn(program.file, [], {
     stdio: "ignore",
     // With a vault of its own the app would be open more than once; here it is once, as on a person's computer.
-    env: { ...process.env, KASTEN_VAULT: vault, KASTEN_SINGLE_INSTANCE: "1", WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --remote-allow-origins=*` },
+    env: { ...process.env, ...(program.told && { KASTEN_VAULT: vault, KASTEN_SINGLE_INSTANCE: "1" }), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --remote-allow-origins=*` },
   });
   run.gone = new Promise((done) => run.on("exit", (code) => done(code ?? "stopped")));
   return run;
@@ -327,7 +331,7 @@ async function theWindow(page) {
 }
 
 // ---------------------------------------------------------------- what is looked at
-async function look() {
+async function prepare() {
   rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
   rmSync(vault, { recursive: true, force: true });
@@ -341,7 +345,10 @@ async function look() {
   }
   await wait(1500);
   say(null, "screen now", await desk.json("screen"));
+}
 
+async function look() {
+  await prepare();
   const from = Date.now();
   start();
   let page = await connect();
@@ -548,13 +555,122 @@ async function look() {
   });
 }
 
+/** Every file of the vault with a mark of what is in it, without what the app keeps for itself. */
+const filesNow = () =>
+  new Map(
+    readdirSync(vault, { recursive: true })
+      .map(String)
+      .filter((file) => !/^\.(kasten|git|trash)\b/.test(file) && statSync(join(vault, file)).isFile())
+      .map((file) => [file, createHash("sha1").update(readFileSync(join(vault, file))).digest("hex")]),
+  );
+function changedFiles(before, after) {
+  return [...[...before].filter(([file, mark]) => after.get(file) !== mark).map(([file]) => `${after.has(file) ? "changed" : "gone"} ${file}`), ...[...after.keys()].filter((file) => !before.has(file)).map((file) => `new ${file}`)];
+}
+const tabsNow = (page) => page.evaluate(() => [...document.querySelectorAll(".kasten-tab")].map((tab) => `${tab.classList.contains("is-active") ? "*" : ""}${tab.textContent.trim()}`));
+const listen = (page) => {
+  page.on("console", (line) => line.type() === "error" && console.log(`       page: ${line.text().slice(0, 300)}`));
+  page.on("pageerror", (err) => say(false, "an error on the page", String(err).slice(0, 300)));
+};
+
+async function update() {
+  await prepare();
+  // As after "Open a folder" in the app.
+  const config = join(process.env.APPDATA, "io.github.nbharathik.kasten");
+  mkdirSync(config, { recursive: true });
+  writeFileSync(join(config, "settings.json"), JSON.stringify({ vault, recent: [vault] }));
+  Object.assign(program, { file: published, told: false });
+  start();
+  let page = await connect();
+  listen(page);
+  await wait(8000);
+  await page.keyboard.press("Escape");
+  await wait(800);
+  await page
+    .evaluate(() => {
+      localStorage.setItem("kasten.theme", "dark");
+      location.reload();
+    })
+    .catch(() => {});
+  await wait(7000);
+  await find(page, "aaa pictures page", 4000);
+  for (const words of ["qwertz", "aaa-board", "old trip with pages"]) {
+    await page.keyboard.press("Control+t");
+    await wait(1200);
+    await find(page, words, 5000);
+  }
+  const [, , right, bottom] = (await mainWindow()).window;
+  await mouse.drag(right - 4, bottom - 4, -120, -90);
+  await wait(1500);
+  const then = { window: await mainWindow(), tabs: await tabsNow(page), kept: await page.evaluate(() => Object.keys(localStorage).map((key) => `${key} ${localStorage.getItem(key).length}`)) };
+  say(null, "1.2.6 says", await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:app|version").catch((err) => String(err))));
+  say(null, "its window", then.window);
+  say(null, "its tabs", then.tabs);
+  say(null, "what its window keeps", then.kept);
+  await shot("published");
+  await page.evaluate(() => void window.__TAURI_INTERNALS__.invoke("quit_app")).catch(() => {});
+  const gone = await Promise.race([run.gone, wait(20000).then(() => null)]);
+  say(gone !== null, "1.2.6 quits", String(gone));
+  if (gone === null) run.kill();
+  await browser.close().catch(() => {});
+  await wait(4000);
+  const files = filesNow();
+  say(null, "files of the vault", files.size);
+  say(null, "the app's settings", readFileSync(join(config, "settings.json"), "utf8").replace(/\s+/g, " ").slice(0, 600));
+
+  Object.assign(program, { file: app });
+  const from = Date.now();
+  start();
+  page = await connect();
+  listen(page);
+  say(null, "1.2.7's page", `after ${Date.now() - from} ms`);
+  await wait(9000);
+  await shot("first");
+  say(null, "it says", await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:app|version").catch((err) => String(err))));
+  const tabs = await tabsNow(page);
+  say(JSON.stringify(tabs) === JSON.stringify(then.tabs), "the same tabs are open, the same one in front", tabs);
+  const now = await mainWindow();
+  const edges = now.client.map((v, i) => v - now.window[i]);
+  say(Math.abs(edges[1]) <= 1, "no bar of the system's over the page", `client inside window by ${edges.join(",")}`);
+  const wide = ([l, t, r, b]) => [r - l, b - t];
+  say(same(now.window.slice(0, 2), then.window.window.slice(0, 2), 9) && same(wide(now.client), wide(then.window.client), 2), "the window has its place and its size", `${then.window.window.join(",")} (page ${wide(then.window.client).join("x")}) now ${now.window.join(",")} (page ${wide(now.client).join("x")})`);
+  const look = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme ?? document.documentElement.className, back: getComputedStyle(document.body).backgroundColor, frame: document.documentElement.dataset.frame ?? null, asks: [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].map((d) => d.textContent.slice(0, 200)) }));
+  say(/dark/.test(JSON.stringify(look.theme)) && look.asks.length === 0, "it is still dark, and asks nothing", look);
+  for (const [i, where, atLeast] of [[0, "the page's tab", 5], [1, "the slides' tab", 6], [2, "the whiteboard's tab", 3], [3, "the old page's tab", 1]])
+    await step(where, async () => {
+      await page.locator(".kasten-tab").nth(i).locator(".kasten-tab-face").click({ timeout: 5000 });
+      await wait(4500);
+      await pictures(page, where, atLeast);
+      await shot(`tab-${i + 1}`);
+    });
+  await step("the old page", async () => {
+    say(null, "its parts", await page.evaluate(() => [...document.querySelectorAll('.kasten-pane [role="tablist"]')].map((list) => [...list.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent.trim()).join(" | "))));
+    say(null, "the sidebar", await page.evaluate(() => [...document.querySelectorAll(".side-title")].map((one) => one.textContent.trim())));
+    await find(page, "old hotel", 4000);
+    await shot("old-sub-page");
+    say(null, "the path at the top", await page.evaluate(() => document.querySelector('nav[aria-label*="readcrumb"], .kasten-crumbs')?.textContent ?? null));
+  });
+  await wait(3000);
+  const changed = changedFiles(files, filesNow());
+  say(changed.length === 0, "opening and looking changed no file", changed.slice(0, 20));
+  await step("writing", async () => {
+    await page.getByText("Close to the harbour.", { exact: true }).last().click({ timeout: 5000 });
+    await page.keyboard.press("End");
+    await page.keyboard.type(" With a view.", { delay: 20 });
+    await wait(5000);
+    const wrote = changedFiles(files, filesNow());
+    say(wrote.length === 1 && /old-hotel/.test(wrote[0]) && /Close to the harbour\. With a view\./.test(readFileSync(join(vault, wrote[0].replace(/^\w+ /, "")), "utf8")), "what is written goes into its own file, where it was", wrote);
+  });
+  await page.evaluate(() => void window.__TAURI_INTERNALS__.invoke("quit_app")).catch(() => {});
+  say((await Promise.race([run.gone, wait(20000).then(() => null)])) !== null, "1.2.7 quits");
+}
+
 const stop = setTimeout(() => {
   say(false, "it took too long");
   printShots();
   process.exit(1);
 }, 15 * 60_000);
 try {
-  await look();
+  await (name === "update" ? update() : look());
 } catch (err) {
   say(false, "the look stopped", String(err?.stack ?? err).slice(0, 600));
   await shot("stopped");
