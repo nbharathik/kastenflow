@@ -106,6 +106,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       "up" { [Desk]::Up(); "ok" }
       "show" { [Desk]::Show([long]$w[1], [int]$w[2]); "ok" }
       "shot" { Shot $w[1]; "ok" }
+      "views" { (Get-CimInstance Win32_Process -Filter "name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -notmatch "--type=" } | ForEach-Object { $_.CommandLine }) -join " ## " -replace "\s+", " " }
       default { "unknown" }
     }
     [Console]::Out.WriteLine("" + $answer)

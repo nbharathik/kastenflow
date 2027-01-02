@@ -81,8 +81,12 @@ async function connect() {
       const page = await pageOf((url) => /tauri\.localhost/.test(url) && !/presenter|capture/.test(url), 20);
       if (page) return page;
       await browser.close();
-    } catch {
-      // Not there yet.
+    } catch (err) {
+      if (i % 20 === 8) {
+        say(null, "not reached yet", String(err?.message ?? err).replace(/\s+/g, " ").slice(0, 300));
+        for (const what of ["json/version", "json/list"]) say(null, what, await fetch(`http://127.0.0.1:${PORT}/${what}`).then((r) => r.text(), (e) => String(e?.cause?.code ?? e)).then((text) => text.replace(/\s+/g, " ").slice(0, 900)));
+        say(null, "web views", (await desk.ask("views")).slice(0, 1500));
+      }
     }
     await wait(1000);
   }
@@ -414,7 +418,7 @@ async function look() {
   await step("PowerPoint", async () => {
     await find(page, "slides", 3500);
     const field = page.locator('input[type="file"][aria-label="PowerPoint file"]').first();
-    await field.setInputFiles(resolve(here, "../../fixtures/decks/pptx/libreoffice.pptx"), { timeout: 8000 });
+    await field.setInputFiles(resolve(here, "../../fixtures/decks/pptx/python-pptx.pptx"), { timeout: 8000 });
     await wait(9000);
     await pictures(page, "slides from a PowerPoint file", 1);
     await shot("powerpoint");

@@ -49,5 +49,8 @@ jobs:
       - name: Look
         shell: pwsh
         run: |
+          $key = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name "kasten-app.exe" -Value "--remote-debugging-port=9333 --remote-allow-origins=*" -PropertyType String -Force | Out-Null
           npm install --no-audit --no-fund --prefix $env:LOOK_TOOLS playwright-core@1.63.0
           node scripts/look/look.mjs $env:APP ${{ matrix.version }} ${{ matrix.top }}
