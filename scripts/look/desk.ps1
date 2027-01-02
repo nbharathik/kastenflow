@@ -40,6 +40,11 @@ public static class Desk {
   [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
   [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "EnumDisplaySettingsW")] static extern bool EnumDisplaySettings(string d, int n, ref DEVMODE m);
   [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "ChangeDisplaySettingsW")] static extern int ChangeDisplaySettings(ref DEVMODE m, int f);
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+  [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr h, out RECT r);
   static Desk() { SetProcessDPIAware(); }
   static string Q(string s) { return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
   public static string Windows(uint wanted) {
@@ -59,6 +64,23 @@ public static class Desk {
       return true;
     }, IntPtr.Zero);
     return "[" + string.Join(",", all.ToArray()) + "]";
+  }
+  static string One(IntPtr h, int x, int y) {
+    var kind = new StringBuilder(200); GetClassName(h, kind, 200); RECT r, g; GetWindowRect(h, out r); var has = GetWindowRgnBox(h, out g);
+    return "{\"kind\":" + Q(kind.ToString()) + ",\"visible\":" + (IsWindowVisible(h) ? "true" : "false") + ",\"at\":[" + r.L + "," + r.T + "," + r.R + "," + r.B + "],\"region\":" + (has == 0 ? "null" : "[" + has + "," + g.L + "," + g.T + "," + g.R + "," + g.B + "]")
+      + (x < -9999 ? "" : ",\"hit\":" + SendMessage(h, 0x84, IntPtr.Zero, new IntPtr((y << 16) | (x & 0xffff))).ToInt64()) + "}";
+  }
+  /** What lies at a point, and what that lies in. */
+  public static string At(int x, int y) {
+    var p = new POINT(); p.X = x; p.Y = y; var said = new List<string>();
+    for (var h = WindowFromPoint(p); h != IntPtr.Zero && said.Count < 7; h = GetAncestor(h, 1)) said.Add(One(h, x, y));
+    return "[" + string.Join(",", said.ToArray()) + "]";
+  }
+  /** What lies in a window, the one on top first. */
+  public static string Kids(long id) {
+    var said = new List<string>();
+    for (var h = GetWindow(new IntPtr(id), 5); h != IntPtr.Zero && said.Count < 12; h = GetWindow(h, 2)) said.Add(One(h, -99999, 0));
+    return "[" + string.Join(",", said.ToArray()) + "]";
   }
   public static string Screen() {
     RECT r; SystemParametersInfo(0x30, 0, out r, 0);
@@ -100,6 +122,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       "windows" { [Desk]::Windows([uint32]$w[1]) }
       "screen" { [Desk]::Screen() }
       "modes" { [Desk]::Modes() }
+      "at" { [Desk]::At([int]$w[1], [int]$w[2]) }
+      "kids" { [Desk]::Kids([long]$w[1]) }
       "resize" { [Desk]::Resize([int]$w[1], [int]$w[2]) }
       "move" { [Desk]::Move([int]$w[1], [int]$w[2]); "ok" }
       "down" { [Desk]::Down(); "ok" }

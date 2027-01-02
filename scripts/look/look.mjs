@@ -294,6 +294,9 @@ async function theWindow(page) {
     say(same(moved.window, first.window.map((v, i) => v + (i % 2 ? 40 : 60)), 3), "the row at the top moves the window", `${first.window.join(",")} to ${moved.window.join(",")}`);
   });
   await step("edges", async () => {
+    const { id, window: [left, above, right] } = await mainWindow();
+    say(null, "in the window, the one on top first", await desk.ask(`kids|${id}`));
+    for (const down of [0, 1, 2, 3, 5, 9]) say(null, `${down} px under the top edge`, await desk.ask(`at|${Math.round((left + right) / 2)}|${above + down}`));
     for (const [what, pick, side] of [
       ["right", ({ window: [, t, r, b] }) => [r - 3, (t + b) / 2, -70, 0], 2],
       ["bottom", ({ window: [l, , r, b] }) => [(l + r) / 2, b - 3, 0, -50], 3],
